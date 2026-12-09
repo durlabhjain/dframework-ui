@@ -28,8 +28,8 @@ in `src/lib/AGENTS.md` and `tests/AGENTS.md`. Reference material lives in
 
 ## Toolchain and dependencies
 
-- Use CI's Node 24.21.0 (supported engines are in `package.json`) and the pinned
-  Yarn 4.18.1. Install with `yarn install --immutable`; commit `yarn.lock`.
+- Use a Node release allowed by `engines` and the Yarn release in `packageManager`
+  (both in `package.json`). Install with `yarn install --immutable`; commit `yarn.lock`.
 - Intentional dependency updates use `yarn install`; commit manifest and lock
   together. Keep one installer's lockfile. Dependency scripts stay disabled in
   `.yarnrc.yml`; preserve its age gate, Git-source restriction and narrow Vitest
@@ -70,5 +70,5 @@ yarn build
   regular Claude bridges and Copilot files with them. `yarn instructions:check`
   checks drift without writing. Add new scopes to the generator explicitly.
 - Quality/release workflows reuse the exact-commit Yarn setup action from
-  dframework-node. Keep UI's Vite+ version explicit, quality permissions read-only,
-  and existing publishing permissions/secrets confined to the release workflow.
+  dframework-node and take the Vite+ version from `package.json`. Keep quality
+  permissions read-only, and existing publishing permissions/secrets confined to the release workflow.

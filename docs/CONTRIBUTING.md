@@ -35,7 +35,7 @@ are authoritative for versions, peer ranges and supported engines.
 
 ## Development and validation
 
-Use the pinned Yarn installer and explicit `yarn prepare` to configure reviewed
+Use the `packageManager` Yarn and explicit `yarn prepare` to configure reviewed
 hooks after installation. `yarn check`, `yarn test` and `yarn build` run the UI
 quality/build pipeline. `yarn lint:react:ci` adds the React Doctor gate.
 `yarn dev`/`yarn start` rebuild the library on changes; browser verification needs
@@ -57,7 +57,7 @@ unrelated service to troubleshoot a library watcher.
 ## CI and release boundaries
 
 Both workflows reuse dframework-node's immutable Yarn setup action at a full
-commit SHA, with UI's Vite+ version passed explicitly. The foundation verifies
+commit SHA, passing the Vite+ version read from `package.json`. The foundation verifies
 the package manager and installs the committed lockfile. Node and UI retain
 their own quality commands and runners. Review the source before updating the
 shared-action pin; merge its source PR before merging the dependent UI PR.
