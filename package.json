@@ -73,11 +73,6 @@
   },
   "packageManager": "yarn@4.18.1",
   "resolutions": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
-    "vitest": "5.1.2",
-    "eslint/minimatch": "^11.0.8",
-    "@eslint/config-array/minimatch": "^11.0.8",
-    "eslint/cross-spawn": "^7.1.0",
     "tar": "^8.1.3"
   }
 }
