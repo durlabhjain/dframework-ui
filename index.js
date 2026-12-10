@@ -1,5 +1,5 @@
-import * as React$1 from "react";
-import React, { createContext, memo, use, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as React from "react";
+import React$1, { createContext, memo, use, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Snackbar from "@mui/material/Snackbar";
 import MuiAlert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
@@ -82,7 +82,7 @@ import Input$1 from "@mui/material/Input";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 
-//#region src/lib/errors.js
+// src/lib/errors.js
 /**
 * Centralized error code registry.
 *
@@ -181,8 +181,7 @@ var AppError = class extends Error {
 	}
 };
 
-//#endregion
-//#region src/lib/components/SnackBar/index.js
+// src/lib/components/SnackBar/index.js
 const SnackbarContext = createContext(null);
 const ANCHOR_ORIGIN = {
 	vertical: "bottom",
@@ -253,8 +252,7 @@ const SnackbarProvider = ({ children }) => {
 };
 const useSnackbar = () => use(SnackbarContext);
 
-//#endregion
-//#region src/lib/components/Dialog/index.js
+// src/lib/components/Dialog/index.js
 /**
 * DialogComponent is a reusable dialog/modal component based on Material-UI's Dialog.
 *
@@ -305,8 +303,7 @@ const DialogComponent = ({ open, onConfirm, title = "Confirm", onCancel, okText,
 	});
 };
 
-//#endregion
-//#region src/lib/components/Grid/httpRequest.js
+// src/lib/components/Grid/httpRequest.js
 const HTTP_STATUS_CODES = {
 	OK: 200,
 	SESSION_EXPIRED: 401,
@@ -512,8 +509,7 @@ const request = async ({ url, params = {}, history, jsonPayload = false, method 
 	}
 };
 
-//#endregion
-//#region src/lib/components/Grid/columnMultiplier.js
+// src/lib/components/Grid/columnMultiplier.js
 const hasMultiplier = (multiplier) => typeof multiplier === "number" && Number.isFinite(multiplier) && multiplier !== 0;
 const decimalGuardPlaces = 80;
 const decimalGuardScale = 10n ** BigInt(decimalGuardPlaces);
@@ -539,8 +535,7 @@ const toStoredUnit = (value, multiplier) => {
 	return Array.isArray(value) ? value.map((entry) => toStoredNumber(entry, multiplier)) : toStoredNumber(value, multiplier);
 };
 
-//#endregion
-//#region src/lib/components/Grid/crud-helper.js
+// src/lib/components/Grid/crud-helper.js
 const dateDataTypes = ["date", "dateTime"];
 const lookupDataTypes = ["singleSelect"];
 const exportDefaultLimit = 1e6;
@@ -948,8 +943,7 @@ const crudHelper = {
 	getLookups
 };
 
-//#endregion
-//#region src/lib/components/Grid/listState.js
+// src/lib/components/Grid/listState.js
 const STORAGE_PREFIX = "grid-list-state:";
 const LIST_STATE_PARAM = "ls";
 function currentSearchParams() {
@@ -1015,8 +1009,7 @@ if (typeof window !== "undefined" && isReload()) {
 	stripListStateFromUrl();
 }
 
-//#endregion
-//#region src/lib/components/Grid/footer.js
+// src/lib/components/Grid/footer.js
 const handleKeyPress = (event) => {
 	const keyCode = event.which || event.keyCode;
 	const keyValue = String.fromCharCode(keyCode);
@@ -1099,8 +1092,7 @@ const Footer = ({ pagination, tTranslate = (key) => key, totalRowCount }) => {
 	}), /* @__PURE__ */ jsx(GridFooter, {})] });
 };
 
-//#endregion
-//#region src/lib/components/Grid/template.js
+// src/lib/components/Grid/template.js
 const defaultTemplate$1 = /\${((\w+)\.)?(\w+)}/g;
 /**
 * @description Replaces the given tags in the given source with the given values.
@@ -1125,8 +1117,7 @@ const replaceTags = function(source, tags, { template = defaultTemplate$1, keepM
 };
 var template_default = { replaceTags };
 
-//#endregion
-//#region src/lib/components/Typography/index.js
+// src/lib/components/Typography/index.js
 function MuiTypography({ variant = "h2", component = "h2", text = "", name = null, ...rest }) {
 	return /* @__PURE__ */ jsxs(Typography$1, {
 		variant,
@@ -1136,8 +1127,7 @@ function MuiTypography({ variant = "h2", component = "h2", text = "", name = nul
 	});
 }
 
-//#endregion
-//#region src/lib/components/useMobile.js
+// src/lib/components/useMobile.js
 /**
 * Detects the current device type and screen orientation via User-Agent sniffing and window dimensions.
 * @returns {{ mobile: boolean, tablet: boolean, portrait: boolean, landscape: boolean }}
@@ -1179,8 +1169,7 @@ function useMobile(onlyMobile = false) {
 	return onlyMobile ? view.mobile : view;
 }
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/daDK.js
+// src/lib/components/mui/locale/data-grid/daDK.js
 const daDKGrid = {
 	Jumptopage: "Gå til side",
 	Go: "Gå",
@@ -1193,8 +1182,7 @@ const mergedLocalizationDatadaDK = {
 	...daDKGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/deDE.js
+// src/lib/components/mui/locale/data-grid/deDE.js
 const deDEGrid = {
 	Jumptopage: "Zur Seite springen",
 	Go: "Gehen",
@@ -1207,8 +1195,7 @@ const mergedLocalizationDatadeDE = {
 	...deDEGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/elGR.js
+// src/lib/components/mui/locale/data-grid/elGR.js
 const elGRGrid = {
 	Jumptopage: "Μετάβαση στη σελίδα",
 	Go: "Πηγαίνω",
@@ -1221,8 +1208,7 @@ const mergedLocalizationDataelGR = {
 	...elGRGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/esES.js
+// src/lib/components/mui/locale/data-grid/esES.js
 const esESGrid = {
 	Jumptopage: "Saltar a la página",
 	Go: "Ir",
@@ -1235,8 +1221,7 @@ const mergedLocalizationDataesES = {
 	...esESGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/frFR.js
+// src/lib/components/mui/locale/data-grid/frFR.js
 const frFRGrid = {
 	Jumptopage: "Aller à la page",
 	Go: "Aller",
@@ -1249,8 +1234,7 @@ const mergedLocalizationDatafrFR = {
 	...frFRGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/itIT.js
+// src/lib/components/mui/locale/data-grid/itIT.js
 const itITGrid = {
 	Jumptopage: "Vai alla pagina",
 	Go: "Andare",
@@ -1263,8 +1247,7 @@ const mergedLocalizationDataitIT = {
 	...itITGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/trTR.js
+// src/lib/components/mui/locale/data-grid/trTR.js
 const trTRGrid = {
 	Jumptopage: "Sayfaya atla",
 	Go: "Gitmek",
@@ -1277,8 +1260,7 @@ const mergedLocalizationDatatrTR = {
 	...trTRGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/ptPT.js
+// src/lib/components/mui/locale/data-grid/ptPT.js
 var ptPT_default = { components: { MuiDataGrid: { defaultProps: { localeText: {
 	Add: "createew",
 	noRowsLabel: "Sem resultados",
@@ -1407,8 +1389,7 @@ var ptPT_default = { components: { MuiDataGrid: { defaultProps: { localeText: {
 	MuiTablePagination: { labelRowsPerPage: "Linhas por página" }
 } } } } };
 
-//#endregion
-//#region src/lib/components/mui/locale/data-grid/enUS.js
+// src/lib/components/mui/locale/data-grid/enUS.js
 const enUSGrid = {
 	Jumptopage: "Jump to page",
 	Go: "Go",
@@ -1421,8 +1402,7 @@ const mergedLocalizationDataenUS = {
 	...enUSGrid
 };
 
-//#endregion
-//#region src/lib/components/mui/locale/localization.js
+// src/lib/components/mui/locale/localization.js
 const locales = {
 	"en": mergedLocalizationDataenUS,
 	"tr-TR": mergedLocalizationDatatrTR,
@@ -1435,8 +1415,7 @@ const locales = {
 	"it-IT": mergedLocalizationDataitIT
 };
 
-//#endregion
-//#region src/lib/components/useRouter/StateProvider.js
+// src/lib/components/useRouter/StateProvider.js
 dayjs.extend(utc);
 dayjs.extend(timezone);
 const StateContext = createContext();
@@ -1650,8 +1629,7 @@ const useStateContext = () => {
 	return context;
 };
 
-//#endregion
-//#region src/lib/components/HelpModal/index.js
+// src/lib/components/HelpModal/index.js
 const RATIO = 16 / 9;
 const HelpModal = () => {
 	const [height, setHeight] = useState();
@@ -1747,8 +1725,7 @@ const HelpModal = () => {
 	}) });
 };
 
-//#endregion
-//#region src/lib/components/PageTitle/index.js
+// src/lib/components/PageTitle/index.js
 const EMPTY_BREADCRUMBS = [];
 function PageTitle({ titleHeading, navigate, name = null, RightComponent = null, mobileRightComponent, title = "", titleClass = "text-theme-blue text-max-width", showBreadcrumbs, breadcrumbs = EMPTY_BREADCRUMBS, enableBackButton = false, breadcrumbColor, showHelpButton = false, model }) {
 	const isMobile = useMobile(true);
@@ -1864,8 +1841,7 @@ function PageTitle({ titleHeading, navigate, name = null, RightComponent = null,
 }
 var PageTitle_default = withTranslation()(PageTitle);
 
-//#endregion
-//#region src/lib/components/utils.js
+// src/lib/components/utils.js
 /**
 * Matches placeholders like ${key} and ${group.key} in template strings.
 */
@@ -1948,8 +1924,7 @@ const getPermissions = ({ userData = {}, model, userDefinedPermissions }) => {
 	};
 };
 
-//#endregion
-//#region src/lib/components/Grid/LocalizedDatePicker.js
+// src/lib/components/Grid/LocalizedDatePicker.js
 dayjs.extend(utcPlugin);
 const componentMap = {
 	date: DatePicker,
@@ -2067,8 +2042,7 @@ const localizedDateFormat = (colProps) => getGridDateOperators(colProps?.columnT
 	}) : void 0
 }));
 
-//#endregion
-//#region src/lib/components/Grid/integerFilterValue.js
+// src/lib/components/Grid/integerFilterValue.js
 const toIntegerFilterValue = (value) => {
 	if (Array.isArray(value)) return value.map(toIntegerFilterValue).filter((entry) => entry !== void 0);
 	if (typeof value !== "number" && (typeof value !== "string" || value.trim() === "")) return void 0;
@@ -2096,8 +2070,7 @@ const withIntegerFilterValues = (operators) => operators.map((op) => op.InputCom
 	InputComponent: asIntegerFilterInput(op.InputComponent)
 } : op);
 
-//#endregion
-//#region src/lib/components/Grid/useGridPreferences.js
+// src/lib/components/Grid/useGridPreferences.js
 function parsePreferenceState(value) {
 	const state = typeof value === "string" ? JSON.parse(value) : value;
 	if (!state || typeof state !== "object" || Array.isArray(state)) throw new Error("Invalid grid state");
@@ -2159,8 +2132,7 @@ function useGridPreferences({ url, preferenceKey, onInitialize, onError }) {
 	};
 }
 
-//#endregion
-//#region src/lib/components/Grid/GridPreference.js
+// src/lib/components/Grid/GridPreference.js
 const actionTypes$1 = {
 	Edit: "Edit",
 	Delete: "Delete"
@@ -2634,8 +2606,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
 	] });
 };
 
-//#endregion
-//#region src/lib/components/Grid/helper.js
+// src/lib/components/Grid/helper.js
 const convertDefaultSort = (defaultSort, constants, sortRegex) => {
 	if (typeof defaultSort !== constants.string) return [];
 	return defaultSort.split(",").flatMap((sortField) => {
@@ -2756,8 +2727,7 @@ const clampSplitHeight = ({ startHeight, delta, containerHeight, minPanelHeight,
 	return Math.min(Math.max(startHeight - delta, minPanelHeight), maxHeight);
 };
 
-//#endregion
-//#region src/lib/components/Grid/ToolbarFilter.js
+// src/lib/components/Grid/ToolbarFilter.js
 dayjs.extend(utcPlugin);
 const ToolbarFilter = ({ column, filterModel, setFilterModel, lookupData, tTranslate, tOpts }) => {
 	const { systemDateTimeFormat, stateData } = useStateContext();
@@ -2978,8 +2948,7 @@ const ToolbarFilter = ({ column, filterModel, setFilterModel, lookupData, tTrans
 	return renderFilterInput();
 };
 
-//#endregion
-//#region src/lib/components/Grid/CustomToolbar.js
+// src/lib/components/Grid/CustomToolbar.js
 const ButtonWithMargin = styled$1(Button)({ margin: "6px" });
 const GridToolBar = styled$1(Toolbar)({
 	display: "flex",
@@ -3134,11 +3103,10 @@ const CustomToolbar = function(props) {
 	})] });
 };
 
-//#endregion
-//#region src/lib/components/Grid/SplitResizer.js
+// src/lib/components/Grid/SplitResizer.js
 const RESIZER_BAR_HEIGHT = 10;
 const RESIZER_MARGIN = 4;
-const SplitResizer = React.memo(({ onResizeStart, onResize, onResizeEnd, keyboardStep = 24, label = "Resize child grids" }) => {
+const SplitResizer = React$1.memo(({ onResizeStart, onResize, onResizeEnd, keyboardStep = 24, label = "Resize child grids" }) => {
 	const startYRef = useRef(0);
 	const draggingRef = useRef(false);
 	const setDragging = useCallback((isDragging) => {
@@ -3220,8 +3188,7 @@ const SplitResizer = React.memo(({ onResizeStart, onResize, onResizeEnd, keyboar
 	});
 });
 
-//#endregion
-//#region src/lib/components/permissions.js
+// src/lib/components/permissions.js
 const DEFAULT_PERMISSIONS$1 = {
 	add: true,
 	edit: true,
@@ -3261,8 +3228,7 @@ function getRecordAccess({ permissions, record = {}, isNew = false, mode, readOn
 	};
 }
 
-//#endregion
-//#region src/lib/hooks/useModelTranslation.js
+// src/lib/hooks/useModelTranslation.js
 /**
 * Custom hook for handling translations in components that work with UiModel.
 * Consolidates the translation initialization pattern used across Form, Grid, and field components.
@@ -3275,7 +3241,7 @@ function useModelTranslation(model) {
 	return {
 		translate,
 		i18n,
-		tOpts: React.useMemo(() => ({
+		tOpts: React$1.useMemo(() => ({
 			t: translate,
 			i18n
 		}), [translate, i18n]),
@@ -3283,8 +3249,7 @@ function useModelTranslation(model) {
 	};
 }
 
-//#endregion
-//#region src/lib/hooks/useCascadingLookup.js
+// src/lib/hooks/useCascadingLookup.js
 const emptyValues = [
 	null,
 	void 0,
@@ -3395,8 +3360,7 @@ function useCascadingLookup({ column, formik, lookups, dependsOn = [], isAutoCom
 	};
 }
 
-//#endregion
-//#region src/lib/hooks/useDebounce.js
+// src/lib/hooks/useDebounce.js
 function useDebounce(value, delay) {
 	const [debouncedValue, setDebouncedValue] = useState(value);
 	useEffect(() => {
@@ -3410,14 +3374,13 @@ function useDebounce(value, delay) {
 	return debouncedValue;
 }
 
-//#endregion
-//#region src/lib/components/Form/fields/remoteSelectField.js
+// src/lib/components/Form/fields/remoteSelectField.js
 const DEFAULT_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 const SCROLL_LOAD_MORE_THRESHOLD_PX = 48;
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
-const RemoteSelectField = React.memo(function RemoteSelectField({ column, field, formik, model, lookups = EMPTY_OBJECT, dependsOn = EMPTY_ARRAY, tTranslate = (k) => k, tOpts = EMPTY_OBJECT, filterMode = false, filterValue, onFilterChange, multiSelect: multiSelectProp }) {
+const RemoteSelectField = React$1.memo(function RemoteSelectField({ column, field, formik, model, lookups = EMPTY_OBJECT, dependsOn = EMPTY_ARRAY, tTranslate = (k) => k, tOpts = EMPTY_OBJECT, filterMode = false, filterValue, onFilterChange, multiSelect: multiSelectProp }) {
 	const chunkSize = column.pageSize || DEFAULT_PAGE_SIZE;
 	const isMultiSelect = Boolean(multiSelectProp) || Boolean(column.multiSelect) && !filterMode;
 	const isReadOnly = Boolean(column.readOnly);
@@ -3700,8 +3663,7 @@ const RemoteSelectField = React.memo(function RemoteSelectField({ column, field,
 	});
 });
 
-//#endregion
-//#region src/lib/hooks/useChangedDeps.js
+// src/lib/hooks/useChangedDeps.js
 /**
 * Logs which named dependencies changed between renders.
 *
@@ -3736,8 +3698,7 @@ function useChangedDeps(label, namedDeps, enabled = false) {
 	});
 }
 
-//#endregion
-//#region src/lib/components/Grid/useExtraParams.js
+// src/lib/components/Grid/useExtraParams.js
 function equalExtraParams(left, right) {
 	if (Object.is(left, right)) return true;
 	const pending = [[left, right]];
@@ -3777,8 +3738,7 @@ function useExtraParams(value, comparison) {
 	return previous;
 }
 
-//#endregion
-//#region src/lib/components/Grid/serverGrouping.js
+// src/lib/components/Grid/serverGrouping.js
 /**
 * The grouping column's cell for server-side row grouping.
 *
@@ -3825,8 +3785,7 @@ function ServerGroupingCell({ id, row, rowNode, value }) {
 	});
 }
 
-//#endregion
-//#region src/lib/components/Grid/index.js
+// src/lib/components/Grid/index.js
 const TREE_DATA_GROUPING_FIELD = "__tree_data_group__";
 const defaultPageSize = 50;
 const sortRegex = /(\w+)( ASC| DESC)?/i;
@@ -6059,8 +6018,7 @@ const renderers = {
 	}
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/boolean.js
+// src/lib/components/Form/fields/boolean.js
 const Field$10 = ({ column, field, formik, otherProps }) => {
 	const handleChange = (event) => {
 		formik.setFieldValue(field, event.target.checked);
@@ -6082,8 +6040,7 @@ const Field$10 = ({ column, field, formik, otherProps }) => {
 	})] }, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/string.js
+// src/lib/components/Form/fields/string.js
 const Field$9 = ({ column, field, formik, otherProps }) => {
 	const theme = useTheme();
 	const rows = column.rows || (column.multiline ? 5 : 1);
@@ -6110,8 +6067,7 @@ const Field$9 = ({ column, field, formik, otherProps }) => {
 	}, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/number.js
+// src/lib/components/Form/fields/number.js
 const resolveValue = ({ value, state }) => {
 	if (typeof value === "string" && value.startsWith("{") && value.endsWith("}")) {
 		const key = value.slice(1, -1);
@@ -6235,13 +6191,12 @@ const Field$8 = ({ column, otherProps, formik, field, ...props }) => {
 	});
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/password.js
+// src/lib/components/Form/fields/password.js
 const handleMouseDownPassword = (event) => {
 	event.preventDefault();
 };
 const Field$7 = ({ otherProps, ...props }) => {
-	const [showPassword, setShowPassword] = React.useState(false);
+	const [showPassword, setShowPassword] = React$1.useState(false);
 	const handleClickShowPassword = () => setShowPassword((show) => !show);
 	const { readOnly = false, disabled = false } = props.column || {};
 	otherProps = {
@@ -6271,8 +6226,7 @@ const Field$7 = ({ otherProps, ...props }) => {
 	});
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/date.js
+// src/lib/components/Form/fields/date.js
 const EMPTY_FIELD_CONFIGS$4 = {};
 const Field$6 = ({ column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD_CONFIGS$4, mode }) => {
 	const { systemDateTimeFormat, stateData } = useStateContext();
@@ -6314,8 +6268,7 @@ const Field$6 = ({ column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD
 	}, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/dateTime.js
+// src/lib/components/Form/fields/dateTime.js
 dayjs.extend(utc);
 const EMPTY_FIELD_CONFIGS$3 = {};
 const Field$5 = ({ column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD_CONFIGS$3 }) => {
@@ -6351,8 +6304,7 @@ const Field$5 = ({ column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD
 	}, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/time.js
+// src/lib/components/Form/fields/time.js
 dayjs.extend(utcPlugin);
 const Field$4 = ({ column, field, formik, otherProps }) => {
 	let inputValue = formik.values[field];
@@ -6378,13 +6330,12 @@ const Field$4 = ({ column, field, formik, otherProps }) => {
 	}, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/select.js
+// src/lib/components/Form/fields/select.js
 const EMPTY_FIELD_CONFIGS$2 = {};
-const SelectField = React.memo(({ column, field, formik, lookups, dependsOn = [], model, tTranslate, tOpts, fieldConfigs = EMPTY_FIELD_CONFIGS$2, ...otherProps }) => {
+const SelectField = React$1.memo(({ column, field, formik, lookups, dependsOn = [], model, tTranslate, tOpts, fieldConfigs = EMPTY_FIELD_CONFIGS$2, ...otherProps }) => {
 	const isReadOnly = column.readOnly === true || Boolean(fieldConfigs.readOnly);
-	const userSelected = React.useRef(false);
-	const [userHasSelected, setUserHasSelected] = React.useState(false);
+	const userSelected = React$1.useRef(false);
+	const [userHasSelected, setUserHasSelected] = React$1.useState(false);
 	const { placeHolder } = column;
 	const { options } = useCascadingLookup({
 		column,
@@ -6527,8 +6478,7 @@ const SelectField = React.memo(({ column, field, formik, lookups, dependsOn = []
 	}, field);
 });
 
-//#endregion
-//#region src/lib/components/Form/fields/grid-transfer.js
+// src/lib/components/Form/fields/grid-transfer.js
 const DivSpacing = styled$1("div")({
 	marginTop: "10px",
 	marginBottom: "10px",
@@ -6569,8 +6519,7 @@ const TransferField = ({ component, name, formik, field, column, tTranslate = (k
 	] });
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/radio.js
+// src/lib/components/Form/fields/radio.js
 const EMPTY_FIELD_CONFIGS$1 = {};
 const Field$3 = ({ field, formik, orientation = "row", label, lookups, fieldConfigs = EMPTY_FIELD_CONFIGS$1, mode, tTranslate, tOpts, ...otherProps }) => {
 	const handleChange = (event) => {
@@ -6604,10 +6553,9 @@ const Field$3 = ({ field, formik, orientation = "row", label, lookups, fieldConf
 	})] });
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/autocomplete.js
+// src/lib/components/Form/fields/autocomplete.js
 const consts$2 = { limitTags: 5 };
-const Field$2 = React$1.memo(({ column, field, formik, lookups, dependsOn = [], fieldConfigs = {}, mode, model, ...otherProps }) => {
+const Field$2 = React.memo(({ column, field, formik, lookups, dependsOn = [], fieldConfigs = {}, mode, model, ...otherProps }) => {
 	const { options } = useCascadingLookup({
 		column,
 		formik,
@@ -6651,12 +6599,10 @@ const Field$2 = React$1.memo(({ column, field, formik, lookups, dependsOn = [], 
 	}, field);
 });
 
-//#endregion
-//#region src/lib/components/Form/fields/CustomRenderCell.js
+// src/lib/components/Form/fields/CustomRenderCell.js
 const brandBackgroundColor = "#182eb5";
 
-//#endregion
-//#region src/lib/components/Form/fields/dayRadio.js
+// src/lib/components/Form/fields/dayRadio.js
 const days = [
 	{
 		label: "Sunday",
@@ -6810,24 +6756,22 @@ const DaySelection = ({ name, field, formik, expired, column }) => {
 	})] });
 };
 
-//#endregion
-//#region src/lib/components/Form/context.js
+// src/lib/components/Form/context.js
 const ActiveStepContext = createContext({
 	activeStep: 0,
 	setActiveStep: () => {}
 });
 
-//#endregion
-//#region src/lib/components/Form/fields/chipInput.js
+// src/lib/components/Form/fields/chipInput.js
 const EMPTY_FIELD_CONFIGS = {};
 const Field$1 = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD_CONFIGS }) => {
 	const theme = useTheme();
 	const fieldValue = formik.values[field];
-	const inputValue = React$1.useMemo(() => {
+	const inputValue = React.useMemo(() => {
 		const value = fieldValue || [];
 		return Array.isArray(value) ? value : value.split(",").map((item) => item.trim());
 	}, [fieldValue]);
-	const isDisabled = React$1.useMemo(() => {
+	const isDisabled = React.useMemo(() => {
 		if (column.readOnly) return true;
 		if (typeof fieldConfigs.disabled !== "undefined") return fieldConfigs.disabled;
 		if (typeof column.disabled === "function") return column.disabled({
@@ -6841,13 +6785,13 @@ const Field$1 = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPT
 		isAdd,
 		formik
 	]);
-	const fixedOptions = React$1.useMemo(() => column.hasDefault && !isAdd ? [inputValue[0]] : [], [
+	const fixedOptions = React.useMemo(() => column.hasDefault && !isAdd ? [inputValue[0]] : [], [
 		column,
 		isAdd,
 		inputValue
 	]);
 	const fixedOptionValues = new Set(fixedOptions);
-	const [inputText, setInputText] = React$1.useState("");
+	const [inputText, setInputText] = React.useState("");
 	const handleAutoCompleteChange = useCallback((e, newValue, action, item = {}) => {
 		if (isDisabled) return;
 		const lastElement = newValue.pop()?.trim();
@@ -6919,8 +6863,7 @@ const Field$1 = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPT
 	}, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/fields/treeCheckBox.js
+// src/lib/components/Form/fields/treeCheckBox.js
 /**
 * Builds a tree structure from a flat array of data.
 * 
@@ -6994,8 +6937,7 @@ function treeCheckBox({ column, field, formik, lookups, fieldConfigs, mode }) {
 	});
 }
 
-//#endregion
-//#region src/lib/components/Form/fields/fileUpload.js
+// src/lib/components/Form/fields/fileUpload.js
 const consts$1 = { maxLength: 500 };
 const { errorMapping } = utils;
 const MB = 1048576;
@@ -7208,8 +7150,7 @@ function FileUpload({ column, field, formik }) {
 	] });
 }
 
-//#endregion
-//#region src/lib/components/Form/fields/filePicker.js
+// src/lib/components/Form/fields/filePicker.js
 const CANVAS_PREVIEW_MAX_SIZE = 400;
 /**
 * Defers the actual upload to whenever the surrounding Form is submitted: stores the
@@ -7367,8 +7308,7 @@ function FilePicker({ column, field, formik, tOpts, tTranslate = (key) => key })
 	});
 }
 
-//#endregion
-//#region src/lib/components/Form/fields/jsonInput.js
+// src/lib/components/Form/fields/jsonInput.js
 const parseJson = (raw) => {
 	if (!raw) return {};
 	try {
@@ -7378,10 +7318,10 @@ const parseJson = (raw) => {
 	}
 };
 const Field = ({ column, field, formik }) => {
-	const [state, setState] = React$1.useState(() => parseJson(formik.values[field]));
+	const [state, setState] = React.useState(() => parseJson(formik.values[field]));
 	const debouncedState = useDebounce(state, 300);
 	const fieldValue = formik.values[field];
-	React$1.useEffect(() => {
+	React.useEffect(() => {
 		if (column.readOnly) return;
 		const nextValue = JSON.stringify(debouncedState);
 		if (fieldValue !== nextValue) formik.setFieldValue(field, nextValue);
@@ -7392,7 +7332,7 @@ const Field = ({ column, field, formik }) => {
 		formik,
 		fieldValue
 	]);
-	const [previousValue, setPreviousValue] = React$1.useState(fieldValue);
+	const [previousValue, setPreviousValue] = React.useState(fieldValue);
 	if (previousValue !== fieldValue) {
 		setPreviousValue(fieldValue);
 		setState(parseJson(fieldValue));
@@ -7437,8 +7377,7 @@ const Field = ({ column, field, formik }) => {
 	}, field);
 };
 
-//#endregion
-//#region src/lib/components/Form/field-mapper.js
+// src/lib/components/Form/field-mapper.js
 const ChildGridField = ({ column }) => {
 	const Component = column.relation;
 	if (!Component) return null;
@@ -7477,7 +7416,7 @@ const gridContainerStyle = {
 const sectionMarginTop = "20px";
 const ImportantSpan = styled$2("span")({ color: "red !important" });
 const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit }) => {
-	const [skipped, setSkipped] = React$1.useState(/* @__PURE__ */ new Set());
+	const [skipped, setSkipped] = React.useState(/* @__PURE__ */ new Set());
 	const { tOpts, tTranslate } = useModelTranslation(model);
 	const { activeStep, setActiveStep } = use(ActiveStepContext);
 	const skipSteps = {};
@@ -7531,7 +7470,7 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
 				}) })
 			}, key);
 		})
-	}), /* @__PURE__ */ jsxs(React$1.Fragment, { children: [/* @__PURE__ */ jsx(RenderColumns, {
+	}), /* @__PURE__ */ jsxs(React.Fragment, { children: [/* @__PURE__ */ jsx(RenderColumns, {
 		formElements: currentStep.items,
 		model,
 		formik,
@@ -7718,7 +7657,7 @@ const getFormConfig = function({ columns, tabs = {}, id, searchParams, readOnly 
 };
 const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
 	const isAdd = utils.emptyIdValues.includes(displayId);
-	const { formElements, tabColumns, showTabs, showGrouped } = React$1.useMemo(() => {
+	const { formElements, tabColumns, showTabs, showGrouped } = React.useMemo(() => {
 		const tabbedMode = model.formConfig?.showTabbed;
 		const showTabs = tabbedMode === true;
 		const showGrouped = tabbedMode === "group" || tabbedMode !== true && tabbedMode !== "group" && model.formConfig?.showGrouped === true;
@@ -7784,8 +7723,7 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
 	})] });
 };
 
-//#endregion
-//#region src/lib/components/Form/ChildGrid.js
+// src/lib/components/Form/ChildGrid.js
 /**
 * Memoized ChildGrid Component
 * @param {Object} params - Parameters for rendering the child grid
@@ -7804,7 +7742,7 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
 */
 const ChildGrid = memo(({ relation, parentFilters, extraParams, parent, where, models, readOnly, disableCellRedirect, onCellClick, gridStyle, showHeaderFilters, sx }) => {
 	const modelConfigOfChildGrid = models.find(({ name }) => name === relation);
-	const ChildModel = React.useMemo(() => {
+	const ChildModel = React$1.useMemo(() => {
 		if (!modelConfigOfChildGrid) return null;
 		const overrides = {
 			hideBreadcrumb: true,
@@ -7833,8 +7771,7 @@ const ChildGrid = memo(({ relation, parentFilters, extraParams, parent, where, m
 	});
 });
 
-//#endregion
-//#region src/lib/components/Form/CustomTabPanel.js
+// src/lib/components/Form/CustomTabPanel.js
 function CustomTabPanel(props) {
 	const { children, value, index, fillHeight, ...other } = props;
 	const isActive = value === index;
@@ -7862,8 +7799,7 @@ function CustomTabPanel(props) {
 	});
 }
 
-//#endregion
-//#region src/lib/components/Form/relations.js
+// src/lib/components/Form/relations.js
 function a11yProps(index) {
 	return {
 		id: `simple-tab-${index}`,
@@ -7890,7 +7826,7 @@ const EMPTY_WHERE$1 = [];
 * @param {Function} [props.tTranslate] - Translation function used for tab labels
 * @param {Object} [props.tOpts] - Options passed to tTranslate
 */
-const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE$1, models, relationFilters, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, tTranslate = (key) => key, tOpts = {} }) => {
+const Relations = React$1.memo(({ relations, parent, where = EMPTY_WHERE$1, models, relationFilters, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, tTranslate = (key) => key, tOpts = {} }) => {
 	const [tabIndex, setTabIndex] = useState(0);
 	const handleChange = (_, newValue) => {
 		setTabIndex(newValue);
@@ -7951,8 +7887,7 @@ const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE$1, models
 	});
 });
 
-//#endregion
-//#region src/lib/components/Form/Form.js
+// src/lib/components/Form/Form.js
 const defaultFieldConfigs = {};
 const DEFAULT_RELATION_FILTERS = {};
 const DEFAULT_PERMISSIONS = {};
@@ -8429,8 +8364,7 @@ const Form = ({ model, api, models, relationFilters = DEFAULT_RELATION_FILTERS, 
 	})] });
 };
 
-//#endregion
-//#region src/lib/components/Grid/ChildGridTabs.js
+// src/lib/components/Grid/ChildGridTabs.js
 const EMPTY_WHERE = [];
 /**
 * Child grid tabs for a parent *grid* - the `relations: { items: [...] }` form, resolved into
@@ -8462,7 +8396,7 @@ const EMPTY_WHERE = [];
 * @param {Function} [props.tTranslate] - Translation function used for tab labels
 * @param {Object} [props.tOpts] - Options passed to tTranslate
 */
-const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, where = EMPTY_WHERE, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, collapsed = false, onExpandRequest, emptyMessage, tTranslate = (key) => key, tOpts = {} }) => {
+const ChildGridTabs = React$1.memo(({ relations, models, parent, relationFilters, where = EMPTY_WHERE, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, collapsed = false, onExpandRequest, emptyMessage, tTranslate = (key) => key, tOpts = {} }) => {
 	const [tabIndex, setTabIndex] = useState(0);
 	const handleChange = (_, newValue) => {
 		setTabIndex(newValue);
@@ -8535,8 +8469,7 @@ const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, 
 	});
 });
 
-//#endregion
-//#region \0@oxc-project+runtime@0.154.0/helpers/esm/typeof.js
+// \0@oxc-project+runtime@0.160.0/helpers/esm/typeof.js
 function _typeof(o) {
 	"@babel/helpers - typeof";
 	return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
@@ -8546,28 +8479,25 @@ function _typeof(o) {
 	}, _typeof(o);
 }
 
-//#endregion
-//#region \0@oxc-project+runtime@0.154.0/helpers/esm/toPrimitive.js
-function toPrimitive(t, r) {
+// \0@oxc-project+runtime@0.160.0/helpers/esm/toPrimitive.js
+function toPrimitive(t, e) {
 	if ("object" != _typeof(t) || !t) return t;
-	var e = t[Symbol.toPrimitive];
-	if (void 0 !== e) {
-		var i = e.call(t, r || "default");
+	var r;
+	if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+		var i = r.call(t, e || "default");
 		if ("object" != _typeof(i)) return i;
 		throw new TypeError("@@toPrimitive must return a primitive value.");
 	}
-	return ("string" === r ? String : Number)(t);
+	return ("string" === e ? String : Number)(t);
 }
 
-//#endregion
-//#region \0@oxc-project+runtime@0.154.0/helpers/esm/toPropertyKey.js
+// \0@oxc-project+runtime@0.160.0/helpers/esm/toPropertyKey.js
 function toPropertyKey(t) {
 	var i = toPrimitive(t, "string");
 	return "symbol" == _typeof(i) ? i : i + "";
 }
 
-//#endregion
-//#region \0@oxc-project+runtime@0.154.0/helpers/esm/defineProperty.js
+// \0@oxc-project+runtime@0.160.0/helpers/esm/defineProperty.js
 function _defineProperty(e, r, t) {
 	return (r = toPropertyKey(r)) in e ? Object.defineProperty(e, r, {
 		value: t,
@@ -8577,8 +8507,7 @@ function _defineProperty(e, r, t) {
 	}) : e[r] = t, e;
 }
 
-//#endregion
-//#region src/lib/components/Grid/ui-models.js
+// src/lib/components/Grid/ui-models.js
 const regexConfig = {
 	password: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,50}$/,
 	nonAlphaNumeric: /[^a-zA-Z0-9]/g,
@@ -8912,8 +8841,7 @@ _defineProperty(UiModel, "defaultPermissions", {
 	delete: true
 });
 
-//#endregion
-//#region src/lib/passkey.js
+// src/lib/passkey.js
 const fromBase64Url = (value) => {
 	const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
 	const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
@@ -9050,6 +8978,5 @@ const getPasskeyAssertion = async (options) => {
 	};
 };
 
-//#endregion
 export { AppError, DialogComponent, ERROR_CODES, ERROR_MESSAGES, GridBase, HelpModal, MuiTypography, PageTitle_default as PageTitle, Relations, RouterProvider, SnackbarContext, SnackbarProvider, StateProvider, UiModel, createPasskey, crudHelper, daDKGrid, deDEGrid, describeCurrentDevice, elGRGrid, esESGrid, frFRGrid, getPasskeyAssertion, getPasskeyDeviceSupport, request as httpRequest, isPasskeyCancelled, isPasskeySupported, itITGrid, locales, passkeySetupHint, ptPT_default as ptPT, renderers, resolveErrorMessage, trTRGrid, useMobile, useModelTranslation, useRouter, useSnackbar, useStateContext, withMultiValueTagInput };
 //# sourceMappingURL=index.js.map
