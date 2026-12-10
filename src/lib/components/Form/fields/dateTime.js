@@ -27,14 +27,13 @@ const Field = ({ column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD_C
         name={field}
         value={dateTimeValue}
         onChange={(value) => {
-            if (!value) {
+            // A half-typed value is an Invalid Date; toISOString() would throw, so clear it as date.js does.
+            if (!value?.isValid()) {
                 formik.setFieldValue(field, null);
+            } else if (column.localize) {
+                formik.setFieldValue(field, value.toISOString());
             } else {
-                if (column.localize) {
-                    formik.setFieldValue(field, value.toISOString());
-                } else {
-                    formik.setFieldValue(field, value.utcOffset(0, true).toISOString());
-                }
+                formik.setFieldValue(field, value.utcOffset(0, true).toISOString());
             }
         }}
         onBlur={formik.handleBlur}
