@@ -6335,7 +6335,7 @@ const Field$5 = ({ column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD
 		name: field,
 		value: dateTimeValue,
 		onChange: (value) => {
-			if (!value) formik.setFieldValue(field, null);
+			if (!value?.isValid()) formik.setFieldValue(field, null);
 			else if (column.localize) formik.setFieldValue(field, value.toISOString());
 			else formik.setFieldValue(field, value.utcOffset(0, true).toISOString());
 		},
