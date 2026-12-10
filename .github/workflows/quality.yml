@@ -23,7 +23,8 @@ jobs:
         id: vp
         shell: bash
         run: |
-          v=$(node -p "require('./package.json').devDependencies['vite-plus'].replace(/^[~^]/, '')")
+          v=$(grep -oE '"vite-plus": *"[~^]?[0-9][^"]*"' package.json | head -n1 | sed -E 's/.*"[~^]?([0-9][^"]*)"$/\1/')
+          test -n "$v"
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: durlabhjain/dframework-node/.github/actions/setup-yarn@5b0f4e81f8ac367e859ac8e8ab758504d8efc3ff
         with:
