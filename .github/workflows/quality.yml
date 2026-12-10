@@ -22,7 +22,9 @@ jobs:
       - name: Read Vite+ version from package.json
         id: vp
         shell: bash
-        run: echo "version=$(sed -nE 's/^[[:space:]]*"vite-plus": "[~^]?([0-9][^"]*)".*/\1/p' package.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          v=$(node -p "require('./package.json').devDependencies['vite-plus'].replace(/^[~^]/, '')")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: durlabhjain/dframework-node/.github/actions/setup-yarn@5b0f4e81f8ac367e859ac8e8ab758504d8efc3ff
         with:
           node-version: '24.21.0'
