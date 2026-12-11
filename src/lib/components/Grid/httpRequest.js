@@ -233,12 +233,19 @@ const request = async ({
         }
 
         if (response.status !== HTTP_STATUS_CODES.OK) {
+            // Controllers put a stable code (and e.g. the row limit) in moreInfo (#78318).
+            let body = data;
+            if (typeof body === 'string') {
+                try { body = JSON.parse(body); } catch { body = null; }
+            }
+            const moreInfo = body && typeof body === 'object' ? body.moreInfo : null;
             return {
                 error: true,
                 status: response.status,
                 message: getErrorMessage(data)
                     || HTTP_ERROR_MESSAGES[response.status]
-                    || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED]
+                    || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED],
+                ...(moreInfo && typeof moreInfo === 'object' && moreInfo.code && { code: moreInfo.code, limit: moreInfo.limit })
             };
         }
 

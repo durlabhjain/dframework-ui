@@ -25,6 +25,8 @@ export const ERROR_CODES = {
 
     SELECT_AT_LEAST_ONE:    'error.select_at_least_one',
     DATA_LOAD_FAILED:       'error.data_load_failed',
+    LIST_LIMIT_EXCEEDED:    'error.list_limit_exceeded',
+    EXPORT_LIMIT_EXCEEDED:  'error.export_limit_exceeded',
 
     // API / configuration
     API_UNDEFINED:          'error.api_undefined',
@@ -63,6 +65,8 @@ export const ERROR_MESSAGES = {
     [ERROR_CODES.UNKNOWN]:               'An unknown error occurred.',
     [ERROR_CODES.SELECT_AT_LEAST_ONE]:   'Please select at least one record to proceed.',
     [ERROR_CODES.DATA_LOAD_FAILED]:      'Could not load data',
+    [ERROR_CODES.LIST_LIMIT_EXCEEDED]:   'Paging stops after the first {{limit}} records. Apply filters to narrow the results.',
+    [ERROR_CODES.EXPORT_LIMIT_EXCEEDED]: 'Cannot export more than {{limit}} records. Apply filters to narrow the results.',
     [ERROR_CODES.API_UNDEFINED]:         'This action requires an API endpoint.',
 };
 
@@ -76,15 +80,25 @@ export const ERROR_MESSAGES = {
  * @param {Function} [t] - Optional i18next t() function from useTranslation().
  * @returns {string}
  */
-export const resolveErrorMessage = (codeOrMessage, t) => {
+export const resolveErrorMessage = (codeOrMessage, t, values) => {
     const effectiveCode = codeOrMessage || ERROR_CODES.UNKNOWN;
     const isKnownCode = effectiveCode in ERROR_MESSAGES;
     const fallback = isKnownCode ? ERROR_MESSAGES[effectiveCode] : effectiveCode;
     if (isKnownCode && typeof t === 'function') {
-        return t(effectiveCode, { defaultValue: fallback });
+        return t(effectiveCode, { ...values, defaultValue: fallback });
     }
-    return fallback;
+    return values ? fallback.replace(/{{\s*(\w+)\s*}}/g, (match, name) => (name in values ? values[name] : match)) : fallback;
 };
+
+/** Server limit codes (`moreInfo.code` on a 400 list/export response) mapped to their error codes (#78318). */
+export const SERVER_LIMIT_CODES = Object.freeze({
+    'list-limit-exceeded': ERROR_CODES.LIST_LIMIT_EXCEEDED,
+    'export-limit-exceeded': ERROR_CODES.EXPORT_LIMIT_EXCEEDED,
+});
+
+/** Localized "limit exceeded" message; the limit is shown with thousands separators. */
+export const resolveLimitMessage = (code, limit, t) =>
+    resolveErrorMessage(code, t, { limit: Number(limit).toLocaleString() });
 
 /**
  * Structured application error that pairs a stable error code with an optional
