@@ -104,6 +104,8 @@ const ERROR_CODES = {
 	LOOKUPS_FAILED: "error.lookups_failed",
 	SELECT_AT_LEAST_ONE: "error.select_at_least_one",
 	DATA_LOAD_FAILED: "error.data_load_failed",
+	LIST_LIMIT_EXCEEDED: "error.list_limit_exceeded",
+	EXPORT_LIMIT_EXCEEDED: "error.export_limit_exceeded",
 	API_UNDEFINED: "error.api_undefined",
 	AN_ERROR_OCCURRED: "error.an_error_occurred",
 	UNKNOWN: "error.unknown"
@@ -137,6 +139,8 @@ const ERROR_MESSAGES = {
 	[ERROR_CODES.UNKNOWN]: "An unknown error occurred.",
 	[ERROR_CODES.SELECT_AT_LEAST_ONE]: "Please select at least one record to proceed.",
 	[ERROR_CODES.DATA_LOAD_FAILED]: "Could not load data",
+	[ERROR_CODES.LIST_LIMIT_EXCEEDED]: "Paging stops after the first {{limit}} records. Apply filters to narrow the results.",
+	[ERROR_CODES.EXPORT_LIMIT_EXCEEDED]: "Cannot export more than {{limit}} records. Apply filters to narrow the results.",
 	[ERROR_CODES.API_UNDEFINED]: "This action requires an API endpoint."
 };
 /**
@@ -149,13 +153,23 @@ const ERROR_MESSAGES = {
 * @param {Function} [t] - Optional i18next t() function from useTranslation().
 * @returns {string}
 */
-const resolveErrorMessage = (codeOrMessage, t) => {
+const resolveErrorMessage = (codeOrMessage, t, values) => {
 	const effectiveCode = codeOrMessage || ERROR_CODES.UNKNOWN;
 	const isKnownCode = effectiveCode in ERROR_MESSAGES;
 	const fallback = isKnownCode ? ERROR_MESSAGES[effectiveCode] : effectiveCode;
-	if (isKnownCode && typeof t === "function") return t(effectiveCode, { defaultValue: fallback });
-	return fallback;
+	if (isKnownCode && typeof t === "function") return t(effectiveCode, {
+		...values,
+		defaultValue: fallback
+	});
+	return values ? fallback.replace(/{{\s*(\w+)\s*}}/g, (match, name) => name in values ? values[name] : match) : fallback;
 };
+/** Server limit codes (`moreInfo.code` on a 400 list/export response) mapped to their error codes (#78318). */
+const SERVER_LIMIT_CODES = Object.freeze({
+	"list-limit-exceeded": ERROR_CODES.LIST_LIMIT_EXCEEDED,
+	"export-limit-exceeded": ERROR_CODES.EXPORT_LIMIT_EXCEEDED
+});
+/** Localized "limit exceeded" message; the limit is shown with thousands separators. */
+const resolveLimitMessage = (code, limit, t) => resolveErrorMessage(code, t, { limit: Number(limit).toLocaleString() });
 /**
 * Structured application error that pairs a stable error code with an optional
 * server-supplied detail message and HTTP status.
@@ -479,11 +493,24 @@ const request = async ({ url, params = {}, history, jsonPayload = false, method 
 			history("/login");
 			return;
 		}
-		if (response.status !== HTTP_STATUS_CODES.OK) return {
-			error: true,
-			status: response.status,
-			message: getErrorMessage(data) || HTTP_ERROR_MESSAGES[response.status] || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED]
-		};
+		if (response.status !== HTTP_STATUS_CODES.OK) {
+			let body = data;
+			if (typeof body === "string") try {
+				body = JSON.parse(body);
+			} catch {
+				body = null;
+			}
+			const moreInfo = body && typeof body === "object" ? body.moreInfo : null;
+			return {
+				error: true,
+				status: response.status,
+				message: getErrorMessage(data) || HTTP_ERROR_MESSAGES[response.status] || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED],
+				...moreInfo && typeof moreInfo === "object" && moreInfo.code && {
+					code: moreInfo.code,
+					limit: moreInfo.limit
+				}
+			};
+		}
 		try {
 			data = dataParser(data);
 		} catch (parseError) {
@@ -639,7 +666,14 @@ async function executeResponseHook({ model, action, responseData, context = {} }
 * @throws {Error} If the response contains an error or success is false
 */
 function validateResponse(response, defaultMessage) {
-	if (response?.error || response?.success === false) throw new Error(getErrorMessage(response) || defaultMessage);
+	if (response?.error || response?.success === false) {
+		const error = new Error(getErrorMessage(response) || defaultMessage);
+		if (response.code) {
+			error.code = response.code;
+			error.limit = response.limit;
+		}
+		throw error;
+	}
 }
 const buildRequestData = ({ gridColumns, page, pageSize, sortModel, filterModel, baseFilters, action = "list", extraParams = {}, model, api }) => {
 	const isElasticExport = action === "export" && model.isElasticExport === true;
@@ -4940,6 +4974,11 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 			}
 		} catch (error) {
 			if (error?.aborted || error?.name === "AbortError" || controller?.signal?.aborted) return;
+			const limitCode = SERVER_LIMIT_CODES[error?.code];
+			if (limitCode) {
+				snackbarRef.current.showMessage(resolveLimitMessage(limitCode, error.limit, translate), null, "warning");
+				return;
+			}
 			snackbarRef.current.showErrorCode(ERROR_CODES.DATA_LOAD_FAILED, tTranslate(error?.message, tOpts));
 			if (!isExportRequest) setData((prevData) => ({
 				...prevData,
@@ -4969,6 +5008,7 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		additionalFilters,
 		tTranslate,
 		tOpts,
+		translate,
 		apiRef,
 		serverGroupField,
 		groupAggregations
@@ -5328,6 +5368,19 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		idProperty
 	]);
 	const getGridRowId = useCallback((row) => row[idProperty], [idProperty]);
+	const handlePaginationModelChange = useCallback((nextModel) => {
+		const listLimit = data?.listSizeLimit;
+		const start = nextModel.page * nextModel.pageSize;
+		if (listLimit && start > 0 && start + nextModel.pageSize > listLimit) {
+			snackbar.showMessage(resolveLimitMessage(ERROR_CODES.LIST_LIMIT_EXCEEDED, listLimit, translate), null, "warning");
+			return;
+		}
+		setPaginationModel(nextModel);
+	}, [
+		data?.listSizeLimit,
+		snackbar,
+		translate
+	]);
 	const handleExport = useCallback((e) => {
 		const contentType = e.currentTarget?.dataset?.contentType || e.target?.dataset?.contentType;
 		const isPivotExport = (e.currentTarget?.dataset?.isPivotExport || e.target?.dataset?.isPivotExport) === "true";
@@ -5342,8 +5395,9 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 			}
 			return;
 		}
-		if (data?.recordCount > recordCounts) {
-			snackbar.showMessage(tTranslate("Cannot export more than 60k records, please apply filters or reduce your results using filters", tOpts));
+		const exportLimit = data?.maxRecordsLengthForExport ?? model.maxExportRecords ?? recordCounts;
+		if (data?.recordCount > exportLimit) {
+			snackbar.showMessage(resolveLimitMessage(ERROR_CODES.EXPORT_LIMIT_EXCEEDED, exportLimit, translate), null, "warning");
 			return;
 		}
 		const { orderedFields, columnVisibilityModel, lookup } = apiRef.current.state.columns;
@@ -5385,6 +5439,9 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		hasStaticData,
 		localSortAndFilter,
 		data?.recordCount,
+		data?.maxRecordsLengthForExport,
+		model.maxExportRecords,
+		translate,
 		apiRef,
 		gridColumns,
 		snackbar,
@@ -5826,7 +5883,7 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 					columns: gridColumns,
 					paginationModel,
 					pageSizeOptions: constants.pageSizeOptions,
-					onPaginationModelChange: setPaginationModel,
+					onPaginationModelChange: handlePaginationModelChange,
 					pagination: !disablePagination,
 					rowCount,
 					rows: gridRows,
