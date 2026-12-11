@@ -140,7 +140,12 @@ async function executeResponseHook({ model, action, responseData, context = {} }
  */
 function validateResponse(response, defaultMessage) {
     if (response?.error || response?.success === false) {
-        throw new Error(getErrorMessage(response) || defaultMessage);
+        const error = new Error(getErrorMessage(response) || defaultMessage);
+        if (response.code) {
+            error.code = response.code;
+            error.limit = response.limit;
+        }
+        throw error;
     }
 }
 

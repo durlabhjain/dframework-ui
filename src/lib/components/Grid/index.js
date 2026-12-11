@@ -41,7 +41,7 @@ import Checkbox from '@mui/material/Checkbox';
 import { useModelTranslation } from '../../hooks/useModelTranslation';
 import { convertDefaultSort, areEqual, getDefaultOperator, clampSplitHeight } from './helper';
 import { styled } from '@mui/material/styles';
-import { ERROR_CODES } from '../../errors';
+import { ERROR_CODES, SERVER_LIMIT_CODES, resolveLimitMessage } from '../../errors';
 import RemoteSelectField from '../Form/fields/remoteSelectField.js';
 import { useChangedDeps } from '../../hooks/useChangedDeps';
 import useExtraParams from './useExtraParams';
@@ -1255,6 +1255,12 @@ const GridBase = memo(({
             }
         } catch (error) {
             if (error?.aborted || error?.name === 'AbortError' || controller?.signal?.aborted) return;
+            const limitCode = SERVER_LIMIT_CODES[error?.code];
+            if (limitCode) {
+                // Server row limit (#78318): keep the rows already shown and say how to narrow them.
+                snackbarRef.current.showMessage(resolveLimitMessage(limitCode, error.limit, translate), null, 'warning');
+                return;
+            }
             snackbarRef.current.showErrorCode(ERROR_CODES.DATA_LOAD_FAILED, tTranslate(error?.message, tOpts));
             if (!isExportRequest) {
                 setData((prevData) => ({ ...prevData, records: [], recordCount: 0 }));
@@ -1263,7 +1269,7 @@ const GridBase = memo(({
             // react-doctor-disable-next-line no-loading-flag-reset-outside-finally -- Already in finally; a newer request owns its own loading flag.
             if (!isExportRequest && fetchAbortControllerRef.current === controller) setIsLoading(false);
         }
-    }, [hasStaticData, preferencesReady, paginationModelForFetch, buildUrl, model, backendApi, filterModelForFetch, baseFilters, id, assigned, available, selected, requestExtraParams, sortModelForFetch, fetchColumns, parentFilters, additionalFilters, tTranslate, tOpts, apiRef, serverGroupField, groupAggregations]);
+    }, [hasStaticData, preferencesReady, paginationModelForFetch, buildUrl, model, backendApi, filterModelForFetch, baseFilters, id, assigned, available, selected, requestExtraParams, sortModelForFetch, fetchColumns, parentFilters, additionalFilters, tTranslate, tOpts, translate, apiRef, serverGroupField, groupAggregations]);
 
     const openForm = useCallback(async ({ id, record = {}, mode }) => {
         if (setActiveRecord) {
@@ -1585,6 +1591,17 @@ const GridBase = memo(({
     }, [rowSelectionModel, data.records, idProperty]);
 
     const getGridRowId = useCallback((row) => row[idProperty], [idProperty]);
+    // Pages starting past the server's start limit are refused here with the same message the server's 400 gets (#78318).
+    const handlePaginationModelChange = useCallback((nextModel) => {
+        // Same rule as the server: a page past the first one may not end beyond listSizeLimit.
+        const listLimit = data?.listSizeLimit;
+        const start = nextModel.page * nextModel.pageSize;
+        if (listLimit && start > 0 && start + nextModel.pageSize > listLimit) {
+            snackbar.showMessage(resolveLimitMessage(ERROR_CODES.LIST_LIMIT_EXCEEDED, listLimit, translate), null, 'warning');
+            return;
+        }
+        setPaginationModel(nextModel);
+    }, [data?.listSizeLimit, snackbar, translate]);
     const handleExport = useCallback((e) => {
         const contentType = e.currentTarget?.dataset?.contentType || e.target?.dataset?.contentType;
         const isPivotExport = (e.currentTarget?.dataset?.isPivotExport || e.target?.dataset?.isPivotExport) === 'true';
@@ -1599,8 +1616,10 @@ const GridBase = memo(({
             }
             return;
         }
-        if (data?.recordCount > recordCounts) {
-            snackbar.showMessage(tTranslate('Cannot export more than 60k records, please apply filters or reduce your results using filters', tOpts));
+        // The server reports its export limit with each list; it also rejects larger exports (#78318).
+        const exportLimit = data?.maxRecordsLengthForExport ?? model.maxExportRecords ?? recordCounts;
+        if (data?.recordCount > exportLimit) {
+            snackbar.showMessage(resolveLimitMessage(ERROR_CODES.EXPORT_LIMIT_EXCEEDED, exportLimit, translate), null, 'warning');
             return;
         }
         const { orderedFields, columnVisibilityModel, lookup } = apiRef.current.state.columns;
@@ -1645,7 +1664,7 @@ const GridBase = memo(({
             contentType,
             columns
         });
-    }, [hasStaticData, localSortAndFilter, data?.recordCount, apiRef, gridColumns, snackbar, fetchData, tTranslate, tOpts]);
+    }, [hasStaticData, localSortAndFilter, data?.recordCount, data?.maxRecordsLengthForExport, model.maxExportRecords, translate, apiRef, gridColumns, snackbar, fetchData, tTranslate, tOpts]);
 
     useEffect(() => {
         fetchData();
@@ -2024,7 +2043,7 @@ const GridBase = memo(({
                     columns={gridColumns}
                     paginationModel={paginationModel}
                     pageSizeOptions={constants.pageSizeOptions}
-                    onPaginationModelChange={setPaginationModel}
+                    onPaginationModelChange={handlePaginationModelChange}
                     pagination={!disablePagination}
                     rowCount={rowCount}
                     rows={gridRows}
