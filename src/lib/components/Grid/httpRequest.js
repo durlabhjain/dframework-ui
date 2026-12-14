@@ -233,16 +233,18 @@ const request = async ({
         }
 
         if (response.status !== HTTP_STATUS_CODES.OK) {
-            // Controllers put a stable code (and e.g. the row limit) in moreInfo (#78318).
-            let body = data;
-            if (typeof body === 'string') {
-                try { body = JSON.parse(body); } catch { body = null; }
+            // Error bodies are JSON even when served as text, so parse before reading them: the
+            // stable code sits in moreInfo (#78318) and the raw body is never a message (#78053).
+            let parsed = data;
+            if (typeof parsed === 'string') {
+                try { parsed = JSON.parse(parsed); } catch { parsed = null; }
             }
-            const moreInfo = body && typeof body === 'object' ? body.moreInfo : null;
+            if (!parsed || typeof parsed !== 'object') parsed = null;
+            const moreInfo = parsed ? parsed.moreInfo : null;
             return {
                 error: true,
                 status: response.status,
-                message: getErrorMessage(data)
+                message: getErrorMessage(parsed || data)
                     || HTTP_ERROR_MESSAGES[response.status]
                     || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED],
                 ...(moreInfo && typeof moreInfo === 'object' && moreInfo.code && { code: moreInfo.code, limit: moreInfo.limit })
