@@ -115,9 +115,29 @@ export const createPasskey = async (options) => {
     };
 };
 
-/** Runs navigator.credentials.get and returns the assertion in the shape the server expects. */
-export const getPasskeyAssertion = async (options) => {
+/**
+ * True when the browser can offer passkeys in a sign-in field's autofill list (WebAuthn
+ * conditional mediation). It lists only passkeys the user holds for this site, so people without
+ * one see no prompt. Mark the field `autocomplete="username webauthn"` and call
+ * `getPasskeyAssertion(options, { mediation: 'conditional', signal })`.
+ * @returns {Promise<boolean>}
+ */
+export const isPasskeyAutofillAvailable = async () => {
+    if (!isPasskeySupported() || typeof window.PublicKeyCredential.isConditionalMediationAvailable !== 'function') return false;
+    return window.PublicKeyCredential.isConditionalMediationAvailable().then(available => available === true, () => false);
+};
+
+/**
+ * Runs navigator.credentials.get and returns the assertion in the shape the server expects.
+ * `mediation: 'conditional'` waits for the user to pick a passkey from autofill instead of opening
+ * a dialog; abort it with `signal` before starting another ceremony.
+ * @param {object} options Server request options (base64url fields).
+ * @param {{ mediation?: CredentialMediationRequirement, signal?: AbortSignal }} [request]
+ */
+export const getPasskeyAssertion = async (options, { mediation, signal } = {}) => {
     const assertion = await navigator.credentials.get({
+        ...(mediation ? { mediation } : {}),
+        ...(signal ? { signal } : {}),
         publicKey: {
             ...options,
             challenge: fromBase64Url(options.challenge),
