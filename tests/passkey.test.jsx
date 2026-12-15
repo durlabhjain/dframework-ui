@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test';
-import { createPasskey, getPasskeyAssertion, isPasskeyCancelled } from '../src/lib/passkey.js';
+import { createPasskey, getPasskeyAssertion, isPasskeyAutofillAvailable, isPasskeyCancelled } from '../src/lib/passkey.js';
 
 const bytes = (...values) => Uint8Array.from(values).buffer;
 const text = (buffer) => Array.from(new Uint8Array(buffer));
@@ -93,6 +93,44 @@ it('offers passkeys on a device with no built-in authenticator, such as desktop 
         vi.resetModules();
         const { getPasskeyDeviceSupport } = await import('../src/lib/passkey.js');
         expect(await getPasskeyDeviceSupport()).toEqual({ usable: true, platform: false, hybrid: false, reason: 'device' });
+    } finally {
+        if (original) {
+            Object.defineProperty(window, 'PublicKeyCredential', original);
+        } else {
+            delete window.PublicKeyCredential;
+        }
+    }
+});
+
+it('passes conditional mediation and an abort signal through for passkey autofill', async () => {
+    const get = vi.fn().mockResolvedValue({
+        id: 'cred-id',
+        rawId: bytes(1),
+        type: 'public-key',
+        response: { clientDataJSON: bytes(2), authenticatorData: bytes(3), signature: bytes(4), userHandle: bytes(5) }
+    });
+    mockCredentials({ get });
+    const controller = new AbortController();
+
+    await getPasskeyAssertion({ challenge: 'AA' }, { mediation: 'conditional', signal: controller.signal });
+    await getPasskeyAssertion({ challenge: 'AA' });
+
+    expect(get.mock.calls[0][0]).toMatchObject({ mediation: 'conditional', signal: controller.signal });
+    expect(get.mock.calls[1][0]).not.toHaveProperty('mediation');
+    expect(get.mock.calls[1][0]).not.toHaveProperty('signal');
+});
+
+it('reports passkey autofill only when the browser supports conditional mediation', async () => {
+    mockCredentials({ create: vi.fn(), get: vi.fn() });
+    const original = Object.getOwnPropertyDescriptor(window, 'PublicKeyCredential');
+    const credentialApi = function PublicKeyCredential() { };
+    Object.defineProperty(window, 'PublicKeyCredential', { configurable: true, value: credentialApi });
+    try {
+        expect(await isPasskeyAutofillAvailable()).toBe(false);
+        credentialApi.isConditionalMediationAvailable = vi.fn().mockResolvedValue(true);
+        expect(await isPasskeyAutofillAvailable()).toBe(true);
+        credentialApi.isConditionalMediationAvailable = vi.fn().mockRejectedValue(new Error('boom'));
+        expect(await isPasskeyAutofillAvailable()).toBe(false);
     } finally {
         if (original) {
             Object.defineProperty(window, 'PublicKeyCredential', original);

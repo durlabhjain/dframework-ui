@@ -22,7 +22,7 @@ import httpRequest from './components/Grid/httpRequest';
 import crudHelper from './components/Grid/crud-helper';
 import { useModelTranslation } from './hooks/useModelTranslation';
 import { ERROR_CODES, ERROR_MESSAGES, AppError, resolveErrorMessage } from './errors';
-import { isPasskeySupported, getPasskeyDeviceSupport, passkeySetupHint, describeCurrentDevice, isPasskeyCancelled, createPasskey, getPasskeyAssertion } from './passkey';
+import { isPasskeySupported, getPasskeyDeviceSupport, passkeySetupHint, describeCurrentDevice, isPasskeyCancelled, createPasskey, getPasskeyAssertion, isPasskeyAutofillAvailable } from './passkey';
 export { 
   SnackbarProvider,
   SnackbarContext,
@@ -63,5 +63,6 @@ export {
   describeCurrentDevice,
   isPasskeyCancelled,
   createPasskey,
-  getPasskeyAssertion
+  getPasskeyAssertion,
+  isPasskeyAutofillAvailable
 };
