@@ -494,17 +494,18 @@ const request = async ({ url, params = {}, history, jsonPayload = false, method 
 			return;
 		}
 		if (response.status !== HTTP_STATUS_CODES.OK) {
-			let body = data;
-			if (typeof body === "string") try {
-				body = JSON.parse(body);
+			let parsed = data;
+			if (typeof parsed === "string") try {
+				parsed = JSON.parse(parsed);
 			} catch {
-				body = null;
+				parsed = null;
 			}
-			const moreInfo = body && typeof body === "object" ? body.moreInfo : null;
+			if (!parsed || typeof parsed !== "object") parsed = null;
+			const moreInfo = parsed ? parsed.moreInfo : null;
 			return {
 				error: true,
 				status: response.status,
-				message: getErrorMessage(data) || HTTP_ERROR_MESSAGES[response.status] || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED],
+				message: getErrorMessage(parsed || data) || HTTP_ERROR_MESSAGES[response.status] || ERROR_MESSAGES[ERROR_CODES.AN_ERROR_OCCURRED],
 				...moreInfo && typeof moreInfo === "object" && moreInfo.code && {
 					code: moreInfo.code,
 					limit: moreInfo.limit
@@ -9014,13 +9015,34 @@ const createPasskey = async (options) => {
 		}
 	};
 };
-/** Runs navigator.credentials.get and returns the assertion in the shape the server expects. */
-const getPasskeyAssertion = async (options) => {
-	const assertion = await navigator.credentials.get({ publicKey: {
-		...options,
-		challenge: fromBase64Url(options.challenge),
-		allowCredentials: (options.allowCredentials || []).map(toDescriptor)
-	} });
+/**
+* True when the browser can offer passkeys in a sign-in field's autofill list (WebAuthn
+* conditional mediation). It lists only passkeys the user holds for this site, so people without
+* one see no prompt. Mark the field `autocomplete="username webauthn"` and call
+* `getPasskeyAssertion(options, { mediation: 'conditional', signal })`.
+* @returns {Promise<boolean>}
+*/
+const isPasskeyAutofillAvailable = async () => {
+	if (!isPasskeySupported() || typeof window.PublicKeyCredential.isConditionalMediationAvailable !== "function") return false;
+	return window.PublicKeyCredential.isConditionalMediationAvailable().then((available) => available === true, () => false);
+};
+/**
+* Runs navigator.credentials.get and returns the assertion in the shape the server expects.
+* `mediation: 'conditional'` waits for the user to pick a passkey from autofill instead of opening
+* a dialog; abort it with `signal` before starting another ceremony.
+* @param {object} options Server request options (base64url fields).
+* @param {{ mediation?: CredentialMediationRequirement, signal?: AbortSignal }} [request]
+*/
+const getPasskeyAssertion = async (options, { mediation, signal } = {}) => {
+	const assertion = await navigator.credentials.get({
+		...mediation ? { mediation } : {},
+		...signal ? { signal } : {},
+		publicKey: {
+			...options,
+			challenge: fromBase64Url(options.challenge),
+			allowCredentials: (options.allowCredentials || []).map(toDescriptor)
+		}
+	});
 	if (!assertion) throw new Error("No passkey was used.");
 	return {
 		id: assertion.id,
@@ -9035,5 +9057,5 @@ const getPasskeyAssertion = async (options) => {
 	};
 };
 
-export { AppError, DialogComponent, ERROR_CODES, ERROR_MESSAGES, GridBase, HelpModal, MuiTypography, PageTitle_default as PageTitle, Relations, RouterProvider, SnackbarContext, SnackbarProvider, StateProvider, UiModel, createPasskey, crudHelper, daDKGrid, deDEGrid, describeCurrentDevice, elGRGrid, esESGrid, frFRGrid, getPasskeyAssertion, getPasskeyDeviceSupport, request as httpRequest, isPasskeyCancelled, isPasskeySupported, itITGrid, locales, passkeySetupHint, ptPT_default as ptPT, renderers, resolveErrorMessage, trTRGrid, useMobile, useModelTranslation, useRouter, useSnackbar, useStateContext, withMultiValueTagInput };
+export { AppError, DialogComponent, ERROR_CODES, ERROR_MESSAGES, GridBase, HelpModal, MuiTypography, PageTitle_default as PageTitle, Relations, RouterProvider, SnackbarContext, SnackbarProvider, StateProvider, UiModel, createPasskey, crudHelper, daDKGrid, deDEGrid, describeCurrentDevice, elGRGrid, esESGrid, frFRGrid, getPasskeyAssertion, getPasskeyDeviceSupport, request as httpRequest, isPasskeyAutofillAvailable, isPasskeyCancelled, isPasskeySupported, itITGrid, locales, passkeySetupHint, ptPT_default as ptPT, renderers, resolveErrorMessage, trTRGrid, useMobile, useModelTranslation, useRouter, useSnackbar, useStateContext, withMultiValueTagInput };
 //# sourceMappingURL=index.js.map
