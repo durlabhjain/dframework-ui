@@ -842,6 +842,7 @@ The Tabbed Stepper Form allows for creating step-based forms with a navigation b
 | formConfig | object  | Configures form layout options, including stepper/tabbed and grouped rendering modes. |
 | showTabbed | `boolean \| string` | Enables stepper navigation when `true`; use `"group"` to render grouped sections (requires `tabs`/`tab`). |
 | showGrouped | boolean | Legacy grouped mode flag. Prefer `showTabbed: "group"` for new usage. |
+| autoStep | boolean | A grouped form taller than the screen becomes a stepper. Defaults to `true`; set `false` to always keep the sections stacked. |
 | tabs       | object  | Defines the labels for each step.                                 |
 | tab        | string  | Maps form fields to their respective steps based on the tabs key. |
 
@@ -907,6 +908,25 @@ const surveyModel = new UiModel({
 To render the same tab-mapped fields as grouped sections (without stepper navigation), set `formConfig.showTabbed: "group"` and keep `tabs`/`tab` mappings the same.
 `showGrouped: true` remains supported for backward compatibility.
 If both grouped and tabbed options are provided, `showTabbed` takes precedence (`true` = stepper, `"group"` = grouped).
+
+#### Responsive layout
+
+A grouped form whose fields add up to more than the height of the screen becomes a stepper and
+shows one section at a time, so the user moves between sections instead of scrolling to the end of
+a long form. It needs at least two sections; a form that already fits is left alone, and so is an
+explicit `showTabbed: true` model, which always steps. Save and Cancel stay in the form header, so
+the record can still be saved from any step.
+
+```js
+formConfig: { showTabbed: "group", autoStep: false }   // always keep the sections stacked
+```
+
+Every stepper, automatic or from `showTabbed: true`, puts its step titles under their markers at a
+size that keeps long titles on one row. Titles too wide to fit together scroll sideways rather than
+being clipped at the edge.
+
+Field rows are responsive too: labels sit beside their inputs from the `sm` breakpoint up and stack
+above them on narrower screens, so an input keeps the full width instead of three quarters of it.
 
 #### UI Representation
 
