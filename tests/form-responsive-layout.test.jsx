@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 const long = sections(8, 12);
-const longModel = (formConfig) => ({ ...model, ...long, formConfig: { showGrouped: true, ...formConfig } });
+const longModel = (formConfig) => ({ ...model, ...long, formConfig: { showGrouped: true, autoStep: true, ...formConfig } });
 const fieldsOf = (from, to) => long.columns.slice(from, to).map(column => column.field);
 
 it('keeps a short grouped form whole, even on a small screen', async () => {
@@ -115,8 +115,8 @@ it('walks the long form section by section', async () => {
     expect(shownFields()).toEqual(fieldsOf(12, 24));
 });
 
-it('stays whole when the model opts out of automatic stepping', async () => {
-    renderForm(longModel({ autoStep: false }));
+it('stays whole unless the model opts in to automatic stepping', async () => {
+    renderForm(longModel({ autoStep: undefined }));
     await settled();
     expect(shownFields()).toHaveLength(long.columns.length);
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
@@ -125,7 +125,7 @@ it('stays whole when the model opts out of automatic stepping', async () => {
 it('never steps a grouped form that has a single section', async () => {
     setViewport(430, 900);
     const single = sections(1, 40);
-    renderForm({ ...model, ...single, formConfig: { showGrouped: true } });
+    renderForm({ ...model, ...single, formConfig: { showGrouped: true, autoStep: true } });
     await settled();
     expect(shownFields()).toHaveLength(40);
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();

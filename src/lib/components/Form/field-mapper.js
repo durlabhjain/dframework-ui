@@ -294,7 +294,7 @@ const getFormConfig = function ({ columns, tabs = {}, id, searchParams, readOnly
 
 const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
     const isAdd = utils.emptyIdValues.includes(displayId);
-    const { autoStep = true } = model.formConfig || {};
+    const { autoStep = false } = model.formConfig || {};
     const { formElements, tabColumns, showTabs, showGrouped } = React.useMemo(() => {
         const tabbedMode = model.formConfig?.showTabbed;
         const showTabs = tabbedMode === true;
@@ -307,10 +307,10 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
         const showGroupedLayout = !showTabbedLayout && showGrouped && hasTabColumns;
         return { formElements, tabColumns, showTabs: showTabbedLayout, showGrouped: showGroupedLayout };
     }, [model, displayId, readOnly]);
-    // A grouped form taller than the screen is stepped, so the user moves between sections
-    // instead of scrolling the whole thing.
+    // With autoStep, a grouped form taller than the screen is stepped, so the user moves between
+    // sections instead of scrolling the whole thing. Off by default: grouped forms stay stacked.
     const estimatedHeight = Math.max(1, (formElements.length + tabColumns.reduce((rows, { items }) => rows + items.length, 0)) * rowHeight);
-    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`);
+    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`, { noSsr: true });
     const stepGroups = showGrouped && autoStep && tallerThanScreen && tabColumns.length >= minimumStepperSections;
     const renderSteps = showTabs || stepGroups;
     const renderGroups = showGrouped && !stepGroups;

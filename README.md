@@ -842,7 +842,7 @@ The Tabbed Stepper Form allows for creating step-based forms with a navigation b
 | formConfig | object  | Configures form layout options, including stepper/tabbed and grouped rendering modes. |
 | showTabbed | `boolean \| string` | Enables stepper navigation when `true`; use `"group"` to render grouped sections (requires `tabs`/`tab`). |
 | showGrouped | boolean | Legacy grouped mode flag. Prefer `showTabbed: "group"` for new usage. |
-| autoStep | boolean | A grouped form taller than the screen becomes a stepper. Defaults to `true`; set `false` to always keep the sections stacked. |
+| autoStep | boolean | Opt-in: a grouped form taller than the screen becomes a stepper. Defaults to `false` (sections stay stacked). |
 | tabs       | object  | Defines the labels for each step.                                 |
 | tab        | string  | Maps form fields to their respective steps based on the tabs key. |
 
@@ -911,14 +911,14 @@ If both grouped and tabbed options are provided, `showTabbed` takes precedence (
 
 #### Responsive layout
 
-A grouped form whose fields add up to more than the height of the screen becomes a stepper and
-shows one section at a time, so the user moves between sections instead of scrolling to the end of
+With `autoStep: true`, a grouped form whose fields add up to more than the height of the screen
+becomes a stepper and shows one section at a time, so the user moves between sections instead of scrolling to the end of
 a long form. It needs at least two sections; a form that already fits is left alone, and so is an
 explicit `showTabbed: true` model, which always steps. Save and Cancel stay in the form header, so
 the record can still be saved from any step.
 
 ```js
-formConfig: { showTabbed: "group", autoStep: false }   // always keep the sections stacked
+formConfig: { showTabbed: "group", autoStep: true }   // step the sections when the form is taller than the screen
 ```
 
 Every stepper, automatic or from `showTabbed: true`, puts its step titles under their markers at a
