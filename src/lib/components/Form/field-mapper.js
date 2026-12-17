@@ -17,6 +17,7 @@ import Stepper from '@mui/material/Stepper';
 import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
 import Button from '@mui/material/Button';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import DaySelection from './fields/dayRadio';
 import { Typography } from '@mui/material';
 import { ActiveStepContext } from './context';
@@ -61,12 +62,18 @@ const fieldMappers = {
 
 const gridContainerStyle = { paddingTop: "2.5px", paddingBottom: "2.5px" };
 const sectionMarginTop = '20px';
+const minimumStepperSections = 2;
+// Auto-stepped forms put step titles under their markers at the smaller size, so long ones stay on
+// one row instead of wrapping or spilling past the edge. Explicit steppers keep their look.
+const stepLabelFontSize = { compact: '14px', default: '20px' };
+// Approximate rendered height of one label-and-input row, measured on a long grouped form.
+const rowHeight = 65;
 
 const ImportantSpan = styled('span')({
   color: 'red !important',
 });
 
-const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit }) => {
+const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
     const [skipped, setSkipped] = React.useState(new Set());
     const { tOpts, tTranslate } = useModelTranslation(model);
 
@@ -134,12 +141,16 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
     const currentStep = tabColumns[activeStep];
     return (
         <>
-            <Stepper activeStep={activeStep} sx={{ marginBottom: '20px' }}>
+            <Stepper
+                activeStep={activeStep}
+                alternativeLabel={compact}
+                sx={compact ? { marginBottom: '20px', overflowX: 'auto', pb: 1 } : { marginBottom: '20px' }}
+            >
                 {tabColumns.map(({ title, key }, index) => {
                     return (
                         <Step key={key} completed={isStepSkipped(index)}>
                             <StepLabel>
-                                <Typography sx={{ fontSize: '20px' }}>{tTranslate(title, tOpts)}</Typography>
+                                <Typography sx={{ fontSize: compact ? stepLabelFontSize.compact : stepLabelFontSize.default }}>{tTranslate(title, tOpts)}</Typography>
                             </StepLabel>
                         </Step>
                     );
@@ -227,12 +238,12 @@ const RenderColumns = ({ formElements, model, formik, data, onChange, combos, lo
                     return (
                         <Grid container spacing={2} key={key} sx={{ marginTop: "1rem", marginBottom: "1rem" }} alignItems={isGridComponent ? "flex-start" : "center"}>
                             {column?.showLabel !== false ?
-                                <Grid size={{ xs: 3 }} sx={gridContainerStyle}>
+                                <Grid size={{ xs: 12, sm: 3 }} sx={gridContainerStyle}>
                                     <Typography sx={{ fontSize: "16px", fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Typography>
                                 </Grid>
                                 : null
                             }
-                            <Grid size={{ xs: isGridComponent ? 12 : 9 }} sx={gridContainerStyle}>
+                            <Grid size={{ xs: 12, sm: isGridComponent ? 12 : 9 }} sx={gridContainerStyle}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                     <Box sx={{ flex: 1, minWidth: 0 }}>
                                         <Component isAdd={isAdd} model={model} fieldConfigs={fieldConfig} mode={mode} column={resolvedColumn} field={field} label={label} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} tTranslate={tTranslate} tOpts={tOpts} {...otherProps} />
@@ -283,6 +294,7 @@ const getFormConfig = function ({ columns, tabs = {}, id, searchParams, readOnly
 
 const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
     const isAdd = utils.emptyIdValues.includes(displayId);
+    const { autoStep = false } = model.formConfig || {};
     const { formElements, tabColumns, showTabs, showGrouped } = React.useMemo(() => {
         const tabbedMode = model.formConfig?.showTabbed;
         const showTabs = tabbedMode === true;
@@ -295,12 +307,19 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
         const showGroupedLayout = !showTabbedLayout && showGrouped && hasTabColumns;
         return { formElements, tabColumns, showTabs: showTabbedLayout, showGrouped: showGroupedLayout };
     }, [model, displayId, readOnly]);
+    // With autoStep, a grouped form taller than the screen is stepped, so the user moves between
+    // sections instead of scrolling the whole thing. Off by default: grouped forms stay stacked.
+    const estimatedHeight = Math.max(1, (formElements.length + tabColumns.reduce((rows, { items }) => rows + items.length, 0)) * rowHeight);
+    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`, { noSsr: true });
+    const stepGroups = showGrouped && autoStep && tallerThanScreen && tabColumns.length >= minimumStepperSections;
+    const renderSteps = showTabs || stepGroups;
+    const renderGroups = showGrouped && !stepGroups;
     return (
         <div>
             <RenderColumns isAdd={isAdd} formElements={formElements} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
-            <div style={{ marginTop: showTabs ? sectionMarginTop : 0 }}>
-                {showTabs && <RenderSteps tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} />}
-                {showGrouped && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
+            <div style={{ marginTop: renderSteps ? sectionMarginTop : 0 }}>
+                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} compact={stepGroups} />}
+                {renderGroups && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
             </div>
         </div>
     );
