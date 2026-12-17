@@ -921,9 +921,9 @@ the record can still be saved from any step.
 formConfig: { showTabbed: "group", autoStep: true }   // step the sections when the form is taller than the screen
 ```
 
-Every stepper, automatic or from `showTabbed: true`, puts its step titles under their markers at a
-size that keeps long titles on one row. Titles too wide to fit together scroll sideways rather than
-being clipped at the edge.
+An automatic stepper puts its step titles under their markers at a size that keeps long titles on
+one row, and titles too wide to fit together scroll sideways rather than being clipped at the edge.
+A `showTabbed: true` stepper keeps its existing look.
 
 Field rows are responsive too: labels sit beside their inputs from the `sm` breakpoint up and stack
 above them on narrower screens, so an input keeps the full width instead of three quarters of it.

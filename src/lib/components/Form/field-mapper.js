@@ -63,9 +63,9 @@ const fieldMappers = {
 const gridContainerStyle = { paddingTop: "2.5px", paddingBottom: "2.5px" };
 const sectionMarginTop = '20px';
 const minimumStepperSections = 2;
-// Step titles sit under their markers at this size, so long ones stay on one row instead of
-// wrapping or spilling past the edge.
-const stepLabelFontSize = '14px';
+// Auto-stepped forms put step titles under their markers at the smaller size, so long ones stay on
+// one row instead of wrapping or spilling past the edge. Explicit steppers keep their look.
+const stepLabelFontSize = { compact: '14px', default: '20px' };
 // Approximate rendered height of one label-and-input row, measured on a long grouped form.
 const rowHeight = 65;
 
@@ -73,7 +73,7 @@ const ImportantSpan = styled('span')({
   color: 'red !important',
 });
 
-const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit }) => {
+const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
     const [skipped, setSkipped] = React.useState(new Set());
     const { tOpts, tTranslate } = useModelTranslation(model);
 
@@ -143,14 +143,14 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
         <>
             <Stepper
                 activeStep={activeStep}
-                alternativeLabel
-                sx={{ marginBottom: '20px', overflowX: 'auto', pb: 1 }}
+                alternativeLabel={compact}
+                sx={compact ? { marginBottom: '20px', overflowX: 'auto', pb: 1 } : { marginBottom: '20px' }}
             >
                 {tabColumns.map(({ title, key }, index) => {
                     return (
                         <Step key={key} completed={isStepSkipped(index)}>
                             <StepLabel>
-                                <Typography sx={{ fontSize: stepLabelFontSize }}>{tTranslate(title, tOpts)}</Typography>
+                                <Typography sx={{ fontSize: compact ? stepLabelFontSize.compact : stepLabelFontSize.default }}>{tTranslate(title, tOpts)}</Typography>
                             </StepLabel>
                         </Step>
                     );
@@ -318,7 +318,7 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
         <div>
             <RenderColumns isAdd={isAdd} formElements={formElements} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
             <div style={{ marginTop: renderSteps ? sectionMarginTop : 0 }}>
-                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} />}
+                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} compact={stepGroups} />}
                 {renderGroups && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
             </div>
         </div>

@@ -137,4 +137,13 @@ it('leaves an explicit stepper model stepped however tall the screen is', async 
     await settled();
     expect(shownFields()).toEqual(['clientCode', 'clientName']);
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy();
+    // An explicit stepper keeps its existing look; only auto-stepped forms get the compact titles.
+    expect(document.querySelector('.MuiStepper-alternativeLabel')).toBeNull();
+});
+
+it('gives an auto-stepped form compact step titles under their markers', async () => {
+    renderForm(longModel());
+    await settled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy();
+    expect(document.querySelector('.MuiStepper-alternativeLabel')).not.toBeNull();
 });
