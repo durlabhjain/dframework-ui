@@ -56,7 +56,8 @@ jobs:
               main: pkg.main,
               module: pkg.module,
               exports: pkg.exports,
-              peerDependencies: pkg.peerDependencies
+              peerDependencies: pkg.peerDependencies,
+              peerDependenciesMeta: pkg.peerDependenciesMeta
             };
             require('fs').writeFileSync('dist/package.json', JSON.stringify(distPkg, null, 2) + '\n');
           "
