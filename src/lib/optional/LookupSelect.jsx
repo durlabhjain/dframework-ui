@@ -1,0 +1,27 @@
+import { MultiSelect, Select, Loader } from '@mantine/core';
+
+// The host controls fetching and the value type. Saved ids may be outside the current page.
+export function LookupSelect({ multiple, options, selected = [], value, onChange, onSearch, loading,
+    disabled, optionDisabled, optionStyle, emptyValue = '', ...props }) {
+    const Control = multiple ? MultiSelect : Select;
+    const rows = new Map(options.map(row => [String(row.value), row]));
+    const visible = new Set(rows.keys());
+    for (const row of selected) {
+        if (!rows.has(String(row.value))) rows.set(String(row.value), row);
+    }
+    const original = id => rows.get(id)?.value ?? id;
+    return <Control searchable clearable comboboxProps={{ zIndex: 1600 }} maxDropdownHeight={280}
+        {...props} disabled={disabled}
+        data={Array.from(rows, ([id, row]) => ({ value: id, label: String(row.label ?? ''), disabled: optionDisabled?.(row) }))}
+        value={multiple ? value.map(String) : value == null || value === emptyValue ? null : String(value)}
+        onInput={event => onSearch(event.target.value)}
+        onDropdownClose={() => { onSearch(''); props.onDropdownClose?.(); }}
+        filter={({ options: items }) => items.filter(item => visible.has(item.value))}
+        rightSection={loading ? <Loader size={16} /> : undefined}
+        renderOption={({ option }) => <span style={optionStyle?.(rows.get(option.value))}>{option.label}</span>}
+        onChange={next => {
+            if (disabled) return;
+            onSearch('');
+            onChange(multiple ? next.map(original) : next == null ? emptyValue : original(next));
+        }} />;
+}

@@ -18,7 +18,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getRecord: mocks.getRecord, saveRecord: mocks.saveRecord, deleteRecord: mocks.deleteRecord, getLookups: mocks.getLookups }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: vi.fn(), transport: mocks.transport, DATA_PARSERS: { json: x => x } }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('../src/lib/components/Dialog', () => ({ DialogComponent: () => null }));
+vi.mock('../src/lib/components/Dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('../src/lib/components/Form/relations', () => ({ default: () => null }));
 
 const name = { field: 'name', type: 'string', label: 'Name', required: true };

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, Typography, IconButton, Dialog, DialogContent } from "@mui/material";
-import PageviewIcon from "@mui/icons-material/PageviewOutlined";
+import { Group, Button, Text, Modal } from '@mantine/core';
 import { useSnackbar } from "../../SnackBar";
 import utils from "../../utils";
 
@@ -128,25 +127,25 @@ function FilePicker({ column, field, form, tOpts, tTranslate = (key) => key }) {
     const displayName = selectedName || (typeof value === "string" ? value : "");
 
     return (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-            <Button variant="outlined" component="label" disabled={column.readOnly}>
+        <Group>
+            <Button variant="outline" component="label" disabled={column.readOnly}>
                 {tTranslate("Choose File", tOpts)}
                 <input type="file" hidden accept={column.accept} aria-label={tTranslate("Choose File", tOpts)} disabled={column.readOnly} onChange={handleFileChange} />
             </Button>
-            {displayName && <Typography variant="body2">{displayName}</Typography>}
+            {displayName && <Text size="sm">{displayName}</Text>}
             {hasPreview && (
-                <IconButton className="button-outline" aria-label={tTranslate("Preview file", tOpts)} onClick={() => setPreviewOpen(true)}>
-                    <PageviewIcon />
-                </IconButton>
+                <Button className="button-outline" aria-label={tTranslate("Preview file", tOpts)} onClick={() => setPreviewOpen(true)}>
+                    {tTranslate("Preview file", tOpts)}
+                </Button>
             )}
             {previewUnsupported && !hasPreview && (
-                <Typography variant="caption" color="text.secondary">
+                <Text size="xs" c="dimmed">
                     {tTranslate("Preview unavailable for this file", tOpts)}
-                </Typography>
+                </Text>
             )}
             {/* keepMounted: canvas must exist before the file is chosen since the draw effect fires on selection, not on dialog open */}
-            <Dialog open={previewOpen && hasPreview} onClose={() => setPreviewOpen(false)} maxWidth="md" keepMounted>
-                <DialogContent>
+            <Modal zIndex={1600} title={tTranslate("Preview file", tOpts)} opened={previewOpen && hasPreview} onClose={() => setPreviewOpen(false)} size="lg" keepMounted>
+
                     {isSelectedImage ? (
                         <canvas
                             ref={canvasRef}
@@ -165,9 +164,9 @@ function FilePicker({ column, field, form, tOpts, tTranslate = (key) => key }) {
                             />
                         )
                     )}
-                </DialogContent>
-            </Dialog>
-        </Box>
+
+            </Modal>
+        </Group>
     );
 }
 

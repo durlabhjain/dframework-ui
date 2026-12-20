@@ -1,15 +1,12 @@
 import { useState, use, createContext, useCallback, useMemo } from 'react'
-import Snackbar from '@mui/material/Snackbar'
-import MuiAlert from '@mui/material/Alert';
-import AlertTitle from '@mui/material/AlertTitle';
+import { useEffect } from 'react';
+import { Alert, Affix } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
 import { useTranslation } from 'react-i18next';
 import { resolveErrorMessage } from '../../errors';
 
 const SnackbarContext = createContext(null);
-const ANCHOR_ORIGIN = { vertical: 'bottom', horizontal: 'center' };
-
-const Alert = ({ ref, ...props }) => <MuiAlert elevation={6} ref={ref} variant="filled" {...props} />;
-
+const colors = { error: 'red', warning: 'orange', success: 'green', info: 'blue' };
 const SnackbarProvider = ({ children }) => {
     const [snack, setSnack] = useState({ open: false, title: null, message: null, severity: null, onAction: null });
     const { t } = useTranslation();
@@ -33,11 +30,22 @@ const SnackbarProvider = ({ children }) => {
         showMessage(resolvedTitle, message, severity, onAction);
     }, [showMessage, t]);
 
-    const handleClose = () => {
+    const handleClose = useCallback(() => {
         const { onAction } = snack;
         setSnack(prev => ({ ...prev, open: false, onAction: null }));
         if (onAction) onAction();
-    };
+    }, [snack]);
+
+    useEffect(() => {
+        if (!snack.open) return;
+        const timer = setTimeout(handleClose, 6000);
+        const escape = event => { if (event.key === 'Escape') handleClose(); };
+        window.addEventListener('keydown', escape);
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener('keydown', escape);
+        };
+    }, [snack.open, handleClose]);
 
     const contextValue = useMemo(() => ({ showMessage, showError, showErrorCode }), [showMessage, showError, showErrorCode]);
 
@@ -46,11 +54,13 @@ const SnackbarProvider = ({ children }) => {
             <SnackbarContext.Provider value={contextValue}>
                 {children}
             </SnackbarContext.Provider>
-            <Snackbar open={snack.open} autoHideDuration={6000} onClose={handleClose} anchorOrigin={ANCHOR_ORIGIN}>
-                <Alert severity={snack.severity}>
-                    {snack.message ? <><AlertTitle>{snack.title}</AlertTitle>{snack.message}</> : snack.title}
-                </Alert>
-            </Snackbar>
+            {snack.open && <ThemeBoundary>
+                <Affix position={{ bottom: 24, left: '50%' }} zIndex={2000} style={{ transform: 'translateX(-50%)', maxWidth: '95vw' }}>
+                    <Alert variant="filled" color={colors[snack.severity]} role="alert" onClose={handleClose} withCloseButton>
+                        {snack.message ? <><strong>{snack.title}</strong><div>{snack.message}</div></> : snack.title}
+                    </Alert>
+                </Affix>
+            </ThemeBoundary>}
         </>
     );
 };

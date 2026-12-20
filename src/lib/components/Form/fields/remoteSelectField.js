@@ -1,7 +1,8 @@
+import { LookupSelect } from '../../../optional/LookupSelect';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     TextField, Autocomplete, Checkbox, Chip, CircularProgress,
-    FormControl, FormHelperText, Typography, Box,
+    Typography, Box,
 } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import useCascadingLookup from '../../../hooks/useCascadingLookup';
@@ -209,7 +210,22 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
         return column.getOptionSx(option);
     }, [column]);
 
-    const control = (
+    if (!filterMode) {
+        return <LookupSelect multiple={isMultiSelect} options={options} value={currentValue}
+            selected={isMultiSelect ? selectedValue : selectedValue ? [selectedValue] : EMPTY_ARRAY}
+            onChange={applyValue} onSearch={setSearchInput} loading={isChunkLoading}
+            disabled={isReadOnly} aria-label={column.accessibleLabel}
+            optionDisabled={isOptionDisabled} optionStyle={getOptionSx}
+            onDropdownOpen={handleOpen} onDropdownClose={handleClose}
+            scrollAreaProps={{ viewportRef: setListboxNode, onScrollPositionChange: () => {
+                if (listboxNode) handleScroll({ currentTarget: listboxNode });
+            } }}
+            nothingFoundMessage={isChunkLoading ? tTranslate('Loading', tOpts) : tTranslate('No options available', tOpts)}
+            error={form?.touched[field] && form?.errors[field]} />;
+    }
+
+    // Grid filters retain their existing rendering and event contract.
+    return (
         <Autocomplete
             multiple={isMultiSelect}
             disabled={isReadOnly}
@@ -322,17 +338,6 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
                 />
             )}
         />
-    );
-
-    if (filterMode) {
-        return control;
-    }
-
-    return (
-        <FormControl fullWidth error={Boolean(form?.touched[field] && form?.errors[field])} variant="standard">
-            {control}
-            <FormHelperText>{form?.touched[field] && form?.errors[field]}</FormHelperText>
-        </FormControl>
     );
 });
 

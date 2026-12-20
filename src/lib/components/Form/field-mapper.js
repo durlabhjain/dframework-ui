@@ -1,6 +1,7 @@
+import { Box, Grid, Button, Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import * as React from 'react';
 import { use } from 'react';
-import Box from '@mui/material/Box';
 import BooleanField from './fields/boolean';
 import StringField from './fields/string';
 import NumberField from './fields/number';
@@ -9,16 +10,9 @@ import DateTimeField from './fields/dateTime';
 import TimeField from './fields/time';
 import SelectField from './fields/select';
 import GridTransfer from './fields/grid-transfer';
-import Grid from '@mui/material/Grid';
 import RadioField from './fields/radio';
 import AutocompleteField from './fields/autocomplete';
-import Stepper from '@mui/material/Stepper';
-import Step from '@mui/material/Step';
-import StepLabel from '@mui/material/StepLabel';
-import Button from '@mui/material/Button';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import DaySelection from './fields/dayRadio';
-import { Typography } from '@mui/material';
 import { ActiveStepContext } from './context';
 import styled from '@emotion/styled';
 import ChipInput from './fields/chipInput';
@@ -140,26 +134,20 @@ const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups,
     const currentStep = tabColumns[activeStep];
     return (
         <>
-            <Stepper
-                activeStep={activeStep}
-                alternativeLabel={compact}
-                sx={compact ? { marginBottom: '20px', overflowX: 'auto', pb: 1 } : { marginBottom: '20px' }}
-            >
-                {tabColumns.map(({ title, key }, index) => {
-                    return (
-                        <Step key={key} completed={isStepSkipped(index)}>
-                            <StepLabel>
-                                <Typography sx={{ fontSize: compact ? stepLabelFontSize.compact : stepLabelFontSize.default }}>{tTranslate(title, tOpts)}</Typography>
-                            </StepLabel>
-                        </Step>
-                    );
-                })}
-            </Stepper>
+            <ol data-compact={compact || undefined} style={{ display: 'flex', overflowX: 'auto', gap: 16, padding: 0, marginBottom: 20 }}>
+                {tabColumns.map(({ title, key }, index) => (
+                    <li key={key} aria-current={index === activeStep ? 'step' : undefined}
+                        style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', flex: 1, alignItems: 'center', gap: 6 }}>
+                        <Text component="span" fw={700} c={index === activeStep || isStepSkipped(index) ? 'blue' : 'dimmed'}>{index + 1}</Text>
+                        <Text component="span" fz={compact ? stepLabelFontSize.compact : stepLabelFontSize.default}>{tTranslate(title, tOpts)}</Text>
+                    </li>
+                ))}
+            </ol>
             <React.Fragment>
                 <RenderColumns formElements={currentStep.items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
-                <Box sx={{ display: 'flex', flexDirection: 'row', pt: 2, mr: 2 }}>
-                    {activeStep !== 0 ? <Button color="inherit" disabled={form.isValidating} onClick={handleBack} variant="contained" sx={{ mr: 2 }}>{tTranslate('Back', tOpts)}</Button> : null}
-                    <Button onClick={handleNext} variant="contained" disabled={form.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
+                <Box style={{ display: 'flex', flexDirection: 'row', paddingTop: 16, marginRight: 16 }}>
+                    {activeStep !== 0 ? <Button color="gray" disabled={form.isValidating} onClick={handleBack} variant="filled" mr={16}>{tTranslate('Back', tOpts)}</Button> : null}
+                    <Button onClick={handleNext} variant="filled" disabled={form.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
                 </Box>
             </React.Fragment>
         </>
@@ -176,33 +164,33 @@ const RenderGroups = ({ tabColumns, model, form, data, onChange, combos, lookups
             {tabColumns.map(({ key, title, items }, index) => (
                 <Box
                     key={key}
-                    sx={{
+                    style={{
                         position: 'relative',
                         border: '1px solid',
-                        borderColor: 'divider',
+                        borderColor: 'var(--mantine-color-default-border)',
                         borderRadius: 2,
-                        px: 3,
-                        pt: 3,
-                        pb: 2,
-                        mt: index === 0 ? 0 : sectionMarginTop,
+                        paddingInline: 24,
+                        paddingTop: 24,
+                        paddingBottom: 16,
+                        marginTop: index === 0 ? 0 : sectionMarginTop,
                     }}
                 >
-                    <Typography
+                    <Text
                         component="h3"
-                        variant="h6"
-                        sx={{
+                        fw={600}
+                        style={{
                             position: 'absolute',
                             top: '-0.75em',
                             left: 16,
                             fontSize: '18px',
                             fontWeight: 'bold',
                             lineHeight: 1.5,
-                            bgcolor: 'background.paper',
-                            px: '6px',
+                            backgroundColor: 'var(--mantine-color-body)',
+                            paddingInline: '6px',
                         }}
                     >
                         {tTranslate(title, tOpts)}
-                    </Typography>
+                    </Text>
                     <RenderColumns isAdd={isAdd} formElements={items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
                 </Box>
             ))}
@@ -237,21 +225,21 @@ const RenderColumns = ({ formElements, model, form, data, onChange, combos, look
                     // to its input, e.g. a preview icon that opens a read-only viewer on click.
                     const externalIcon = typeof column.externalIcon === 'function' ? column.externalIcon({ form, value }) : null;
                     return (
-                        <Grid container spacing={2} key={key} sx={{ marginTop: "1rem", marginBottom: "1rem" }} alignItems={isGridComponent ? "flex-start" : "center"}>
+                        <Grid gutter={16} key={key} style={{ marginTop: "1rem", marginBottom: "1rem" }} align={isGridComponent ? "flex-start" : "center"}>
                             {column?.showLabel !== false ?
-                                <Grid size={{ xs: 12, sm: 3 }} sx={gridContainerStyle}>
-                                    <Typography sx={{ fontSize: "16px", fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Typography>
-                                </Grid>
+                                <Grid.Col span={{ base: 12, xs: 3 }} style={gridContainerStyle}>
+                                    <Text style={{ fontSize: "16px", fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Text>
+                                </Grid.Col>
                                 : null
                             }
-                            <Grid size={{ xs: 12, sm: isGridComponent ? 12 : 9 }} sx={gridContainerStyle}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Grid.Col span={{ base: 12, xs: isGridComponent ? 12 : 9 }} style={gridContainerStyle}>
+                                <Box style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                                    <Box style={{ flex: 1, minWidth: 0 }}>
                                         <Component isAdd={isAdd} model={model} fieldConfigs={fieldConfig} mode={mode} column={resolvedColumn} field={field} label={label} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} tTranslate={tTranslate} tOpts={tOpts} {...otherProps} />
                                     </Box>
                                     {externalIcon}
                                 </Box>
-                            </Grid>
+                            </Grid.Col>
                         </Grid >
                     );
                 })
@@ -311,7 +299,7 @@ const FormLayout = ({ model, form, data, combos, onChange, lookups, id: displayI
     // With autoStep, a grouped form taller than the screen is stepped, so the user moves between
     // sections instead of scrolling the whole thing. Off by default: grouped forms stay stacked.
     const estimatedHeight = Math.max(1, (formElements.length + tabColumns.reduce((rows, { items }) => rows + items.length, 0)) * rowHeight);
-    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`, { noSsr: true });
+    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`, undefined, { getInitialValueInEffect: false });
     const stepGroups = showGrouped && autoStep && tallerThanScreen && tabColumns.length >= minimumStepperSections;
     const renderSteps = showTabs || stepGroups;
     const renderGroups = showGrouped && !stepGroups;

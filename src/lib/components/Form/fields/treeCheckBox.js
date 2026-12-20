@@ -1,6 +1,4 @@
-import Box from '@mui/material/Box';
-import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
-import { TreeItem } from '@mui/x-tree-view/TreeItem';
+import { Checkbox, Stack } from '@mantine/core';
 
 /**
  * Builds a tree structure from a flat array of data.
@@ -54,26 +52,21 @@ export default function treeCheckBox({ column, field, form, lookups, fieldConfig
   const tree = buildTree(options);
   const inputValue = form.values[field]?.length ? form.values[field].split(", ") : [];
   const isDisabled = column.readOnly || (mode !== 'copy' && fieldConfigs?.disabled);
-  const handleChange = (_, newValue) => {
-    if (isDisabled) return;
-    form.setFieldValue(field, newValue?.join(', ') || '');
-  };
-  return (
-    <Box sx={{ minHeight: 350 }}>
-      <SimpleTreeView
-        selectedItems={inputValue}
-        onSelectedItemsChange={handleChange}
-        multiSelect
-        checkboxSelection
-      >
-        {tree.map((node) => (
-          <TreeItem key={node.value} itemId={node.value} label={node.label} disabled={isDisabled}>
-            {node.children.map((child) => (
-              <TreeItem key={child.value} itemId={child.value} label={child.label} disabled={isDisabled} />
-            ))}
-          </TreeItem>
-        ))}
-      </SimpleTreeView>
-    </Box>
+  const choice = node => (
+    <Checkbox label={node.label} checked={inputValue.includes(node.value)} disabled={isDisabled}
+      onChange={event => {
+        if (isDisabled) return;
+        const ids = event.currentTarget.checked ? [...inputValue, node.value] : inputValue.filter(id => id !== node.value);
+        form.setFieldValue(field, ids.join(', '));
+      }} />
   );
+
+  return <Stack gap="xs" mih={350}>
+    {tree.map(node => <details key={node.value}>
+        <summary style={{ cursor: "pointer" }}><span style={{ display: "inline-block" }}>{choice(node)}</span></summary>
+        <Stack pl="lg" gap="xs">
+          {node.children.map(child => <div key={child.value}>{choice(child)}</div>)}
+        </Stack>
+    </details>)}
+  </Stack>;
 }

@@ -1,4 +1,5 @@
-import { MantineProvider } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
+import { Button, Paper, Group, Center, Loader, Tooltip, Divider } from '@mantine/core';
 import { useModelForm } from '../../hooks/useModelForm';
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
@@ -6,16 +7,9 @@ import {
   saveRecord,
   deleteRecord
 } from "../Grid/crud-helper";
-import Button from "@mui/material/Button";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
-import Divider from "@mui/material/Divider";
-import Tooltip from "@mui/material/Tooltip";
-import CircularProgress from "@mui/material/CircularProgress";
-import Box from "@mui/material/Box";
 import FormLayout from "./field-mapper";
 import { useSnackbar } from "../SnackBar";
-import { DialogComponent } from "../Dialog";
+import { ConfirmDialog } from "../Dialog";
 import { useStateContext, useRouter } from "../useRouter/StateProvider";
 import { LIST_STATE_PARAM, currentSearchParams } from "../Grid/listState";
 import PageTitle from "../PageTitle";
@@ -350,7 +344,7 @@ const Form = ({
   const showDeleteButton = showFormActions && access.canDelete;
   const hasFormHeaderActions = showCopyButton || showDeleteButton;
   return (
-    <>
+    <ThemeBoundary>
       {showPageTitle && (
         <PageTitle
           navigate={navigate}
@@ -362,58 +356,50 @@ const Form = ({
         />
       )}
       <ActiveStepContext.Provider value={activeStepContextValue}>
-        <Paper sx={{ padding: 2, ...sx }}>
+        <Paper p={16} shadow="xs" style={sx}>
           {isLoading ? (
-            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-              <CircularProgress />
-            </Box>
+            <Center py={32}>
+              <Loader />
+            </Center>
           ) : (
           <form onSubmit={handleSubmit} noValidate inert={form.isSubmitting} aria-busy={form.isSubmitting}>
-            <Stack
-              direction="row"
-              spacing={2}
-              justifyContent="flex-end"
-              alignItems="center"
-              mb={1}
-            >
+            <Group justify="flex-end" mb={8}>
               {showCopyButton && (
                 <Button
-                  variant="contained"
-                  color="primary"
+                  variant="filled"
+                  color="blue"
                   disabled={form.isSubmitting}
                   onClick={handleCopy}
                 >{tTranslate("Copy", tOpts)}</Button>
               )}
               {showDeleteButton && (
                 <Button
-                  variant="contained"
-                  color="error"
+                  variant="filled"
+                  color="red"
                   disabled={form.isSubmitting}
-                  sx={{ bgcolor: 'error.dark', '&:hover': { bgcolor: 'error.dark' } }}
                   onClick={() => setIsDeleting(true)}
                 >{tTranslate("Delete", tOpts)}</Button>
               )}
               {showFormActions && hasFormHeaderActions && (
-                <Divider orientation="vertical" flexItem />
+                <Divider orientation="vertical" />
               )}
               {access.canSave && (
                 <Button
-                  variant="contained"
+                  variant="filled"
                   type="submit"
-                  color="success"
+                  color="green"
                   disabled={form.isSubmitting}
                   loading={form.isSubmitting}
                 >{tTranslate("Save", tOpts)}</Button>
               )}
               <Button
-                variant="contained"
+                variant="filled"
                 type="button"
-                color="error"
+                color="red"
                 disabled={form.isSubmitting}
                 onClick={handleFormCancel}
               >{tTranslate("Cancel", tOpts)}</Button>
-            </Stack>
-            <MantineProvider>
+            </Group>
             <Layout
               model={model}
               form={form}
@@ -427,11 +413,10 @@ const Form = ({
               readOnly={access.fieldsReadOnly || form.isSubmitting}
               canSubmit={access.canSave && !form.isSubmitting}
             />
-            </MantineProvider>
           </form>
           )}
           {errorMessage && (
-            <DialogComponent
+            <ConfirmDialog
               open={!!errorMessage}
               onConfirm={clearError}
               onCancel={clearError}
@@ -440,9 +425,9 @@ const Form = ({
             >
               {" "}
               {errorMessage}
-            </DialogComponent>
+            </ConfirmDialog>
           )}
-          <DialogComponent
+          <ConfirmDialog
             open={isDiscardDialogOpen}
             onConfirm={handleDiscardChanges}
             onCancel={() => setIsDiscardDialogOpen(false)}
@@ -451,8 +436,8 @@ const Form = ({
             cancelText={tTranslate("Continue", tOpts)}
           >
             {tTranslate("Would you like to continue to edit or discard changes?", tOpts)}
-          </DialogComponent>
-          <DialogComponent
+          </ConfirmDialog>
+          <ConfirmDialog
             open={isDeleting}
             onConfirm={handleDelete}
             onCancel={() => {
@@ -464,13 +449,13 @@ const Form = ({
             <>
               {tTranslate("Are you sure you want to delete", tOpts)}{" "}
               {deleteRecordName && (
-                <Tooltip title={deleteRecordName} arrow>
+                <Tooltip label={deleteRecordName} withArrow>
                   <span>{String(deleteRecordName).length > 30 ? `${String(deleteRecordName).slice(0, 30)}...` : deleteRecordName}</span>
                 </Tooltip>
               )}
               ?
             </>
-          )}</DialogComponent>
+          )}</ConfirmDialog>
           {showRelations ? (
             <Relations
               readOnly={access.relationsReadOnly}
@@ -484,7 +469,7 @@ const Form = ({
           ) : null}
         </Paper>
       </ActiveStepContext.Provider>
-    </>
+    </ThemeBoundary>
   );
 };
 export default Form;

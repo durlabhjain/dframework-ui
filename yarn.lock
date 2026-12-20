@@ -151,7 +151,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babel/runtime@npm:^7.12.5, @babel/runtime@npm:^7.18.3, @babel/runtime@npm:^7.28.4, @babel/runtime@npm:^7.28.6, @babel/runtime@npm:^7.29.2, @babel/runtime@npm:^7.5.5, @babel/runtime@npm:^7.8.7":
+"@babel/runtime@npm:^7.12.5, @babel/runtime@npm:^7.18.3, @babel/runtime@npm:^7.28.4, @babel/runtime@npm:^7.28.6, @babel/runtime@npm:^7.5.5, @babel/runtime@npm:^7.8.7":
   version: 7.29.10
   resolution: "@babel/runtime@npm:7.29.10"
   checksum: 10c0/32f975da8e9c2cae6b33e1a477f8fe8bbff6722c982b5ce35f99affaf3a7a1b612c8272b43afa0e51d3000928d6f3ba38f9296301115db5640264907c027b0cd
@@ -191,25 +191,6 @@ __metadata:
     "@babel/helper-string-parser": "npm:^7.29.11"
     "@babel/helper-validator-identifier": "npm:^7.29.7"
   checksum: 10c0/d0d4edd2fbff0a8e79af1fea3c3c056de86bc0e01ed734d00062287638379933a232f087959c6eb67365c2f4fb44d57b88793cd1e87f0aad568f1c8b3b94da80
-  languageName: node
-  linkType: hard
-
-"@base-ui/utils@npm:^0.2.3":
-  version: 0.2.9
-  resolution: "@base-ui/utils@npm:0.2.9"
-  dependencies:
-    "@babel/runtime": "npm:^7.29.2"
-    "@floating-ui/utils": "npm:^0.2.11"
-    reselect: "npm:^5.1.1"
-    use-sync-external-store: "npm:^1.6.0"
-  peerDependencies:
-    "@types/react": ^17 || ^18 || ^19
-    react: ^17 || ^18 || ^19
-    react-dom: ^17 || ^18 || ^19
-  peerDependenciesMeta:
-    "@types/react":
-      optional: true
-  checksum: 10c0/169a67fb6a4d86d3ce9fb12bc1e8cb02a67ad3d16872c81798cd6a532c9277383c4066c88356a9813499a87b93b4bf255ea035ea3c6f7298c52adeb1e8e846ce
   languageName: node
   linkType: hard
 
@@ -256,7 +237,6 @@ __metadata:
     "@mui/system": "npm:7.3.11"
     "@mui/x-data-grid-premium": "npm:8.29.6"
     "@mui/x-date-pickers": "npm:8.29.6"
-    "@mui/x-tree-view": "npm:8.29.3"
     "@tanstack/charts": "npm:1.5.1"
     "@tanstack/react-form": "npm:1.33.6"
     "@tanstack/react-query": "npm:5.108.8"
@@ -286,7 +266,6 @@ __metadata:
     "@mui/material": ^7.3.10
     "@mui/x-data-grid-premium": ^8.28.3
     "@mui/x-date-pickers": ^8.28.4
-    "@mui/x-tree-view": ^8.28.3
     "@tanstack/charts": ^1.5.1
     "@tanstack/react-form": ^1.33.6
     "@tanstack/react-query": ^5.108.8
@@ -625,7 +604,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@floating-ui/utils@npm:^0.2.11, @floating-ui/utils@npm:^0.2.12":
+"@floating-ui/utils@npm:^0.2.12":
   version: 0.2.12
   resolution: "@floating-ui/utils@npm:0.2.12"
   checksum: 10c0/bb910b90d56991a62011afaf5f8e0c4b7fb6dab69403f4dd17fbd6eb25560b28d533dff9791f270b4f459852e9006a1077b5d73cbedb5e34d9424afc6a828314
@@ -1137,34 +1116,6 @@ __metadata:
     is-docker: "npm:^4.0.0"
     node-machine-id: "npm:^1.1.12"
   checksum: 10c0/1dbd78d01c9ca9c579be0da10d6d3298283cc732cc89bcda9c02e9f7a5524b052661ce2ffd134eb0639771855453c873ceec4298bf1aa4ff43418388a8985cb3
-  languageName: node
-  linkType: hard
-
-"@mui/x-tree-view@npm:8.29.3":
-  version: 8.29.3
-  resolution: "@mui/x-tree-view@npm:8.29.3"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@base-ui/utils": "npm:^0.2.3"
-    "@mui/utils": "npm:^7.3.5"
-    "@mui/x-internals": "npm:8.29.3"
-    "@types/react-transition-group": "npm:^4.4.12"
-    clsx: "npm:^2.1.1"
-    prop-types: "npm:^15.8.1"
-    react-transition-group: "npm:^4.4.5"
-  peerDependencies:
-    "@emotion/react": ^11.9.0
-    "@emotion/styled": ^11.8.1
-    "@mui/material": ^5.15.14 || ^6.0.0 || ^7.0.0
-    "@mui/system": ^5.15.14 || ^6.0.0 || ^7.0.0
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  peerDependenciesMeta:
-    "@emotion/react":
-      optional: true
-    "@emotion/styled":
-      optional: true
-  checksum: 10c0/36d1e5065ec59d038fe0214d2dcf49f6c4ea2791efa4ea1961b2e4227cef81958f972e3e6942551fb47eab876245d58e4e7dd31e31bafd08e025e951c4593cc8
   languageName: node
   linkType: hard
 

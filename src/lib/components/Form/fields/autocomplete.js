@@ -1,58 +1,19 @@
-import * as React from 'react';
-import { FormHelperText } from '@mui/material';
-import FormControl from '@mui/material/FormControl';
-import Autocomplete from '@mui/material/Autocomplete';
-import TextField from '@mui/material/TextField';
+import { MultiSelect } from '@mantine/core';
 import useCascadingLookup from '../../../hooks/useCascadingLookup';
 
-const consts = {
-    limitTags: 5
-}
-
-const Field = React.memo(({ column, field, form, lookups, dependsOn = [], fieldConfigs = {}, mode, model, ...otherProps }) => {
+export default function Field({ column, field, form, lookups, dependsOn = [], fieldConfigs = {}, mode, model }) {
     const { options } = useCascadingLookup({ column, form, lookups, dependsOn, model, isAutoComplete: true });
-    let inputValue = form.values[field] || [];
-    if (!Array.isArray(inputValue)) {
-        inputValue = inputValue.split(", ").map(Number);
-    }
-    const selectedValues = new Set(inputValue);
-    const filteredCombos = options.filter(option => selectedValues.has(option.value)) || [];
-    const isDisabled = column.readOnly || (mode !== 'copy' && fieldConfigs.disabled);
-    const handleAutoCompleteChange = (_, newValue) => {
-        if (isDisabled) return;
-        let toSave = newValue?.map(val => val.value) || [];
-        // multi-select values are stored as array or as comma-separated-string based on dataFormat
-        if (column.dataFormat !== 'array') {
-            toSave = toSave.length ? toSave.join(', ') : '';
-        }
-        form.setFieldValue(field, toSave);
-    };
-
-    return (
-        <FormControl
-            fullWidth
-            key={field}
-            variant="standard"
-            error={form.touched[field] && Boolean(form.errors[field])}
-        >
-            <Autocomplete
-                {...otherProps}
-                multiple
-                id={field}
-                limitTags={column.limitTags || consts.limitTags}
-                options={options || []}
-                getOptionLabel={(option) => option.label || ''}
-                defaultValue={filteredCombos}
-                renderInput={(params) => <TextField {...params} variant="standard" />}
-                onChange={handleAutoCompleteChange}
-                value={filteredCombos}
-                size="small"
-                disabled={isDisabled}
-            />
-            {form.touched[field] && form.errors[field] && <FormHelperText>{form.errors[field]}</FormHelperText>}
-        </FormControl>
-    )
-});
-
-export default Field;
-
+    const byId = new Map(options.map(item => [String(item.value), item]));
+    const raw = form.values[field] ?? [];
+    const selected = Array.isArray(raw) ? raw.map(String) : String(raw).split(/,\s*/).filter(Boolean);
+    const disabled = column.readOnly || (mode !== 'copy' && fieldConfigs.disabled);
+    return <MultiSelect searchable clearable disabled={disabled} aria-label={column.accessibleLabel}
+        comboboxProps={{ zIndex: 1600 }} value={selected}
+        data={Array.from(byId, ([value, item]) => ({ value, label: String(item.label), disabled: item.isDisabled }))}
+        error={form.touched[field] && form.errors[field]}
+        onChange={ids => {
+            if (disabled) return;
+            const values = ids.map(id => byId.get(id)?.value ?? id);
+            form.setFieldValue(field, column.dataFormat === 'array' ? values : values.join(', '));
+        }} />;
+}

@@ -1378,7 +1378,7 @@ The root entry requires the form peers described in the breaking migration notes
 
 | Import suffix | Exports and contract | Extra peers |
 | --- | --- | --- |
-| /forms | ConfigForm, DateRangeField, DatePicker, DateTimePicker and TimePicker. Wrap with MantineProvider and optionally DatesProvider. Load core and dates styles in the application. | @mantine/core, @mantine/hooks, @mantine/dates, @tanstack/react-form, zod |
+| /forms | ConfigForm, LookupSelect, DateRangeField, DatePicker, DateTimePicker and TimePicker. Wrap with MantineProvider and optionally DatesProvider. Load core and dates styles in the application. | @mantine/core, @mantine/hooks, @mantine/dates, @tanstack/react-form, zod |
 | /dates | dateIssue returns null or invalid, min, max, range for calendar comparisons. Empty values are handled by the caller. | Existing dayjs |
 | /selection | mapLookupItem and getSelectionSchema for existing UiModel validation contexts | None |
 | /lookups | useLookup under a consumer QueryClientProvider | @tanstack/react-query |
@@ -1404,3 +1404,10 @@ For useLookup supply a queryKey array including endpoint identity, tenant, scope
 VirtualList isolates TanStack Virtual's mutable instance with the React Compiler use-no-memo directive. Its callbacks expose row data and the scroll element, never the instance. Use stable item keys for changing data and measure for variable heights.
 
 For a v2 select callback use `onChange: selectionChange({ reset: { childId: null }, copy: { code: 'sku' } })` from the selection entry. Resets skip immediate validation. Copies run only for a matching option and retain zero. Supply afterChange for domain work that must run last. Remote fields without an options array support resets and afterChange.
+
+
+### Model control migration
+
+The model still supplies columns, lookups, rules, actions and relations. Mantine renders the model form, its fields and related-record tabs. A host MantineProvider is reused when available. Import the layered styles once. Use CSS properties for form wrapper styles and option styles. Prefer accessible labels and roles in tests over library-specific classes.
+
+Use ConfirmDialog for standard confirmations. DialogComponent retains its MUI contract for grid dialogs and consumers with custom MUI slots. The grid filter uses the original autocomplete renderer. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.

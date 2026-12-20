@@ -20,7 +20,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getRecord: mocks.getRecord, saveRecord: mocks.saveRecord, deleteRecord: mocks.deleteRecord, getLookups: mocks.getLookups }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: vi.fn(), transport: mocks.transport, DATA_PARSERS: { json: x => x } }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('../src/lib/components/Dialog', () => ({ DialogComponent: (props) => { mocks.dialogs.push(props); return null; } }));
+vi.mock('../src/lib/components/Dialog', () => ({ ConfirmDialog: (props) => { mocks.dialogs.push(props); return null; } }));
 vi.mock('../src/lib/components/Form/relations', () => ({ default: ({ readOnly }) => <div data-testid="relations" data-readonly={String(readOnly)} /> }));
 
 const model = {
@@ -29,6 +29,8 @@ const model = {
     formConfig: {}, tabs: { main: 'Main' }, getValidationSchema: () => undefined, navigateBack: false
 };
 beforeEach(() => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     vi.clearAllMocks();
     mocks.dialogs.length = 0;
     mocks.router.useParams = () => ({ id: '7' });
@@ -37,7 +39,7 @@ beforeEach(() => {
     mocks.saveRecord.mockResolvedValue(true);
     mocks.getLookups.mockResolvedValue([]);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); delete HTMLElement.prototype.scrollIntoView; vi.unstubAllGlobals(); });
 
 it('delete-only tabbed forms cannot submit through Finish', async () => {
     render(<Form model={{ ...model, formConfig: { showTabbed: true }, columns: [{ ...model.columns[0], tab: 'main' }] }} />);
@@ -143,7 +145,7 @@ it('read-only tree selection disables its checkbox', () => {
     const { form } = mountField('treeCheckbox', '1');
     const checkbox = screen.getAllByRole('checkbox', { hidden: true })[0];
     expect(checkbox.disabled).toBe(true);
-    expect(screen.getByRole('treeitem').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('Group')).toBeTruthy();
     fireEvent.click(checkbox);
     expect(form.setFieldValue).not.toHaveBeenCalled();
 });
@@ -215,8 +217,11 @@ it('prevents changing an open remote-select portal during save', async () => {
         ...model, permissions: { edit: true },
         columns: [{ field: 'choice', type: 'remoteSelect', label: 'Choice', lookup: 'choices' }],
     }} Layout={Layout} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
-    const option = await screen.findByRole('option', { name: 'Two' });
+    const lookup = await screen.findByRole('combobox');
+    fireEvent.focus(lookup);
+    fireEvent.click(lookup);
+    const option = (await screen.findByText('Two')).closest('[role=option]');
+    expect(option).toBeTruthy();
     expect(container.querySelector('form').contains(option)).toBe(false);
     fireEvent.submit(container.querySelector('form'));
     await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledTimes(1));

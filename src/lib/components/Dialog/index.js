@@ -1,3 +1,5 @@
+import { Button as Action, Group, Modal } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -54,3 +56,19 @@ const DialogComponent = ({ open, onConfirm, title = "Confirm", onCancel, okText,
     )
 }
 export { DialogComponent }
+
+// Grid dialogs retain the original MUI slot contract.
+export function ConfirmDialog({ open, onConfirm, onCancel, title = 'Confirm', okText, cancelText, yesNo,
+    children, maxWidth = 'sm', fullWidth = true, hideCancelButton, ...props }) {
+    return <ThemeBoundary>
+        <Modal {...props} opened={Boolean(open)} title={title} centered zIndex={1500}
+            size={fullWidth ? maxWidth : 'auto'} onClose={onCancel ?? (() => {})}
+            withCloseButton={Boolean(onCancel)} closeOnClickOutside={Boolean(onCancel)}>
+            {children}
+            {(onConfirm || onCancel) && <Group justify="flex-end" mt="md">
+                {onCancel && !hideCancelButton && <Action variant="default" onClick={onCancel}>{cancelText || (yesNo ? 'No' : 'Cancel')}</Action>}
+                {onConfirm && <Action data-autofocus onClick={onConfirm}>{okText || (yesNo ? 'Yes' : 'Ok')}</Action>}
+            </Group>}
+        </Modal>
+    </ThemeBoundary>;
+}

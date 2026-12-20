@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import Tab from "@mui/material/Tab";
-import Box from "@mui/material/Box";
-import Tabs from '@mui/material/Tabs';
+import { Tabs } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
 import ChildGrid from './ChildGrid';
 import CustomTabPanel from './CustomTabPanel';
 
@@ -14,7 +13,7 @@ function a11yProps(index) {
 const EMPTY_WHERE = [];
 
 /**
- * Relations component using MUI Tabs
+ * Relations component using Mantine Tabs
  * Renders a tab for each relation, and a ChildGrid in each panel
  * @param {Object} props
  * @param {string[]} props.relations - Names of the related models to render as tabs
@@ -35,29 +34,26 @@ const EMPTY_WHERE = [];
 const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE, models, relationFilters, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, tTranslate = (key) => key, tOpts = {} }) => {
   const [tabIndex, setTabIndex] = useState(0);
 
-  const handleChange = (_, newValue) => {
-    setTabIndex(newValue);
-  };
+
   // childGridStyle means the consumer wants child grids to fill/scroll within a bounded parent, so make this container and the active tab panel flex-participate too.
   const fillHeight = !!childGridStyle;
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', minWidth: 0 }}>
-        <Tabs value={tabIndex} onChange={handleChange} aria-label="relations tabs" variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
+    <ThemeBoundary>
+    <div style={{ width: '100%', minWidth: 0, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
+      <Tabs value={String(tabIndex)} onChange={next => setTabIndex(Number(next))}>
+        <Tabs.List aria-label="relations tabs" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {relations.map((relation, idx) => {
             const modelConfigOfChildGrid = models.find(({ name }) => name === relation) || {};
             const label = modelConfigOfChildGrid.listTitle || modelConfigOfChildGrid.title || relation;
             return (
-              <Tab
-                key={relation}
-                label={tTranslate(label, tOpts)}
-                {...a11yProps(idx)}
-              />
+              <Tabs.Tab key={relation} value={String(idx)} {...a11yProps(idx)}>
+                {tTranslate(label, tOpts)}
+              </Tabs.Tab>
             );
           })}
-        </Tabs>
-      </Box>
+        </Tabs.List>
+      </Tabs>
       {relations.map((relation, idx) => (
         <CustomTabPanel value={tabIndex} index={idx} key={relation} fillHeight={fillHeight}>
           <ChildGrid
@@ -77,7 +73,8 @@ const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE, models, 
           />
         </CustomTabPanel>
       ))}
-    </Box>
+    </div>
+    </ThemeBoundary>
   );
 });
 

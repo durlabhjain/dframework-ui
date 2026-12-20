@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, RadioGroup, FormControlLabel, Radio, TextField, Button, Typography, Tooltip, CircularProgress } from "@mui/material";
+import { Box, Radio, TextInput, Button, Text, Tooltip, Loader, Group } from '@mantine/core';
 import { useRouter, useStateContext } from "../../useRouter/StateProvider";
 import { transport } from "../../Grid/httpRequest";
 import { useSnackbar } from "../../SnackBar";
@@ -25,9 +25,8 @@ function FileUpload({ column, field, form }) {
     const { associationId } = useParams() || getParams;
     const id = associationId?.split("-")[0] || 1;
 
-    const handleRadioChange = (event) => {
+    const handleRadioChange = (isExternal) => {
         if (readOnly) return;
-        const isExternal = event.target.value;
         setFormState({
             ...formState,
             isExternal,
@@ -103,60 +102,48 @@ function FileUpload({ column, field, form }) {
     return (
         <Box>
             {/* Radio group */}
-            <Box sx={{ display: "flex", alignItems: "center", marginBottom: 2 }}>
-                <Typography variant="body1" sx={{ width: "150px", marginRight: 2 }}>
+            <Box style={{ display: "flex", alignItems: "center", marginBottom: 16 }}>
+                <Text style={{ width: "150px", marginRight: 16 }}>
                     External Link?
-                </Typography>
-                <RadioGroup
-                    row
-                    value={formState.isExternal}
-                    onChange={handleRadioChange}
-                    aria-label="is-external-link"
-                    name="is-external-link"
-                >
-                    <FormControlLabel value="yes" control={<Radio />} label="Yes" disabled={readOnly} />
-                    <FormControlLabel value="no" control={<Radio />} label="No" disabled={readOnly} />
-                </RadioGroup>
+                </Text>
+                <Radio.Group value={formState.isExternal} onChange={handleRadioChange}>
+                    <Group><Radio value="yes" label="Yes" disabled={readOnly} />
+                        <Radio value="no" label="No" disabled={readOnly} /></Group>
+                </Radio.Group>
             </Box>
 
             {/* Document link */}
-            <Box sx={{ display: "flex", alignItems: "center", marginBottom: 2 }}>
-                <Typography variant="body1" sx={{ width: "150px", marginRight: 2 }}>
+            <Box style={{ display: "flex", alignItems: "center", marginBottom: 16 }}>
+                <Text style={{ width: "150px", marginRight: 16 }}>
                     Document Link
-                </Typography>
-                <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                </Text>
+                <Box style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     {formState.isExternal === "yes" ? (
-                        <TextField
-                            fullWidth
+                        <TextInput
+                            w="100%"
                             value={inputValue}
-                            sx={{
-                                "& .MuiOutlinedInput-root": {
-                                    "& fieldset": { borderColor: colorScheme },
-                                    "&.Mui-focused fieldset": { borderColor: colorScheme },
-                                    "&:hover fieldset": { borderColor: colorScheme }
-                                }
-                            }}
+                            styles={{ input: { borderColor: colorScheme } }}
                             onChange={handleInputChange}
-                            InputProps={{ readOnly }}
+                            readOnly={readOnly}
                             placeholder="Enter external link"
                         />
                     ) : (
-                        <TextField
-                            fullWidth
+                        <TextInput
+                            w="100%"
                             value={inputValue}
                             placeholder="Link autopopulated once uploaded"
-                            InputProps={{ readOnly: true }}
+                            readOnly
                         />
                     )}
-                    {isLengthExceeded && <Typography sx={{ color: 'red' }}>Maximum allowed length for the document link is {column.max} characters.</Typography>}
+                    {isLengthExceeded && <Text style={{ color: 'red' }}>Maximum allowed length for the document link is {column.max} characters.</Text>}
                 </Box>
             </Box>
 
             {/* File upload */}
             {formState.isExternal === "no" && (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <Box style={{ display: "flex", alignItems: "center", gap: 16 }}>
                     <Button
-                        variant="outlined"
+                        variant="outline"
                         component="label"
                         disabled={readOnly || loading}
                     >
@@ -164,22 +151,22 @@ function FileUpload({ column, field, form }) {
                         <input type="file" hidden aria-label="Choose file" disabled={readOnly} onChange={handleFileChange} />
                     </Button>
                     {formState.selectedFile && (
-                        <Tooltip title={formState.selectedFile.name} arrow>
-                            <Typography variant="body2">
+                        <Tooltip label={formState.selectedFile.name} withArrow>
+                            <Text size="sm">
                                 {formState.selectedFile.name.length > 20
                                     ? `${formState.selectedFile.name.substring(0, 20)}...`
                                     : formState.selectedFile.name}
-                            </Typography>
+                            </Text>
                         </Tooltip>
                     )}
 
                     <Button
-                        variant="contained"
-                        color="primary"
+                        variant="filled"
+
                         onClick={handleFileUpload}
                         disabled={readOnly || !formState.selectedFile || loading}
                     >
-                        {loading ? <CircularProgress size={24} color="inherit" /> : "Upload File"}
+                        {loading ? <Loader size={24} color="inherit" /> : "Upload File"}
                     </Button>
                 </Box>
             )}

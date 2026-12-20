@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-    Grid, Typography,
-    Dialog, DialogContent, DialogTitle,
-} from '@mui/material';
-import { Replay, Close } from '@mui/icons-material';
+import { Modal, Text, Group, ActionIcon } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
 import { useStateContext } from '../useRouter/StateProvider';
 
 const RATIO = 16 / 9;
@@ -51,24 +48,16 @@ const HelpModal = () => {
     return (
         <div>
             {openModal?.status &&
-                <Dialog fullWidth={true} maxWidth={"lg"} open={openModal.status} onClose={() => {
-                    setModal({ status: false, data: {} })
-                }} >
-                    <DialogTitle className='pt-2 pb-0'>
-                        <Grid container spacing={1}>
-                            <Grid size={11} >
-                                <Typography variant="h7" component='div'> {openModal?.data?.title || ''}</Typography>
-                                <Typography variant="caption" component='div'>{openModal?.data?.subTitle || <>&nbsp;</>}</Typography>
-                            </Grid>
-                            <Grid className="text-right" size={1} >
-                                <Replay className='cursor_pointer mt-2 mr-2' onClick={resetIframe} />
-                                <Close className='cursor_pointer mt-2' onClick={() => {
-                                    setModal({ status: false, data: {} })
-                                }} />
-                            </Grid>
-                        </Grid>
-                    </DialogTitle>
-                    <DialogContent dividers>
+                <ThemeBoundary>
+                    <Modal size="xl" opened={openModal.status} zIndex={1600}
+                        onClose={() => setModal({ status: false, data: {} })}
+                        title={<Group>
+                            <div>
+                                <Text>{openModal.data?.title}</Text>
+                                <Text size="xs">{openModal.data?.subTitle}</Text>
+                            </div>
+                            <ActionIcon aria-label="Reload" onClick={resetIframe}>↻</ActionIcon>
+                        </Group>}>
                         {loading && <div>{"Loading..."}</div>}
                         {openModal?.data?.url && <iframe
                             id='tutorial-iframe'
@@ -81,8 +70,8 @@ const HelpModal = () => {
                             sandbox="allow-scripts allow-popups allow-forms allow-presentation"
                             onLoad={() => setLoading(false)}
                         />}
-                    </DialogContent>
-                </Dialog>}
+                    </Modal>
+                </ThemeBoundary>}
         </div>
     );
 };

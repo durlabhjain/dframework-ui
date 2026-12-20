@@ -1,42 +1,15 @@
-import { FormControl, FormControlLabel, Radio, RadioGroup, FormHelperText, useTheme } from "@mui/material";
+import { Flex, Radio } from '@mantine/core';
 
-const EMPTY_FIELD_CONFIGS = {};
-
-const Field = ({ field, form, orientation = "row", label, lookups, fieldConfigs = EMPTY_FIELD_CONFIGS, mode, tTranslate, tOpts, ...otherProps }) => {
-    const handleChange = (event) => {
-        if (isDisabled) return;
-        form.setFieldValue(field, event.target.value);
-    }
-
-    const options = lookups ? lookups[otherProps.column.lookup] : [];
-    const theme = useTheme();
-    const isError = form.touched[field] && Boolean(form.errors[field]);
-    const isDisabled = otherProps.column.readOnly || (mode !== 'copy' && fieldConfigs.disabled);
-    const disableForCurrentValue = Boolean(otherProps?.column?.disableForValues?.includes?.(form.values[field]));
-    return (
-        <>
-            <FormControl component="fieldset" error={isError}>
-                <RadioGroup
-                    row={orientation === "row"}
-                    aria-label={label}
-                    name={field}
-                    value={form.values[field] ?? ""}
-                    onChange={handleChange}
-                >
-                    {options?.map((option) => (
-                        <FormControlLabel
-                            key={option.value}
-                            value={option.value}
-                            control={<Radio />}
-                            label={tTranslate(option.label, tOpts)}
-                            disabled={isDisabled || disableForCurrentValue}
-                        />
-                    ))}
-                </RadioGroup>
-            </FormControl>
-            {isError && <FormHelperText style={{ color: theme.palette.error.main }}>{form.errors[field]}</FormHelperText>}
-        </>
-    );
-};
-
-export default Field;
+export default function Field({ column, field, form, orientation = 'row', lookups, fieldConfigs = {}, mode, tTranslate, tOpts }) {
+    const value = form.values[field];
+    const disabled = column.readOnly || column.disableForValues?.includes(value) || (mode !== 'copy' && fieldConfigs.disabled);
+    return <Radio.Group name={field} aria-label={column.accessibleLabel} value={String(value ?? '')}
+        error={form.touched[field] && form.errors[field]}
+        onChange={next => { if (!disabled) form.setFieldValue(field, next); }}>
+        <Flex direction={orientation} gap="sm" wrap="wrap">
+            {lookups?.[column.lookup]?.map(option =>
+                <Radio key={option.value} value={String(option.value)} label={tTranslate(option.label, tOpts)} disabled={disabled} />
+            )}
+        </Flex>
+    </Radio.Group>;
+}

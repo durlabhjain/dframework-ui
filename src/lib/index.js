@@ -66,3 +66,4 @@ export {
   getPasskeyAssertion,
   isPasskeyAutofillAvailable
 };
+export { ConfirmDialog } from './components/Dialog';
