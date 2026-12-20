@@ -1393,3 +1393,5 @@ Use a Zod schema for all validation, including requiredness. The required flag d
 For useLookup supply a queryKey array including endpoint identity, tenant, scope, parent IDs and any locale affecting labels. The hook appends search text or the selected ID, including zero. The load callback receives query or lookupId and an AbortSignal and returns normalized options. Set enabled false to disable requests. Set resolveSelection true separately only to resolve labels in a disabled control. Clear queries on session changes and enforce authorization on the server.
 
 VirtualList isolates TanStack Virtual's mutable instance with the React Compiler use-no-memo directive. Its callbacks expose row data and the scroll element, never the instance. Use stable item keys for changing data and measure for variable heights.
+
+For a v2 select callback use `onChange: selectionChange({ reset: { childId: null }, copy: { code: 'sku' } })` from the selection entry. Resets skip immediate validation. Copies run only for a matching option and retain zero. Supply afterChange for domain work that must run last. Remote fields without an options array support resets and afterChange.

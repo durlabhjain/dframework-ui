@@ -33,14 +33,12 @@ export function ConfigForm({ fields, initialValues, schema, onSubmit, onCancel, 
             await onSubmit(await z.parseAsync(schema, value));
         }
     });
-    function submit(event) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (disabled || form.state.isSubmitting) return;
-        return form.handleSubmit();
-    }
     return (
-        <form noValidate onSubmit={submit}>
+        <form noValidate onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!disabled && !form.state.isSubmitting) form.handleSubmit();
+        }}>
             <Stack gap="sm">
                 {fields.map(column => (
                     <form.Field key={column.name} name={column.name}>

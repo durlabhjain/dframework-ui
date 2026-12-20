@@ -1,1 +1,1 @@
-export { mapLookupItem, getSelectionSchema } from './src/lib/optional/selection.js';
+export { mapLookupItem, getSelectionSchema, selectionChange } from './src/lib/optional/selection.js';

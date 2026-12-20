@@ -1,3 +1,4 @@
+import { selectionChange } from '../selection';
 import { expect, it, vi } from 'vite-plus/test';
 import { UiModel } from '../src/lib/components/Grid/ui-models';
 
@@ -49,4 +50,14 @@ it('normalizes lookup rows without dropping zero, empty labels or dependent valu
         .toEqual({ value: 0, label: '', SKU: 'ABC' });
     expect(UiModel.mapLookupItem({ id: '8', name: 'Eight' })).toEqual({ value: '8', label: 'Eight' });
     expect(UiModel.mapLookupItem({ value: '9', label: 'Nine' })).toEqual({ value: '9', label: 'Nine' });
+});
+
+it('resets dependencies before custom logic and copies metadata from option zero', () => {
+    const setFieldValue = vi.fn();
+    const onChange = selectionChange({
+        reset: { owner: null }, copy: { code: 'sku' }, afterChange: () => setFieldValue.mock.calls.length
+    });
+    expect(onChange({ formik: { setFieldValue }, value: 0, options: [{ value: 0, sku: 'A' }] })).toBe(2);
+    expect(setFieldValue.mock.calls).toEqual([['owner', null, false], ['code', 'A']]);
+    expect(onChange({ formik: { setFieldValue }, value: '' })).toBe(3);
 });
