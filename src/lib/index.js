@@ -67,3 +67,6 @@ export {
   isPasskeyAutofillAvailable
 };
 export { ConfirmDialog } from './components/Dialog';
+export { default as ViewTabs } from './components/ViewTabs';
+export { default as ChoiceGroup } from './components/ChoiceGroup';
+export { default as ActionMenu } from './components/ActionMenu';

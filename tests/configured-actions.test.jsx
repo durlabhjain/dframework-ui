@@ -1,0 +1,52 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
+import ActionMenu from '../src/lib/components/ActionMenu';
+import ChoiceGroup from '../src/lib/components/ChoiceGroup';
+import ViewTabs from '../src/lib/components/ViewTabs';
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const options = [
+    { value: 'admin', label: 'Admin', hidden: true },
+    { value: 0, label: 'Overview' },
+    { value: 1, label: 'Locked', disabled: true },
+    { value: '0', label: 'History' }
+];
+
+it('navigates visible tabs with the keyboard without coercing numeric IDs', () => {
+    const change = vi.fn();
+    render(<ViewTabs options={options} value="0" onChange={change} aria-label="Views" />);
+    expect(screen.queryByText('Admin')).toBeNull();
+    const history = screen.getByRole('tab', { name: 'History' });
+    expect(history.getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByText('Locked'));
+    expect(change).not.toHaveBeenCalled();
+    history.focus();
+    fireEvent.keyDown(history, { key: 'ArrowLeft' });
+    expect(change).toHaveBeenCalledWith(0);
+});
+
+it('distinguishes false, zero, disabled and explicitly cleared choices', () => {
+    const change = vi.fn();
+    const items = [...options, { value: false, label: 'Off' }];
+    render(<ChoiceGroup value={0} options={items} clearable onChange={change} />);
+    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed')).toBe('true');
+    for (const name of ['Locked', 'Off', 'Overview']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(change.mock.calls).toEqual([[false], [null]]);
+});
+
+it('opens actions from a trigger and dispatches only enabled choices', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const select = vi.fn();
+    // Floating UI hides the dropdown when its trigger has no visible area in jsdom.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 90, 30));
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1024);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(768);
+    render(<ActionMenu trigger={<button type="button">Actions</button>} options={options} onSelect={select} />);
+    fireEvent.click(screen.getByText('Actions'));
+    expect(screen.queryByText('Admin')).toBeNull();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Locked' }));
+    expect(select).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Overview' }));
+    expect(select).toHaveBeenCalledWith(0, expect.anything());
+});

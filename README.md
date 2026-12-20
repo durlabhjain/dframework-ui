@@ -1411,3 +1411,11 @@ For a v2 select callback use `onChange: selectionChange({ reset: { childId: null
 The model still supplies columns, lookups, rules, actions and relations. Mantine renders the model form, its fields and related-record tabs. A host MantineProvider is reused when available. Import the layered styles once. Use CSS properties for form wrapper styles and option styles. Prefer accessible labels and roles in tests over library-specific classes.
 
 Use ConfirmDialog for standard confirmations. DialogComponent retains its MUI contract for grid dialogs and consumers with custom MUI slots. The grid filter uses the original autocomplete renderer. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.
+
+### Configured navigation and actions
+
+Import `ViewTabs`, `ChoiceGroup` and `ActionMenu` from the package root. Provide an array of options with unique string, number or boolean `value`, display `label` and optional `key`, `disabled`, `hidden` or `icon`. Use explicit stable values when permissions change. Each host owns its permission checks, localization, data and routes.
+
+- `ViewTabs` takes `value`, `onChange(next)`, `aria-label` and optional `grow`. Panels stay in the host. Options can provide `id` and `panelId` to link external panels.
+- `ChoiceGroup` follows the same value contract. Use `clearable` to emit null on a second click. Give icon-only choices an `ariaLabel`.
+- `ActionMenu` takes a single focusable, ref-forwarding `trigger` element and `onSelect(value, event)`. An item's `onClick(event)` overrides that callback. Pass `withinPortal={false}` for a local focus trap.
