@@ -144,7 +144,15 @@ function DataCell({ column, record, props, style, api }) {
     const details = { api };
     const actions = getActions?.(params);
     const className = typeof definition.cellClassName === 'function' ? definition.cellClassName(params) : definition.cellClassName;
-    return <td className={className} style={{ ...style, textAlign: definition.align ?? style.textAlign }} data-field={field}
+    return <td tabIndex={-1} className={className} style={{ ...style, textAlign: definition.align ?? style.textAlign }} data-field={field}
+        onKeyDown={event => {
+            if (event.target !== event.currentTarget) return;
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.click();
+            }
+            if (event.key === 'F2') onCellDoubleClick?.(params, event, details);
+        }}
         onClick={event => onCellClick?.(params, event, details)}
         onDoubleClick={event => onCellDoubleClick?.(params, event, details)}>
         {actions ? actions.map(({ key, props: action }) => <button key={key} type="button" style={buttonStyle}
@@ -266,7 +274,16 @@ function TableView(props) {
                                 {filtersOpen && toolbar.effectivePermissions.filter && def.filterable !== false && def.type !== 'actions' &&
                                     <HeaderFilter toolbar={toolbar} key={JSON.stringify(filterModel.items.filter(item => item.field === column.id))} column={def} delay={props.filterDebounceMs}
                                         model={filterModel} change={next => { onFilterModelChange(next); firstPage(); }} />}
-                                {column.getCanResize() && <span onMouseDown={resize} onTouchStart={resize}
+                                {column.getCanResize() && <span role="separator" aria-orientation="vertical" aria-label={title}
+                                    tabIndex={0} aria-valuenow={column.getSize()} aria-valuemin={def.minWidth ?? 50}
+                                    aria-valuemax={def.maxWidth ?? Number.MAX_SAFE_INTEGER}
+                                    onKeyDown={event => {
+                                        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+                                        event.preventDefault();
+                                        const width = column.getSize() + (event.key === 'ArrowRight' ? 10 : -10);
+                                        table.setColumnSizing(previous => ({ ...previous, [column.id]:
+                                            Math.max(def.minWidth ?? 50, Math.min(def.maxWidth ?? Infinity, width)) }));
+                                    }} onMouseDown={resize} onTouchStart={resize}
                                     style={{ position: 'absolute', insetBlock: 0, right: 0, width: 5, cursor: 'col-resize', touchAction: 'none' }} />}
                             </th>;
                         })}
@@ -277,8 +294,23 @@ function TableView(props) {
                     {records.slice(start, end).map(record => {
                         const params = paramsFor(record);
                         const selected = rowSelectionModel.ids.has(params.id);
-                        return <tr key={record.id} data-id={params.id} aria-selected={selected} className={getRowClassName?.(params)}
+                        return <tr key={record.id} tabIndex={0} data-id={params.id} aria-selected={selected} className={getRowClassName?.(params)}
                             style={{ height: rowHeight, background: selected ? 'var(--mantine-primary-color-light, #e3efff)' : 'var(--mantine-color-body, white)' }}
+                            onKeyDown={event => {
+                                if (event.defaultPrevented || event.target.closest('button,input,select,textarea,a')) return;
+                                const row = event.currentTarget;
+                                const cell = event.target.closest('td');
+                                if (event.key === 'Enter' && !cell) row.click();
+                                const next = {
+                                    ArrowDown: row.nextElementSibling,
+                                    ArrowUp: row.previousElementSibling,
+                                    ArrowRight: cell ? cell.nextElementSibling : row.querySelector('td[data-field]'),
+                                    ArrowLeft: cell?.previousElementSibling ?? row
+                                }[event.key];
+                                if (!next?.hasAttribute('tabindex')) return;
+                                event.preventDefault();
+                                next.focus();
+                            }}
                             onClick={event => {
                                 if (event.target.closest('button,input,a')) return;
                                 if (!disableRowSelectionOnClick && selectable(record)) {

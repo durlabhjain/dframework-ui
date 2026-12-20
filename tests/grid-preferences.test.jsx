@@ -477,6 +477,13 @@ it('sorts and filters local records and preserves typed selection without a list
     expect([...apiRef.current.getSelectedRows().keys()]).toEqual([0]);
     fireEvent.click(screen.getByText('Alpha'));
     expect(onRowClick.mock.calls[0][0].id).toBe(0);
+    const row = screen.getByText('Alpha').closest('tr');
+    fireEvent.keyDown(row, { key: 'ArrowRight' });
+    expect(document.activeElement.dataset.field).toBe('id');
+    fireEvent.keyDown(document.activeElement, { key: 'Enter' });
+    expect(onRowClick).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'name' }), { key: 'ArrowRight' });
+    expect(apiRef.current.getColumn('name').width).toBe(160);
     fireEvent.click(screen.getByRole('button', { name: 'name' }));
     expect(screen.getAllByRole('row')[1].textContent).toContain('Alpha');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Br' } });
@@ -497,11 +504,11 @@ it('uses the configured date operator input and keeps prohibited actions out of 
         gridProps: { gridRenderer: TanStackGrid }
     });
     await ready();
-    expect(screen.getByLabelText('created')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'created' })).toBeTruthy();
     expect(screen.queryByText('CSV')).toBeNull();
     expect(screen.queryByText('Add Items')).toBeNull();
     act(() => apiRef.current.setColumnVisibility('created', false));
-    expect(screen.queryByLabelText('created')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'created' })).toBeNull();
     expect(apiRef.current.exportState().columns.columnVisibilityModel.created).toBe(false);
 });
 
