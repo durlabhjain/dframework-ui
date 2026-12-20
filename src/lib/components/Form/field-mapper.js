@@ -225,7 +225,7 @@ const RenderColumns = ({ formElements, model, form, data, onChange, combos, look
                     // to its input, e.g. a preview icon that opens a read-only viewer on click.
                     const externalIcon = typeof column.externalIcon === 'function' ? column.externalIcon({ form, value }) : null;
                     return (
-                        <Grid gutter={16} key={key} style={{ marginTop: "1rem", marginBottom: "1rem" }} align={isGridComponent ? "flex-start" : "center"}>
+                        <Grid gap={16} key={key} style={{ marginTop: "1rem", marginBottom: "1rem" }} align={isGridComponent ? "flex-start" : "center"}>
                             {column?.showLabel !== false ?
                                 <Grid.Col span={{ base: 12, xs: 3 }} style={gridContainerStyle}>
                                     <Text style={{ fontSize: "16px", fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Text>

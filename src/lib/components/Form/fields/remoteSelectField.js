@@ -46,9 +46,9 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
             if (!Array.isArray(rawValue)) return String(rawValue).split(',').map(v => v.trim()).map(v => (isNaN(v) ? v : Number(v)));
             return rawValue;
         }
-        if (rawValue === 0 || rawValue === '0' || rawValue == null) return '';
+        if (rawValue == null || ((filterMode || column.treatZeroAsEmpty !== false) && (rawValue === 0 || rawValue === '0'))) return '';
         return rawValue;
-    }, [rawValue, isMultiSelect]);
+    }, [rawValue, isMultiSelect, filterMode, column.treatZeroAsEmpty]);
 
     // Open is tracked locally (not passed to Autocomplete) purely to gate the reload effect below.
     const [open, setOpen] = useState(false);

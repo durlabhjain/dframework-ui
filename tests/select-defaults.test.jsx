@@ -1,5 +1,6 @@
+import { LookupSelect } from '../forms';
 import { MantineProvider } from '@mantine/core';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import SelectField from '../src/lib/components/Form/fields/select';
 
@@ -23,4 +24,19 @@ it('commits defaults after async choices render and leaves valid zero alone', ()
     rerender(field(0, options, set, { treatZeroAsEmpty: false }));
     expect(screen.getByRole('combobox').value).toBe('Zero');
     expect(set).toHaveBeenCalledTimes(1);
+});
+
+it('keeps saved labels outside the remote page and returns the original typed id', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const change = vi.fn();
+    const search = vi.fn();
+    render(<MantineProvider env="test"><LookupSelect value={9} selected={[{ value: 9, label: 'Saved' }]}
+        options={options} onChange={change} onSearch={search} /></MantineProvider>);
+    const input = screen.getByRole('combobox');
+    expect(input.value).toBe('Saved');
+    fireEvent.focus(input);
+    fireEvent.input(input, { target: { value: 'Zer' } });
+    expect(search).toHaveBeenCalledWith('Zer');
+    fireEvent.click(await screen.findByText('Zero'));
+    expect(change).toHaveBeenCalledWith(0);
 });
