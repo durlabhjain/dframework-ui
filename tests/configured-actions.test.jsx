@@ -1,3 +1,4 @@
+import TaskDialog from '../src/lib/components/TaskDialog';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import ActionMenu from '../src/lib/components/ActionMenu';
@@ -49,4 +50,25 @@ it('opens actions from a trigger and dispatches only enabled choices', async () 
     expect(select).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Overview' }));
     expect(select).toHaveBeenCalledWith(0, expect.anything());
+});
+
+it('keeps action dialogs click-only and blocks submission and dismissal while busy', async () => {
+    const action = vi.fn();
+    const close = vi.fn();
+    const props = { open: true, title: 'Task', actionLabel: 'Apply', cancelLabel: 'Cancel', onClose: close };
+    const { rerender } = render(<TaskDialog {...props} onAction={action} />);
+    const primary = await screen.findByRole('button', { name: 'Apply' });
+    expect(primary.closest('form')).toBeNull();
+    fireEvent.click(primary);
+    expect(action).toHaveBeenCalledTimes(1);
+    rerender(<TaskDialog {...props} busy onSubmit={action} />);
+    const form = screen.getByRole('button', { name: 'Apply' }).closest('form');
+    fireEvent.submit(form);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(close).not.toHaveBeenCalled();
+    expect(action).toHaveBeenCalledTimes(1);
+    rerender(<TaskDialog {...props} onSubmit={action} />);
+    expect(fireEvent.submit(form)).toBe(false);
+    expect(action).toHaveBeenCalledTimes(2);
 });

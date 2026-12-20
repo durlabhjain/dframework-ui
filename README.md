@@ -1419,3 +1419,4 @@ Import `ViewTabs`, `ChoiceGroup` and `ActionMenu` from the package root. Provide
 - `ViewTabs` takes `value`, `onChange(next)`, `aria-label` and optional `grow`. Panels stay in the host. Options can provide `id` and `panelId` to link external panels.
 - `ChoiceGroup` follows the same value contract. Use `clearable` to emit null on a second click. Give icon-only choices an `ariaLabel`.
 - `ActionMenu` takes a single focusable, ref-forwarding `trigger` element and `onSelect(value, event)`. An item's `onClick(event)` overrides that callback. Pass `withinPortal={false}` for a local focus trap.
+- `TaskDialog` takes `open`, `title`, `cancelLabel`, `actionLabel`, `onClose` and either `onAction` for a deliberate click or `onSubmit` for native form validation and Enter. Use `disabled` to block the primary action and `busy` to block both actions and dismissal. The host owns confirmation and request state.
