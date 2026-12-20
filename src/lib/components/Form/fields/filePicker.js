@@ -1,5 +1,6 @@
+import AppModal from '../../AppModal';
 import { useEffect, useRef, useState } from "react";
-import { Group, Button, Text, Modal } from '@mantine/core';
+import { Group, Button, Text } from '@mantine/core';
 import { useSnackbar } from "../../SnackBar";
 import utils from "../../utils";
 
@@ -144,7 +145,7 @@ function FilePicker({ column, field, form, tOpts, tTranslate = (key) => key }) {
                 </Text>
             )}
             {/* keepMounted: canvas must exist before the file is chosen since the draw effect fires on selection, not on dialog open */}
-            <Modal zIndex={1600} title={tTranslate("Preview file", tOpts)} opened={previewOpen && hasPreview} onClose={() => setPreviewOpen(false)} size="lg" keepMounted>
+            <AppModal zIndex={1600} title={tTranslate("Preview file", tOpts)} open={previewOpen && hasPreview} onClose={() => setPreviewOpen(false)} size="lg" keepMounted>
 
                     {isSelectedImage ? (
                         <canvas
@@ -165,7 +166,7 @@ function FilePicker({ column, field, form, tOpts, tTranslate = (key) => key }) {
                         )
                     )}
 
-            </Modal>
+            </AppModal>
         </Group>
     );
 }

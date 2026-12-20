@@ -1410,7 +1410,7 @@ For a v2 select callback use `onChange: selectionChange({ reset: { childId: null
 
 The model still supplies columns, lookups, rules, actions and relations. Mantine renders the model form, its fields and related-record tabs. A host MantineProvider is reused when available. Import the layered styles once. Use CSS properties for form wrapper styles and option styles. Prefer accessible labels and roles in tests over library-specific classes.
 
-Use ConfirmDialog for standard confirmations. DialogComponent retains its MUI contract for grid dialogs and consumers with custom MUI slots. The grid filter uses the original autocomplete renderer. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.
+AppModal owns the dialog surface, focus and dismissal behavior. Use ConfirmDialog or DialogComponent for confirmations and TaskDialog for actions. For custom layouts use AppModal with open, onClose, title, children and actions, or compound with AppModal.Header, Title and Body. Grid preferences retain their own private dialog. The grid filter uses the original autocomplete renderer. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.
 
 ### Configured navigation and actions
 

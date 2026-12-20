@@ -1,6 +1,6 @@
+import AppModal from '../AppModal';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Text, Group, ActionIcon } from '@mantine/core';
-import ThemeBoundary from '../ThemeBoundary';
+import { Text, Group, ActionIcon } from '@mantine/core';
 import { useStateContext } from '../useRouter/StateProvider';
 
 const RATIO = 16 / 9;
@@ -48,8 +48,7 @@ const HelpModal = () => {
     return (
         <div>
             {openModal?.status &&
-                <ThemeBoundary>
-                    <Modal size="xl" opened={openModal.status} zIndex={1600}
+                    <AppModal size="xl" open={openModal.status} zIndex={1600}
                         onClose={() => setModal({ status: false, data: {} })}
                         title={<Group>
                             <div>
@@ -70,8 +69,7 @@ const HelpModal = () => {
                             sandbox="allow-scripts allow-popups allow-forms allow-presentation"
                             onLoad={() => setLoading(false)}
                         />}
-                    </Modal>
-                </ThemeBoundary>}
+                    </AppModal>}
         </div>
     );
 };

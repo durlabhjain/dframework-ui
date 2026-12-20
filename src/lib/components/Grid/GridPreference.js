@@ -14,7 +14,7 @@ import { useSnackbar } from '../SnackBar';
 import request, { DATA_PARSERS } from './httpRequest';
 import { parsePreferenceState } from './useGridPreferences';
 import { useStateContext } from '../useRouter/StateProvider';
-import { DialogComponent } from '../Dialog';
+import { DialogComponent } from './GridDialog';
 
 const actionTypes = {
     Edit: "Edit",

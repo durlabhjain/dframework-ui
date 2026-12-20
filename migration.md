@@ -324,3 +324,7 @@ const { isLoading } = useFramework();
 - Consolidated list/export request setup into `fetchData` to remove duplicate logic from `handleExport`.
 
 ---
+
+## Version 2 dialog changes
+
+DialogComponent keeps open, title, children, onConfirm, onCancel, yesNo, okText, cancelText, maxWidth and fullWidth. MUI slots, PaperProps, sx and transition props are retired. Use AppModal with contentProps, bodyProps, overlayProps, styles and classNames for custom surfaces. Supply actions for a custom footer or use compound sections when the layout owns scrolling. Dismiss callbacks take no MUI event or reason. Use closeOnEscape and closeOnClickOutside to control dismissal. Missing or false onCancel keeps a confirmation open until an explicit action. The grid preference dialog still uses the private grid renderer.

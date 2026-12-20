@@ -71,3 +71,4 @@ export { default as ViewTabs } from './components/ViewTabs';
 export { default as ChoiceGroup } from './components/ChoiceGroup';
 export { default as ActionMenu } from './components/ActionMenu';
 export { default as TaskDialog } from './components/TaskDialog';
+export { default as AppModal } from './components/AppModal';

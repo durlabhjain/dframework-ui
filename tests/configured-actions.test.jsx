@@ -1,3 +1,4 @@
+import { DialogComponent } from '../src/lib/components/Dialog';
 import TaskDialog from '../src/lib/components/TaskDialog';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
@@ -71,4 +72,17 @@ it('keeps action dialogs click-only and blocks submission and dismissal while bu
     rerender(<TaskDialog {...props} onSubmit={action} />);
     expect(fireEvent.submit(form)).toBe(false);
     expect(action).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the public confirmation contract and permits non-dismissible messages', async () => {
+    const confirm = vi.fn();
+    const cancel = vi.fn();
+    const props = { open: true, title: 'Continue?', yesNo: true, onConfirm: confirm };
+    const { rerender } = render(<DialogComponent {...props} onCancel={false}>Changes pending</DialogComponent>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'No' })).toBeNull();
+    rerender(<DialogComponent {...props} onCancel={cancel} />);
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    expect(cancel).toHaveBeenCalledTimes(1);
 });
