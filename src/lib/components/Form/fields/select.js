@@ -47,7 +47,7 @@ const SelectField = React.memo(({ column, field, form, lookups, dependsOn = [], 
         if (typeof column.onChange === 'function') column.onChange({ form, value: selected, options, t: tTranslate, tOpts });
     };
 
-    return <Control name={field} placeholder={placeHolder} readOnly={isReadOnly}
+    return <Control name={field} aria-label={column.accessibleLabel} placeholder={placeHolder} readOnly={isReadOnly}
         data={data} disabled={column.disabled || fieldConfigs.disabled}
         value={column.multiSelect ? inputValue.map(String) : inputValue == null ? null : String(inputValue)}
         onChange={handleChange} onBlur={() => form.setFieldTouched(field)}

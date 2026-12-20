@@ -6,7 +6,7 @@ dayjs.extend(customParseFormat);
 
 function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxDate, minDateTime, maxDateTime,
     disableFuture, disablePast, shouldDisableDate, disabled, readOnly, label, name, format, required, onBlur,
-    views, slotProps, helperText, error, autoFocus, id }) {
+    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id }) {
     const date = value ? dayjs(value) : null;
     const min = minDateTime || minDate;
     const max = maxDateTime || maxDate;
@@ -23,7 +23,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
     }, [issue, onError]);
     const field = typeof slotProps?.textField === 'function' ? slotProps.textField({ error: Boolean(issue) }) : slotProps?.textField;
     const props = {
-        label, name, id: id ?? field?.id, disabled, readOnly, autoFocus, required: required ?? field?.required,
+        'aria-label': accessibleLabel, label, name, id: id ?? field?.id, disabled, readOnly, autoFocus, required: required ?? field?.required,
         onBlur: event => {
             if (kind === 'date' && !views && !readOnly && !disabled && format && event.target.value &&
                 event.target.value !== date?.format(format) && !dayjs(event.target.value, format, true).isValid()) change(null);

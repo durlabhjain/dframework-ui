@@ -15,7 +15,7 @@ const Field = ({ column, field, form, otherProps }) => {
         variant="standard"
         readOnly={column.readOnly === true}
         fullWidth
-        name={field}
+        name={field} aria-label={column.accessibleLabel}
         value={inputValue ? dayjs(inputValue) : null}
         onChange={(value) => {
             if (!column.localize) {

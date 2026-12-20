@@ -35,7 +35,7 @@ const Field = ({ column, field, form, otherProps, fieldConfigs = EMPTY_FIELD_CON
         {...otherProps}
         readOnly={column.readOnly === true}
         format={systemDateTimeFormat(true, false, stateData.dateTime)}
-        name={field}
+        name={field} aria-label={column.accessibleLabel}
         value={dateValue}
         onChange={handleChange}
         onBlur={form.handleBlur}

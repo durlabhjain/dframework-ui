@@ -223,6 +223,8 @@ const RenderColumns = ({ formElements, model, form, data, onChange, combos, look
                     const fieldConfig = fieldConfigs?.[field] ?? {};
                     const resolvedColumn = {
                         ...column,
+                        disabled: typeof column.disabled === 'function' ? column.disabled(form) : column.disabled,
+                        accessibleLabel: tTranslate(fieldConfig.label ?? (column.label || field), tOpts),
                         readOnly: Boolean((typeof column.readOnly === 'function' ? column.readOnly({ form }) : column.readOnly) || fieldConfig.readOnly)
                     };
                     // fieldConfig.hidden: dynamically hide this field (e.g. via model.applyFieldConfig)

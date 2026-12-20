@@ -19,9 +19,8 @@ export function getSelectionSchema({ z, resolveValidationMessage, column, formLa
     const schema = z.unknown();
     if (!required) return schema;
     const message = resolveValidationMessage('requiredSelect', { label: formLabel }, t);
-    return schema.refine(value =>
-        value != null && String(value).trim() !== '' && (column.treatZeroAsEmpty === false || (value !== 0 && value !== '0'))
-    , message);
+    return schema.refine(value => value != null && String(value).trim() !== ''
+        && (column.treatZeroAsEmpty === false || (value !== 0 && value !== '0')), message);
 }
 
 // Decorate one v2 column callback, leaving transport and domain side effects to the caller.

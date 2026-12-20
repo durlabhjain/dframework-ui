@@ -156,6 +156,13 @@ it('read-only file picker cannot replace a file', () => {
     expect(form.setFieldValue).not.toHaveBeenCalled();
 });
 
+it('evaluates disabled callbacks against current values for Mantine number inputs', () => {
+    const { container } = mountField('number', 2, { disabled: form => form.values.value < 1 }, false);
+    const input = container.querySelector('input');
+    expect(input.disabled).toBe(false);
+    expect(input.getAttribute('aria-label')).toBe('Value');
+});
+
 it('evaluates column read-only callbacks instead of treating functions as true', () => {
     mountField('string', 'editable', { readOnly: () => false }, false);
     expect(screen.getByRole('textbox').readOnly).toBe(false);

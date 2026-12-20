@@ -24,7 +24,7 @@ const Field = ({ column, field, form, otherProps, fieldConfigs = EMPTY_FIELD_CON
         readOnly={isReadOnly}
         fullWidth
         format={systemDateTimeFormat(false, false, stateData.dateTime)}
-        name={field}
+        name={field} aria-label={column.accessibleLabel}
         value={dateTimeValue}
         onChange={(value) => {
             // A half-typed value is an Invalid Date; toISOString() would throw, so clear it as date.js does.

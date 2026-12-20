@@ -73,7 +73,7 @@ function valueScale(axis, rows, range) {
     return scaleLinear().domain([min, max > min ? max : min + 1]).range(range);
 }
 
-function drawSeries(row, { band, groupScale, center, scales, horizontal, onItemClick, onMarkClick, slots, categories, tips }) {
+function drawSeries(row, { band, groupScale, center, scales, horizontal, onItemClick, onMarkClick, slots, categoryLabel, tips }) {
     const { item, index, line, axis, points, color, group } = row;
     const scale = scales[axis];
     let move = true;
@@ -85,7 +85,7 @@ function drawSeries(row, { band, groupScale, center, scales, horizontal, onItemC
         }
         const { dataIndex, value, start, end } = point;
         const info = { dataIndex, seriesId: item.id ?? index };
-        const label = [categories[dataIndex], item.label, item.valueFormatter?.(value, info) ?? value].filter(v => v != null).join(' · ');
+        const label = [categoryLabel(dataIndex), item.label, item.valueFormatter?.(value, info) ?? value].filter(v => v != null).join(' · ');
         const tip = tips && <title>{label}</title>;
         const position = scale(end);
         if (line) {
@@ -114,17 +114,19 @@ function drawSeries(row, { band, groupScale, center, scales, horizontal, onItemC
 }
 
 export function LayeredChart({ kind = 'bar', series, height, layout, xAxis = [{}], yAxis = [{}], margin = {},
-    hideLegend, onItemClick, onMarkClick, slots, tooltip, highlightedAxis, onHighlightedAxisChange, children, grid }) {
+    hideLegend, emptyLabel, hideAxes, onItemClick, onMarkClick, slots, tooltip, highlightedAxis, onHighlightedAxisChange, children, grid }) {
     const { ref, width, height: measured } = useElementSize();
     const clipId = useId();
     const horizontal = layout === 'horizontal';
     const category = horizontal && yAxis[0].data ? yAxis[0] : xAxis[0];
     const categories = category.data ?? series[0]?.data.map((_, i) => i + 1) ?? [];
+    const categoryLabel = index => category.valueFormatter?.(categories[index], { location: 'tooltip' }) ?? categories[index];
     const axes = horizontal && yAxis[0].data ? xAxis : yAxis;
     const rows = chartRows(series, kind, axes);
     const legend = !hideLegend && rows.some(row => row.item.label);
+    if (emptyLabel && !rows.some(row => row.points.some(Boolean))) return <div role="status">{emptyLabel}</div>;
     const top = margin.top ?? 16;
-    const left = Math.max(margin.left ?? 0, yAxis[0].width ?? (horizontal ? 96 : 48));
+    const left = hideAxes ? 8 : Math.max(margin.left ?? 0, yAxis[0].width ?? (horizontal ? 96 : 48));
     const right = Math.max(left + 1, width - Math.max(margin.right ?? 12, axes.length > 1 ? 48 : 10));
     const bottom = Math.max(top + 1, (height || measured || 300) - (legend ? 26 : 0) -
         (xAxis[0].position === 'none' ? 4 : Math.max(margin.bottom ?? 0, xAxis[0].label ? 46 : 26)));
@@ -141,7 +143,7 @@ export function LayeredChart({ kind = 'bar', series, height, layout, xAxis = [{}
         <svg width="100%" height={bottom + (xAxis[0].position === 'none' ? 4 : xAxis[0].label ? 46 : 26)}
             fontSize={11} fill="currentColor" onMouseLeave={() => onHighlightedAxisChange?.([])}>
             <defs><clipPath id={clipId}><rect x={left} y={top} width={right-left} height={bottom-top} /></clipPath></defs>
-            {axes.map((axis, i) => scales[i].ticks(axis.tickNumber ?? 5).map(tick => {
+            {!hideAxes && axes.map((axis, i) => scales[i].ticks(axis.tickNumber ?? 5).map(tick => {
                 const pos = scales[i](tick);
                 if (axis.tickMinStep === 1 && !Number.isInteger(tick)) return null;
                 return <g key={i + '/' + tick}>
@@ -151,14 +153,14 @@ export function LayeredChart({ kind = 'bar', series, height, layout, xAxis = [{}
                         textAnchor={horizontal ? 'middle' : i ? 'start' : 'end'}>{axis.valueFormatter?.(tick) ?? tick}</text>
                 </g>;
             }))}
-            {category.position !== 'none' && categories.map((value, i) => i % stride === 0 &&
+            {!hideAxes && category.position !== 'none' && categories.map((value, i) => i % stride === 0 &&
                 <text key={i} x={horizontal ? left - 5 : center(i)} y={horizontal ? center(i) + 4 : bottom + 16}
                     textAnchor={horizontal ? 'end' : 'middle'}>{category.valueFormatter?.(value, { location: 'tick' }) ?? value}</text>)}
             {xAxis[0].label && <text textAnchor="middle" x={(left+right)/2} y={bottom+38}>{xAxis[0].label}</text>}
             {yAxis[0].label && <text textAnchor="middle" transform="rotate(-90)" x={-(top+bottom)/2} y={10}>{yAxis[0].label}</text>}
             {children?.({ band, scale: scales[0], top, height: bottom - top })}
             <g clipPath={'url(#' + clipId + ')'}>
-                {rows.map(row => drawSeries(row, { band, groupScale, center, scales, horizontal, onItemClick, onMarkClick, slots, categories, tips }))}
+                {rows.map(row => drawSeries(row, { band, groupScale, center, scales, horizontal, onItemClick, onMarkClick, slots, categoryLabel, tips }))}
                 {selected != null && <line x1={center(selected)} x2={center(selected)} y1={top} y2={bottom} stroke="currentColor" />}
                 {onHighlightedAxisChange && categories.map((_, dataIndex) =>
                     <rect key={dataIndex} x={center(dataIndex) - band.step()/2} y={top} height={bottom-top} width={band.step()}

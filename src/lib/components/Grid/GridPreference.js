@@ -157,7 +157,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
         }
         if (action === actionTypes.Edit) {
             setDialogState(DIALOG_TYPES.EDIT);
-            form.setValues(cellParams?.row);
+            form.resetForm({ values: { ...initialValues, ...cellParams.row } });
         }
         if (action === actionTypes.Delete) {
             setOpenConfirmDeleteDialog({
@@ -171,7 +171,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
         setDialogState(type);
         handleClose();
         if (type === DIALOG_TYPES.ADD) {
-            form.resetForm();
+            form.resetForm({ values: initialValues });
         }
     };
 
