@@ -1,3 +1,4 @@
+import TanStackGrid from '../src/lib/components/Grid/TanStackGrid.js';
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
@@ -84,8 +85,8 @@ function openPreferences() {
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
 }
 
-it('applies a default once and reset restores the model layout and controlled models', async () => {
-    const { apiRef } = mount();
+it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('applies the default and resets layout and models with renderer %s', async (_engine, gridRenderer) => {
+    const { apiRef } = mount({ gridProps: { gridRenderer } });
     await ready();
     expect(apiRef.current.exportState().columns.columnVisibilityModel.name).toBe(false);
     expect(apiRef.current.getSortModel()).toMatchObject([{ field: 'id', sort: 'desc' }]);
@@ -96,8 +97,8 @@ it('applies a default once and reset restores the model layout and controlled mo
     expect(mocks.request).toHaveBeenCalledTimes(1);
 });
 
-it.each(['Saved', null, 'Deleted preference'])('preserves the full snapshot when the remembered preference is %s', async (currentPreference) => {
-    const { apiRef } = mount({ saved: { ...snapshot, currentPreference } });
+it.each([['Saved', 'Premium'], [null, 'Premium'], ['Deleted preference', 'Premium'], ['Saved', 'TanStack', TanStackGrid]])('preserves the full snapshot when the remembered preference is %s with %s', async (currentPreference, _engine, gridRenderer) => {
+    const { apiRef } = mount({ saved: { ...snapshot, currentPreference }, gridProps: { gridRenderer } });
     await ready();
     const state = apiRef.current.exportState();
     expect(state.columns.columnVisibilityModel.name).toBe(true);
@@ -397,12 +398,12 @@ it('preserves the existing reference-triggered refresh contract by default', asy
     expect(mocks.getList).toHaveBeenCalledTimes(1);
 });
 
-it('cancels an in-flight list on explicit refresh and ignores its late result', async () => {
+it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('cancels refresh and ignores the stale result with %s', async (_engine, gridRenderer) => {
     const paramsModel = { ...model, preferenceId: undefined };
     const apiRef = { current: null };
     let resolveOld;
     mocks.getList.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
-    const element = (refreshKey) => <Grid model={paramsModel} apiRef={apiRef}
+    const element = (refreshKey) => <Grid gridRenderer={gridRenderer} model={paramsModel} apiRef={apiRef}
         extraParamsComparison="value" extraParams={{ status: 0 }} refreshKey={refreshKey} />;
     const { rerender } = render(element(0));
     await ready();
@@ -416,10 +417,10 @@ it('cancels an in-flight list on explicit refresh and ignores its late result', 
     expect(apiRef.current.getRow(2).name).toBe('fresh');
 });
 
-it('coalesces a parameter change with refresh and preserves paging and sorting', async () => {
+it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('coalesces refresh and preserves paging and sorting with %s', async (_engine, gridRenderer) => {
     const paramsModel = { ...model, preferenceId: undefined };
     const apiRef = { current: null };
-    const element = (status, refreshKey) => <Grid model={paramsModel} apiRef={apiRef}
+    const element = (status, refreshKey) => <Grid gridRenderer={gridRenderer} model={paramsModel} apiRef={apiRef}
         extraParamsComparison="value" extraParams={{ status }} refreshKey={refreshKey} />;
     const { rerender } = render(element(0, 0));
     await ready();
@@ -462,4 +463,53 @@ it('reset reads the latest defaults after a rerender', async () => {
     await waitFor(() => expect(apiRef.current.exportState().filter.filterModel.items).toMatchObject([
         { field: 'name', operator: 'contains', value: 'after' }
     ]));
+});
+
+it('sorts and filters local records and preserves typed selection without a list request', async () => {
+    const onRowClick = vi.fn();
+    const staticData = [{ id: 2, name: 'Bravo' }, { id: 0, name: 'Alpha' }];
+    const { apiRef } = mount({
+        overrides: { preferenceId: null, showHeaderFilters: true, checkboxSelection: true, debounceTimeOut: 0 },
+        gridProps: { gridRenderer: TanStackGrid, staticData, onRowClick }
+    });
+    await screen.findByText('Alpha');
+    fireEvent.click(screen.getByRole('checkbox', { name: '0' }));
+    expect([...apiRef.current.getSelectedRows().keys()]).toEqual([0]);
+    fireEvent.click(screen.getByText('Alpha'));
+    expect(onRowClick.mock.calls[0][0].id).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'name' }));
+    expect(screen.getAllByRole('row')[1].textContent).toContain('Alpha');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Br' } });
+    await waitFor(() => expect(screen.queryByText('Alpha')).toBeNull());
+    expect(screen.getByText('Bravo')).toBeTruthy();
+    expect(mocks.getList).not.toHaveBeenCalled();
+});
+
+it('uses the configured date operator input and keeps prohibited actions out of the candidate toolbar', async () => {
+    const operator = { value: 'is', InputComponent: ({ colDef }) => <input aria-label={colDef.field} /> };
+    const { apiRef } = mount({
+        overrides: {
+            preferenceId: null, showHeaderFilters: true, columns: [
+                ...model.columns, { field: 'created', type: 'date', filterOperators: [operator] }
+            ],
+            permissions: { ...model.permissions, export: false }
+        },
+        gridProps: { gridRenderer: TanStackGrid }
+    });
+    await ready();
+    expect(screen.getByLabelText('created')).toBeTruthy();
+    expect(screen.queryByText('CSV')).toBeNull();
+    expect(screen.queryByText('Add Items')).toBeNull();
+    act(() => apiRef.current.setColumnVisibility('created', false));
+    expect(screen.queryByLabelText('created')).toBeNull();
+    expect(apiRef.current.exportState().columns.columnVisibilityModel.created).toBe(false);
+});
+
+it('marks inline editing as a Premium fallback instead of reporting it as migrated', async () => {
+    const { container } = mount({
+        overrides: { preferenceId: null, columns: [{ field: 'id', editable: true }] },
+        gridProps: { gridRenderer: TanStackGrid }
+    });
+    await ready();
+    expect(container.querySelector('[data-grid-fallback="editing"] .MuiDataGrid-root')).toBeTruthy();
 });

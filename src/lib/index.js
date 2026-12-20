@@ -66,6 +66,7 @@ export {
   getPasskeyAssertion,
   isPasskeyAutofillAvailable
 };
+export { GridRendererContext } from './components/Grid/index';
 export { ConfirmDialog } from './components/Dialog';
 export { default as ViewTabs } from './components/ViewTabs';
 export { default as ChoiceGroup } from './components/ChoiceGroup';

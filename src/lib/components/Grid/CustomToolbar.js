@@ -79,6 +79,7 @@ const CustomToolbar = function (props) {
         isStaticDataMode
     } = props;
 
+    const ToolbarContainer = props.renderGridControls ? Box : GridToolBar;
     const addText = model.customAddText || (model.title ? `Add ${model.title}` : 'Add');
 
     const activeFilterCount = filterValidItems(filterModel?.items || []).length || 0;
@@ -115,44 +116,46 @@ const CustomToolbar = function (props) {
                     {available && <ButtonWithMargin disabled={!canAdd || isReadOnly} startIcon={!showAddIcon ? null : <AddIcon />} onClick={onAssign} size="medium" variant="contained"  >{tTranslate("Assign", tOpts)}</ButtonWithMargin>}
                     {assigned && <ButtonWithMargin disabled={!canDelete || isReadOnly} startIcon={!showAddIcon ? null : <RemoveIcon />} onClick={onUnassign} size="medium" variant="contained"  >{tTranslate("Remove", tOpts)}</ButtonWithMargin>}
                 </div>
-                <GridToolBar>
-                    {effectivePermissions.showColumnsOrder && (
-                        <ColumnsPanelTrigger
-                            render={(triggerProps) => (
-                                <Button
-                                    {...triggerProps}
-                                    startIcon={<ViewColumnIcon />}
-                                    size="small"
-                                    variant="text"
-                                >
-                                    {tTranslate("COLUMNS", tOpts)}
-                                </Button>
-                            )}
-                        />
-                    )}
-                    {effectivePermissions.filter && (<>
-                        <FilterPanelTrigger
-                            render={(triggerProps) => (
-                                <Button
-                                    {...triggerProps}
-                                    startIcon={
-                                        <Badge badgeContent={activeFilterCount} color="primary">
-                                            <FilterListIcon />
-                                        </Badge>
-                                    }
-                                    size="small"
-                                    variant="text"
-                                >
-                                    {tTranslate("FILTERS", tOpts)}
-                                </Button>
-                            )}
-                        />
-                        <Button startIcon={<FilterListOffIcon />} onClick={clearFilters} size="small">{tTranslate("CLEAR FILTER", tOpts)}</Button>
-                    </>)}
+                <ToolbarContainer sx={props.renderGridControls ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 } : undefined}>
+                    {props.renderGridControls ? props.renderGridControls() : <>
+                        {effectivePermissions.showColumnsOrder && (
+                            <ColumnsPanelTrigger
+                                render={(triggerProps) => (
+                                    <Button
+                                        {...triggerProps}
+                                        startIcon={<ViewColumnIcon />}
+                                        size="small"
+                                        variant="text"
+                                    >
+                                        {tTranslate("COLUMNS", tOpts)}
+                                    </Button>
+                                )}
+                            />
+                        )}
+                        {effectivePermissions.filter && (<>
+                            <FilterPanelTrigger
+                                render={(triggerProps) => (
+                                    <Button
+                                        {...triggerProps}
+                                        startIcon={
+                                            <Badge badgeContent={activeFilterCount} color="primary">
+                                                <FilterListIcon />
+                                            </Badge>
+                                        }
+                                        size="small"
+                                        variant="text"
+                                    >
+                                        {tTranslate("FILTERS", tOpts)}
+                                    </Button>
+                                )}
+                            />
+                            <Button startIcon={<FilterListOffIcon />} onClick={clearFilters} size="small">{tTranslate("CLEAR FILTER", tOpts)}</Button>
+                        </>)}
 
-                    {effectivePermissions.export && (
-                        <CustomExportButton handleExport={handleExport} showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats || {}} customExportOptions={customExportOptions} tTranslate={tTranslate} tOpts={tOpts} isStaticDataMode={isStaticDataMode} />
-                    )}
+                        {effectivePermissions.export && (
+                            <CustomExportButton handleExport={handleExport} showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats || {}} customExportOptions={customExportOptions} tTranslate={tTranslate} tOpts={tOpts} isStaticDataMode={isStaticDataMode} />
+                        )}
+                    </>}
                     {toolbarItems}
                     {preferenceKey &&
                         <GridPreferences
@@ -169,7 +172,7 @@ const CustomToolbar = function (props) {
                             tOpts={tOpts}
                         />
                     }
-                </GridToolBar>
+                </ToolbarContainer>
             </div >
             <Box sx={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
                 {toolbarFilterColumns.length > 0 && (

@@ -16,7 +16,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import CopyIcon from '@mui/icons-material/FileCopy';
 import ArticleIcon from '@mui/icons-material/Article';
 import EditIcon from '@mui/icons-material/Edit';
-import { useMemo, useEffect, memo, useRef, useState, useCallback, useLayoutEffect } from 'react';
+import { createContext, useContext, useMemo, useEffect, memo, useRef, useState, useCallback, useLayoutEffect } from 'react';
 import { useSnackbar } from '../SnackBar/index';
 import { DialogComponent } from '../Dialog/index';
 import { getList, getRecord, deleteRecord, saveRecord } from './crud-helper';
@@ -278,6 +278,9 @@ const CustomCheckBox = ({ params, handleSelectRow, idProperty }) => {
     );
 };
 
+// Renderers opt in at the provider or grid boundary. Keep the Premium path unchanged by default.
+export const GridRendererContext = createContext(null);
+
 const GridBase = memo(({
     model,
     columns,
@@ -310,6 +313,7 @@ const GridBase = memo(({
     toolbarItems,
     readOnly = false,
     onListParamsChange,
+    gridRenderer,
     apiRef: propsApiRef,
     baseFilters,
     customExportOptions,
@@ -321,6 +325,8 @@ const GridBase = memo(({
     refreshKey,
     ...props
 }) => {
+    const inheritedRenderer = useContext(GridRendererContext);
+    const Renderer = gridRenderer ?? inheritedRenderer ?? DataGridPremium;
     const requestExtraParams = useExtraParams(props.extraParams, extraParamsComparison);
     // Overridable per-call or per-model since consumer chrome above the grid varies.
     const childGridsContainerHeight = propsChildGridsContainerHeight ?? model.childGridsContainerHeight ?? CHILD_GRIDS_CONTAINER_HEIGHT;
@@ -1931,6 +1937,7 @@ const GridBase = memo(({
     const slotProps = useMemo(() => ({
         headerFilterCell: { showClearIcon: true },
         toolbar: {
+            resolveFilterOperators: column => resolveFilterOperators({ column, overrides: column }),
             model,
             data,
             currentPreference,
@@ -2030,7 +2037,7 @@ const GridBase = memo(({
             {/* With child grids the surrounding container already bounds the height, and the cap would
                 stop the grid from claiming the space freed by collapsing them. */}
             <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: hasChildGrids ? 'none' : '80vh' }}>
-                <DataGridPremium
+                <Renderer
                     {...gridProps}
                     sx={gridSxProps}
                     headerFilters={showHeaderFilters}
