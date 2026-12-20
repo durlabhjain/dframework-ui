@@ -28,7 +28,7 @@ export function DateRangeField({ value, onAccept, min, max, maxRangeDays, labels
     const caption = value.map((date, index) => date ? dayjs(date).format(format) : index ? labels.end : labels.start).join(' – ');
     return (
         <Popover opened={draft !== null} onDismiss={() => close(true)} position="bottom-start" trapFocus returnFocus
-            closeOnEscape={false} withinPortal={false}>
+            closeOnEscape={false} zIndex={1500}>
             <Popover.Target>
                 <Button variant="default" size={size} disabled={disabled} fullWidth={fullWidth}
                     onClick={() => draft ? close(true) : setDraft(value)}>{caption}</Button>

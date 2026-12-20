@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 export function VirtualList({ count, estimateSize, getItemKey, renderRow, overscan = 3, measure = false, className, style, onScroll }) {
@@ -12,6 +12,17 @@ export function VirtualList({ count, estimateSize, getItemKey, renderRow, oversc
         estimateSize: typeof estimateSize === 'function' ? estimateSize : () => estimateSize,
         getScrollElement: () => viewport.current
     });
+
+    // A short first page may never produce a scroll event.
+    const notify = useEffectEvent(element => onScroll?.(element));
+    const watchSize = Boolean(onScroll);
+    useEffect(() => {
+        if (!watchSize) return undefined;
+        const element = viewport.current;
+        const observer = new ResizeObserver(() => notify(element));
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [count, watchSize]);
 
     return (
         <div ref={viewport} className={className} style={{ height: '100%', overflow: 'auto', ...style }}

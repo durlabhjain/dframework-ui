@@ -14,7 +14,8 @@
     "./lookups": "./lookups.js",
     "./virtual": "./virtual.js",
     "./charts": "./charts.js",
-    "./dates": "./dates.js"
+    "./dates": "./dates.js",
+    "./selection": "./selection.js"
   },
   "scripts": {
     "instructions:sync": "node scripts/sync-agent-instructions.mjs",

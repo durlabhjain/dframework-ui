@@ -66,6 +66,9 @@ it('cancels a calendar draft without emitting a change', () => {
     fireEvent.click(screen.getByText(/2026-01-01/));
     fireEvent.click(screen.getByText('Cancel'));
     expect(accept).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(/2026-01-01/));
+    fireEvent.click(screen.getByText('Apply'));
+    expect(accept).toHaveBeenCalledWith(['2026-01-01', '2026-01-03']);
 });
 
 it('renders a bounded window and a named chart', () => {

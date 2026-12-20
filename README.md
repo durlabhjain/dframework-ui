@@ -1362,3 +1362,34 @@ const columns = [
 Required single selections reject null, undefined, the empty string, 0 and '0'. Set `treatZeroAsEmpty: false` for enums where zero is a real choice. The select control also respects that setting when applying lookup defaults. Required multi-selects need a nonempty array, including when the only selected value is zero. Optional arrays accept null and undefined. Convert serialized lists to arrays on load. Use `requiredMessageKey` on a required multi-select to reuse an application translation. The rule uses the model's existing `requiredIfNew` convention. Existing function validators and model schema overrides remain available.
 
 `UiModel.mapLookupItem(record)` normalizes a two-element tuple or an object to a new option. Object keys use the first non-nullish value from `LookupId`, `value`, `id` and the first non-nullish label from `DisplayValue`, `label`, `name`. Other object properties survive. Keep numeric coercion, request scoping and response envelopes in the consuming adapter.
+
+## Optional v2 modules
+
+The root entry keeps the existing UiModel, grid and Formik contracts. Import only the modules a screen needs. Optional peers are external and the consumer supplies providers. Do not import these features through the root barrel.
+
+| Import suffix | Exports and contract | Extra peers |
+| --- | --- | --- |
+| /forms | ConfigForm, DateRangeField. Wrap with MantineProvider and optionally DatesProvider. Load core and dates styles in the application. | @mantine/core, @mantine/hooks, @mantine/dates, @tanstack/react-form, zod |
+| /dates | dateIssue returns null or invalid, min, max, range for calendar comparisons. Empty values are handled by the caller. | Existing dayjs |
+| /selection | mapLookupItem and getSelectionSchema for existing UiModel validation contexts | None |
+| /lookups | useLookup under a consumer QueryClientProvider | @tanstack/react-query |
+| /virtual | VirtualList accepts count, estimateSize, renderRow and optional measurement, getItemKey, overscan and onScroll. Give the parent a height. | @tanstack/react-virtual |
+| /charts | SeriesChart accepts parallel categories and values, kind bar or line, accessible label, optional xLabel, yLabel, color and height in pixels. | @tanstack/charts |
+
+```jsx
+import { ConfigForm } from '@durlabh/dframework-ui/forms';
+import { z } from 'zod';
+
+const schema = z.object({ name: z.string().trim().min(1) });
+const fields = [{ name: 'name', label: 'Name', required: true }];
+function NameEditor({ record, save }) {
+    return <ConfigForm key={record.id} initialValues={{ name: record.name }} schema={schema}
+        fields={fields} onSubmit={save} submitLabel="Save" />;
+}
+```
+
+Use a Zod schema for all validation, including requiredness. The required flag displays an asterisk. Supported types are text, textarea, checkbox, select, number and date. Supply Mantine options via props or a field render function receiving field, form and inputProps. Include IDs in the schema if they must survive parsing. Use pure schema transforms because validation and parsing can run separately. The consumer owns permissions, server errors, record keys and persistence. DateRangeField takes an ISO calendar-day pair, translated labels (start, end, accept, cancel), format, inclusive min/max and an optional maxRangeDays. A valid range commits on Apply or outside dismissal. Escape and Cancel discard the draft.
+
+For useLookup supply a queryKey array including endpoint identity, tenant, scope, parent IDs and any locale affecting labels. The hook appends search text or the selected ID, including zero. The load callback receives query or lookupId and an AbortSignal and returns normalized options. Set enabled false to disable requests. Set resolveSelection true separately only to resolve labels in a disabled control. Clear queries on session changes and enforce authorization on the server.
+
+VirtualList isolates TanStack Virtual's mutable instance with the React Compiler use-no-memo directive. Its callbacks expose row data and the scroll element, never the instance. Use stable item keys for changing data and measure for variable heights.
