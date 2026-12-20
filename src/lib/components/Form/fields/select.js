@@ -18,44 +18,26 @@ const SelectField = React.memo(({ column, field, formik, lookups, dependsOn = []
     const { options } = useCascadingLookup({ column, formik, lookups, dependsOn, userSelected, model });
     const theme = useTheme();
 
-    // Memoize input value processing to avoid recalculation on each render
-    const inputValue = useMemo(() => {
-        let value = formik.values[field];
+    const current = formik.values[field];
+    const hasSelection = current || (column.treatZeroAsEmpty === false && current === 0);
+    const configured = !hasSelection && !userHasSelected && column.defaultValue != null && column.defaultValue !== ''
+        ? options.find(option => String(option.value) === String(column.defaultValue))
+        : undefined;
+    const fallback = !hasSelection && !column.multiSelect && options.length && 'IsDefault' in options[0]
+        ? options.find(option => option.IsDefault)
+        : undefined;
+    const defaultOption = configured ?? fallback;
+    const value = defaultOption ? defaultOption.value : current;
+    const { setFieldValue } = formik;
 
-        // Handle default value from column.defaultValue
-        if (!value && !userHasSelected && column.defaultValue !== undefined) {
-            const userDefault = column.defaultValue;
-            if (userDefault !== undefined && userDefault !== null && userDefault !== '') {
-                if (options && options.length) {
-                    const defaultOption = options.find(o => String(o.value) === String(userDefault));
-                    if (defaultOption) {
-                        value = defaultOption.value;
-                        formik.setFieldValue(field, defaultOption.value);
-                    }
-                }
-            }
-        }
+    // Options can arrive after mount. Synchronize the displayed default after React commits.
+    React.useEffect(() => {
+        if (defaultOption && !Object.is(current, value)) setFieldValue(field, value);
+    }, [current, defaultOption, field, setFieldValue, value]);
 
-        // Handle default value selection based on IsDefault property in options
-        if (options?.length && !value && !column.multiSelect && "IsDefault" in options[0]) {
-            const isDefaultOption = options.find(e => e.IsDefault);
-            if (isDefaultOption) {
-                value = isDefaultOption.value;
-                formik.setFieldValue(field, isDefaultOption.value);
-            }
-        }
-        
-        // Handle multi-select values
-        if (column.multiSelect) {
-            if (!value || value.length === 0) {
-                value = [];
-            } else if (!Array.isArray(value)) {
-                value = value.split(',').map((e) => parseInt(e));
-            }
-        }
-        
-        return value;
-    }, [formik, field, column.defaultValue, column.multiSelect, options, userHasSelected]);
+    const inputValue = column.multiSelect && !Array.isArray(value)
+        ? (value ? String(value).split(',').map(item => parseInt(item, 10)) : [])
+        : value;
 
     const handleChange = useCallback((event) => {
         formik.handleChange(event);
@@ -67,13 +49,9 @@ const SelectField = React.memo(({ column, field, formik, lookups, dependsOn = []
     }, [formik, column, options, tTranslate, tOpts]);
 
     // Determine if the current value is valid and should show the clear button
-    const hasValue = useMemo(() => {
-        if (column.multiSelect) {
-            return Array.isArray(inputValue) && inputValue.length > 0;
-        }
-        return inputValue !== '' && inputValue !== null && inputValue !== undefined &&
-               Array.isArray(options) && options.some(o => String(o.value) === String(inputValue));
-    }, [inputValue, column.multiSelect, options]);
+    const hasValue = column.multiSelect
+        ? inputValue.length > 0
+        : inputValue !== '' && inputValue != null && options.some(option => String(option.value) === String(inputValue));
 
     const disabledOptionValues = useMemo(() => {
         return Array.isArray(fieldConfigs.disabledOptions)

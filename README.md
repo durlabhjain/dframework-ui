@@ -1346,3 +1346,19 @@ produce one list request. Existing list cancellation and export behavior apply.
     refreshKey={orderRevision}
 />
 ```
+
+## Selection validation in v2
+
+Use `validate: 'selection'` on a `select` or `remoteSelect` to validate the original selection without casting numeric IDs to strings. The rule checks presence only. The server still verifies the ID, permissions and tenant scope.
+
+```js
+const columns = [
+  { field: 'ProductId', label: 'Product', type: 'remoteSelect', lookup: 'Product', required: true, validate: 'selection' },
+  { field: 'Side', label: 'Side', type: 'select', lookup: 'Side', required: true, validate: 'selection', treatZeroAsEmpty: false },
+  { field: 'Days', label: 'Days', type: 'select', lookup: 'Day', multiSelect: true, required: true, validate: 'selection' }
+];
+```
+
+Required single selections reject null, undefined, the empty string, 0 and '0'. Set `treatZeroAsEmpty: false` for enums where zero is a real choice. The select control also respects that setting when applying lookup defaults. Required multi-selects need a nonempty array, including when the only selected value is zero. Optional arrays accept null and undefined. Convert serialized lists to arrays on load. Use `requiredMessageKey` on a required multi-select to reuse an application translation. The rule uses the model's existing `requiredIfNew` convention. Existing function validators and model schema overrides remain available.
+
+`UiModel.mapLookupItem(record)` normalizes a two-element tuple or an object to a new option. Object keys use the first non-nullish value from `LookupId`, `value`, `id` and the first non-nullish label from `DisplayValue`, `label`, `name`. Other object properties survive. Keep numeric coercion, request scoping and response envelopes in the consuming adapter.

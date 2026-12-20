@@ -78,6 +78,13 @@ const defaultValueConfigs = {
 
 class UiModel {
 
+	// Preserve zero, empty labels and fields used by dependent controls.
+	static mapLookupItem(record) {
+		if (Array.isArray(record)) return { value: record[0], label: record[1] };
+		const { LookupId, DisplayValue, value, label, id, name, ...rest } = record ?? {};
+		return { value: LookupId ?? value ?? id, label: DisplayValue ?? label ?? name, ...rest };
+	}
+
 	static defaultPermissions = {
 		add: true,
 		edit: true,
@@ -186,11 +193,33 @@ class UiModel {
 		return defaultValues;
 	}
 
+	// Opt in per column so existing apps keep their string casts and custom validators.
+	getSelectionSchema({ column, formLabel, id, t, tTranslate, tOpts }) {
+		const required = column.required || (column.requiredIfNew && !id);
+		if (column.multiSelect) {
+			const schema = yup.array().nullable().label(formLabel);
+			if (!required) return schema;
+			const message = column.requiredMessageKey
+				? tTranslate(column.requiredMessageKey, tOpts)
+				: resolveValidationMessage('requiredSelectOption', { label: formLabel }, t);
+			return schema.required(message).min(1, message);
+		}
+		const schema = yup.mixed().nullable().label(formLabel);
+		if (!required) return schema;
+		const message = resolveValidationMessage('requiredSelect', { label: formLabel }, t);
+		return schema.test('required', message, value =>
+			value != null && value !== '' && (column.treatZeroAsEmpty === false || (value !== 0 && value !== '0'))
+		);
+	}
+
 	applyBuiltInValidation(config, validationContext) {
 		const { column, columnByField, formLabel, t, tTranslate, tOpts } = validationContext;
 		const { validate } = column;
 		if (typeof validate !== 'string') {
 			return config;
+		}
+		if (validate === 'selection' && (column.type === 'select' || column.type === 'remoteSelect')) {
+			return this.getSelectionSchema(validationContext);
 		}
 		const compareValidator = regexConfig.compareValidatorRegex.exec(validate);
 		const notEqualValidator = regexConfig.notEqualValidatorRegex.exec(validate);
