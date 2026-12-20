@@ -2,17 +2,17 @@ import { FormControl, FormControlLabel, Radio, RadioGroup, FormHelperText, useTh
 
 const EMPTY_FIELD_CONFIGS = {};
 
-const Field = ({ field, formik, orientation = "row", label, lookups, fieldConfigs = EMPTY_FIELD_CONFIGS, mode, tTranslate, tOpts, ...otherProps }) => {
+const Field = ({ field, form, orientation = "row", label, lookups, fieldConfigs = EMPTY_FIELD_CONFIGS, mode, tTranslate, tOpts, ...otherProps }) => {
     const handleChange = (event) => {
         if (isDisabled) return;
-        formik.setFieldValue(field, event.target.value);
+        form.setFieldValue(field, event.target.value);
     }
 
     const options = lookups ? lookups[otherProps.column.lookup] : [];
     const theme = useTheme();
-    const isError = formik.touched[field] && Boolean(formik.errors[field]);
+    const isError = form.touched[field] && Boolean(form.errors[field]);
     const isDisabled = otherProps.column.readOnly || (mode !== 'copy' && fieldConfigs.disabled);
-    const disableForCurrentValue = Boolean(otherProps?.column?.disableForValues?.includes?.(formik.values[field]));
+    const disableForCurrentValue = Boolean(otherProps?.column?.disableForValues?.includes?.(form.values[field]));
     return (
         <>
             <FormControl component="fieldset" error={isError}>
@@ -20,7 +20,7 @@ const Field = ({ field, formik, orientation = "row", label, lookups, fieldConfig
                     row={orientation === "row"}
                     aria-label={label}
                     name={field}
-                    value={formik.values[field] ?? ""}
+                    value={form.values[field] ?? ""}
                     onChange={handleChange}
                 >
                     {options?.map((option) => (
@@ -34,7 +34,7 @@ const Field = ({ field, formik, orientation = "row", label, lookups, fieldConfig
                     ))}
                 </RadioGroup>
             </FormControl>
-            {isError && <FormHelperText style={{ color: theme.palette.error.main }}>{formik.errors[field]}</FormHelperText>}
+            {isError && <FormHelperText style={{ color: theme.palette.error.main }}>{form.errors[field]}</FormHelperText>}
         </>
     );
 };

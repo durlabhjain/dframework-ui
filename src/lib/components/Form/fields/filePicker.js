@@ -8,12 +8,12 @@ const CANVAS_PREVIEW_MAX_SIZE = 400;
 
 /**
  * Defers the actual upload to whenever the surrounding Form is submitted: stores the
- * raw File object in the formik field value so it travels through the normal save
+ * raw File object in the form field value so it travels through the normal save
  * request as a multipart part (see httpRequest.js getFormData), instead of uploading
  * immediately like fields/fileUpload.js does for the single-document-link use case.
  */
-function FilePicker({ column, field, formik, tOpts, tTranslate = (key) => key }) {
-    const value = formik.values[field];
+function FilePicker({ column, field, form, tOpts, tTranslate = (key) => key }) {
+    const value = form.values[field];
     const isSelectedFile = typeof File !== "undefined" && value instanceof File;
     const isSelectedImage = isSelectedFile && Boolean(value.type) && value.type.startsWith("image/");
     const { formats } = column;
@@ -30,13 +30,13 @@ function FilePicker({ column, field, formik, tOpts, tTranslate = (key) => key })
         setSelectedName(isSelectedFile ? value.name : null);
     }
 
-    // column.previewUrl: ({ formik, value }) => string | null — builds the URL for an already-saved
+    // column.previewUrl: ({ form, value }) => string | null — builds the URL for an already-saved
     // image. The column owns the base URL, filename field, and "does an image actually exist" check,
     // since those vary per model (e.g. a computed filename that's non-empty even with no upload yet).
     // Skipped once a File is locally selected: previewUrl expects a saved filename/string, and the
     // canvas preview below covers the local-selection case instead.
     const savedPreviewSrc =
-        typeof column.previewUrl === "function" && !isSelectedFile ? column.previewUrl({ formik, value }) : null;
+        typeof column.previewUrl === "function" && !isSelectedFile ? column.previewUrl({ form, value }) : null;
 
     // Draws via createImageBitmap+canvas rather than a blob:/data: <img> URL, since a host app's CSP img-src can silently block those (blob: broke in production) but can't block a canvas draw.
     // The two flags below can't be derived inline during render: createImageBitmap is async, so there's
@@ -120,7 +120,7 @@ function FilePicker({ column, field, formik, tOpts, tTranslate = (key) => key })
             event.target.value = "";
             return;
         }
-        formik.setFieldValue(field, file);
+        form.setFieldValue(field, file);
         setSelectedName(file.name);
         event.target.value = "";
     };

@@ -8,8 +8,8 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import AddIcon from '@mui/icons-material/Add';
 import { Box, Button, Checkbox, FormControlLabel, Grid, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Stack, TextField, Typography, Tooltip, ListItemIcon } from '@mui/material';
 import { DataGridPremium, GridActionsCellItem, useGridApiRef } from '@mui/x-data-grid-premium';
-import { useFormik } from 'formik';
-import * as yup from 'yup';
+import { useModelForm } from '../../hooks/useModelForm';
+import { z } from 'zod';
 import { useSnackbar } from '../SnackBar';
 import request, { DATA_PARSERS } from './httpRequest';
 import { parsePreferenceState } from './useGridPreferences';
@@ -57,9 +57,9 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
     ], [t, tOpts]);
 
     const validationSchema = useMemo(() =>
-        yup.object({
-            prefName: yup.string().trim(true).required(t('Preference Name is Required', tOpts)).max(20, t('Maximum Length is ', tOpts) + '20'),
-            prefDesc: yup.string().max(100, t('Maximum Length is ', tOpts) + '100')
+        z.object({
+            prefName: z.string().trim().min(1, t('Preference Name is Required', tOpts)).max(20, t('Maximum Length is ', tOpts) + '20'),
+            prefDesc: z.string().max(100, t('Maximum Length is ', tOpts) + '100').nullish()
         }), [t, tOpts]);
 
     const handleOpen = (event) => setMenuAnchorEl(event?.currentTarget);
@@ -157,7 +157,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
         }
         if (action === actionTypes.Edit) {
             setDialogState(DIALOG_TYPES.EDIT);
-            formik.setValues(cellParams?.row);
+            form.setValues(cellParams?.row);
         }
         if (action === actionTypes.Delete) {
             setOpenConfirmDeleteDialog({
@@ -171,15 +171,15 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
         setDialogState(type);
         handleClose();
         if (type === DIALOG_TYPES.ADD) {
-            formik.resetForm();
+            form.resetForm();
         }
     };
 
-    const formik = useFormik({
+    const form = useModelForm({
         initialValues,
         validationSchema,
         onSubmit: savePreference,
-        mode: "onBlur"
+        validateOnBlur: true
     });
 
     // Memoize locale text used by the DataGrid to avoid recreating the object on every render
@@ -301,7 +301,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                 {isFormDialog && (
                     <Grid
                         component={'form'}
-                        onSubmit={formik.handleSubmit}
+                        onSubmit={form.handleSubmit}
                         rowGap={2}
                         container
                         sx={{
@@ -315,7 +315,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                     >
                         <Grid size={12}>
                             <TextField
-                                value={formik.values.prefName}
+                                value={form.values.prefName}
                                 variant="outlined"
                                 size="small"
                                 margin="dense"
@@ -326,15 +326,15 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                                 }
                                 autoFocus
                                 name="prefName"
-                                onChange={formik.handleChange}
-                                error={!!formik.errors.prefName}
-                                helperText={formik.errors.prefName}
+                                onChange={form.handleChange}
+                                error={!!form.errors.prefName}
+                                helperText={form.errors.prefName}
                                 fullWidth
                             />
                         </Grid>
                         <Grid size={12}>
                             <TextField
-                                value={formik.values.prefDesc}
+                                value={form.values.prefDesc}
                                 variant="outlined"
                                 multiline
                                 rows={2}
@@ -342,9 +342,9 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                                 margin="dense"
                                 label={t('Preference Description', tOpts)}
                                 name="prefDesc"
-                                onChange={formik.handleChange}
-                                error={!!formik.errors.prefDesc}
-                                helperText={formik.errors.prefDesc}
+                                onChange={form.handleChange}
+                                error={!!form.errors.prefDesc}
+                                helperText={form.errors.prefDesc}
                                 fullWidth
                             />
                         </Grid>
@@ -352,9 +352,9 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                             <FormControlLabel
                                 control={
                                     <Checkbox
-                                        checked={formik.values.isDefault}
+                                        checked={form.values.isDefault}
                                         name="isDefault"
-                                        onChange={formik.handleChange}
+                                        onChange={form.handleChange}
                                     />
                                 }
                                 label={t('Default', tOpts)}
@@ -453,7 +453,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                 okText={t('Ok', tOpts)}
                 cancelText=""
             >
-                "{formik.values.prefName.trim()}": {t('name already in use, please use another name.', tOpts)}
+                "{form.values.prefName.trim()}": {t('name already in use, please use another name.', tOpts)}
             </DialogComponent>
             <DialogComponent
                 open={!!openConfirmDeleteDialog.preferenceName}

@@ -41,7 +41,7 @@ files and existing tests before changing behavior. README and
 ## Forms and relationships
 
 - `components/Form/Form.js` is internal, not a public Form export; `Relations` is
-  exported. Preserve Formik state, model-derived/custom Yup validation, conditional
+  exported. Preserve TanStack Form state, model-derived/custom Zod validation, conditional
   fields, dependent lookups, permissions and relationship behavior.
 - `field-mapper.js` is authoritative for supported fields (including child grids,
   remote selects, upload/picker, JSON, tree, date/time and relationship fields).

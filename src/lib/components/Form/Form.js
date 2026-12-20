@@ -1,4 +1,5 @@
-import { useFormik } from "formik";
+import { MantineProvider } from '@mantine/core';
+import { useModelForm } from '../../hooks/useModelForm';
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   getRecord,
@@ -163,8 +164,7 @@ const Form = ({
     [id, model, translate, tOpts, tTranslate]
   );
 
-  const formik = useFormik({
-    enableReinitialize: true,
+  const form = useModelForm({
     initialValues,
     validationSchema: validationSchema,
     validateOnBlur: model?.validateOnBlur ?? false,
@@ -226,9 +226,9 @@ const Form = ({
     if (navigateBack !== false) {
       handleNavigation();
     } else {
-      formik.resetForm();
+      form.resetForm();
     }
-  }, [formik, onCancel, navigateBack, handleNavigation]);
+  }, [form, onCancel, navigateBack, handleNavigation]);
 
   const errorOnLoad = useCallback((error) => {
     setIsLoading(false);
@@ -250,6 +250,7 @@ const Form = ({
         record[item.field] = "";
       }
     });
+    form.resetForm({ values: isNew || isCopy ? { ...model.initialValues, ...record, ...baseSaveData } : { ...baseSaveData, ...model.initialValues, ...record } });
     setData(record);
     setLookups(lookups);
     setIsLoading(false);
@@ -262,7 +263,7 @@ const Form = ({
     });
   };
   const handleFormCancel = useCallback((event) => {
-    if (formik.dirty && access.canSave) {
+    if (form.dirty && access.canSave) {
       setIsDiscardDialogOpen(true);
     } else {
       if (typeof onCancel === consts.function) {
@@ -271,7 +272,7 @@ const Form = ({
       if (navigateBack !== false) handleNavigation();
     }
     event.preventDefault();
-  }, [formik.dirty, access.canSave, onCancel, navigateBack, handleNavigation]);
+  }, [form.dirty, access.canSave, onCancel, navigateBack, handleNavigation]);
   const handleDelete = useCallback(async () => {
     if (!access.canDelete) return;
     try {
@@ -308,19 +309,19 @@ const Form = ({
   const handleSubmit = useCallback(async (e) => {
     if (e) e.preventDefault();
     if (!access.canSave) return;
-    formik.setSubmitting(true);
+    form.setSubmitting(true);
     try {
       if (typeof beforeSubmit === consts.function) {
-        await beforeSubmit({ formik , model });
+        await beforeSubmit({ form , model });
       }
-      const errors = await formik.validateForm();
+      const errors = await form.validateForm();
       if (Object.keys(errors).length > 0) {
-        formik.setTouched(Object.keys(errors).reduce((acc, key) => {
+        form.setTouched(Object.keys(errors).reduce((acc, key) => {
           acc[key] = true;
           return acc;
         }, {}), false);
       } else {
-        await formik.submitForm();
+        await form.submitForm();
       }
       const fieldName = model.columns.find((col) => errors[col.field])?.field || Object.keys(errors)[0];
       const errorMessage = errors[fieldName];
@@ -334,9 +335,9 @@ const Form = ({
         setActiveStep(Object.keys(model.tabs).indexOf(fieldConfig.tab));
       }
     } finally {
-      formik.setSubmitting(false);
+      form.setSubmitting(false);
     }
-  }, [access.canSave, beforeSubmit, formik, model, snackbar, setActiveStep]);
+  }, [access.canSave, beforeSubmit, form, model, snackbar, setActiveStep]);
 
   const breadcrumbs = [
     { text: tTranslate(formTitle, tOpts) },
@@ -367,7 +368,7 @@ const Form = ({
               <CircularProgress />
             </Box>
           ) : (
-          <form onSubmit={handleSubmit} noValidate inert={formik.isSubmitting} aria-busy={formik.isSubmitting}>
+          <form onSubmit={handleSubmit} noValidate inert={form.isSubmitting} aria-busy={form.isSubmitting}>
             <Stack
               direction="row"
               spacing={2}
@@ -379,7 +380,7 @@ const Form = ({
                 <Button
                   variant="contained"
                   color="primary"
-                  disabled={formik.isSubmitting}
+                  disabled={form.isSubmitting}
                   onClick={handleCopy}
                 >{tTranslate("Copy", tOpts)}</Button>
               )}
@@ -387,7 +388,7 @@ const Form = ({
                 <Button
                   variant="contained"
                   color="error"
-                  disabled={formik.isSubmitting}
+                  disabled={form.isSubmitting}
                   sx={{ bgcolor: 'error.dark', '&:hover': { bgcolor: 'error.dark' } }}
                   onClick={() => setIsDeleting(true)}
                 >{tTranslate("Delete", tOpts)}</Button>
@@ -400,21 +401,22 @@ const Form = ({
                   variant="contained"
                   type="submit"
                   color="success"
-                  disabled={formik.isSubmitting}
-                  loading={formik.isSubmitting}
+                  disabled={form.isSubmitting}
+                  loading={form.isSubmitting}
                 >{tTranslate("Save", tOpts)}</Button>
               )}
               <Button
                 variant="contained"
                 type="button"
                 color="error"
-                disabled={formik.isSubmitting}
+                disabled={form.isSubmitting}
                 onClick={handleFormCancel}
               >{tTranslate("Cancel", tOpts)}</Button>
             </Stack>
+            <MantineProvider>
             <Layout
               model={model}
-              formik={formik}
+              form={form}
               data={data}
               fieldConfigs={fieldConfigs}
               onChange={handleChange}
@@ -422,9 +424,10 @@ const Form = ({
               id={id}
               handleSubmit={handleSubmit}
               mode={mode}
-              readOnly={access.fieldsReadOnly || formik.isSubmitting}
-              canSubmit={access.canSave && !formik.isSubmitting}
+              readOnly={access.fieldsReadOnly || form.isSubmitting}
+              canSubmit={access.canSave && !form.isSubmitting}
             />
+            </MantineProvider>
           </form>
           )}
           {errorMessage && (

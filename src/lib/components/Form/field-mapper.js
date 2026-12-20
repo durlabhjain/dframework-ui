@@ -4,7 +4,6 @@ import Box from '@mui/material/Box';
 import BooleanField from './fields/boolean';
 import StringField from './fields/string';
 import NumberField from './fields/number';
-import PasswordField from './fields/password';
 import DateField from './fields/date';
 import DateTimeField from './fields/dateTime';
 import TimeField from './fields/time';
@@ -42,7 +41,7 @@ const fieldMappers = {
     "select": SelectField,
     "string": StringField,
     "number": NumberField,
-    "password": PasswordField,
+    "password": StringField,
     "date": DateField,
     "dateTime": DateTimeField,
     "time": TimeField,
@@ -73,7 +72,7 @@ const ImportantSpan = styled('span')({
   color: 'red !important',
 });
 
-const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
+const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
     const [skipped, setSkipped] = React.useState(new Set());
     const { tOpts, tTranslate } = useModelTranslation(model);
 
@@ -83,7 +82,7 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
     for (let index = 0, len = model.columns.length; index < len; index++) {
         const { field, skip } = model.columns[index];
         if (skip) {
-            skipSteps[skip.step] = formik.values[field];
+            skipSteps[skip.step] = form.values[field];
         }
     }
 
@@ -109,9 +108,9 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
         // Next validates the step being left; Finish defers to handleSubmit, which validates all steps.
         if (!isFinish && canSubmit) {
             const stepFields = tabColumns[activeStep].items.map(({ field }) => field);
-            const errors = await formik.validateForm();
+            const errors = await form.validateForm();
             if (stepFields.some((field) => errors[field])) {
-                formik.setTouched({ ...formik.touched, ...Object.fromEntries(stepFields.map((field) => [field, true])) }, false);
+                form.setTouched({ ...form.touched, ...Object.fromEntries(stepFields.map((field) => [field, true])) }, false);
                 return;
             }
         }
@@ -157,17 +156,17 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
                 })}
             </Stepper>
             <React.Fragment>
-                <RenderColumns formElements={currentStep.items} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
+                <RenderColumns formElements={currentStep.items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
                 <Box sx={{ display: 'flex', flexDirection: 'row', pt: 2, mr: 2 }}>
-                    {activeStep !== 0 ? <Button color="inherit" disabled={formik.isValidating} onClick={handleBack} variant="contained" sx={{ mr: 2 }}>{tTranslate('Back', tOpts)}</Button> : null}
-                    <Button onClick={handleNext} variant="contained" disabled={formik.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
+                    {activeStep !== 0 ? <Button color="inherit" disabled={form.isValidating} onClick={handleBack} variant="contained" sx={{ mr: 2 }}>{tTranslate('Back', tOpts)}</Button> : null}
+                    <Button onClick={handleNext} variant="contained" disabled={form.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
                 </Box>
             </React.Fragment>
         </>
     );
 };
 
-const RenderGroups = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
+const RenderGroups = ({ tabColumns, model, form, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
     const { tOpts, tTranslate } = useModelTranslation(model);
     if (!tabColumns?.length) {
         return null;
@@ -204,14 +203,14 @@ const RenderGroups = ({ tabColumns, model, formik, data, onChange, combos, looku
                     >
                         {tTranslate(title, tOpts)}
                     </Typography>
-                    <RenderColumns isAdd={isAdd} formElements={items} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
+                    <RenderColumns isAdd={isAdd} formElements={items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
                 </Box>
             ))}
         </>
     );
 };
 
-const RenderColumns = ({ formElements, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
+const RenderColumns = ({ formElements, model, form, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
     const { tOpts, tTranslate } = useModelTranslation(model);
     if (!formElements?.length) {
         return null;
@@ -224,17 +223,17 @@ const RenderColumns = ({ formElements, model, formik, data, onChange, combos, lo
                     const fieldConfig = fieldConfigs?.[field] ?? {};
                     const resolvedColumn = {
                         ...column,
-                        readOnly: Boolean((typeof column.readOnly === 'function' ? column.readOnly({ formik }) : column.readOnly) || fieldConfig.readOnly)
+                        readOnly: Boolean((typeof column.readOnly === 'function' ? column.readOnly({ form }) : column.readOnly) || fieldConfig.readOnly)
                     };
                     // fieldConfig.hidden: dynamically hide this field (e.g. via model.applyFieldConfig)
                     if (fieldConfig.hidden) return null;
                     // fieldConfig.label: runtime label override (e.g. rename based on record data)
                     const displayLabel = fieldConfig.label ?? (column.label || field);
-                    const value = formik.values[field];
-                    // column.externalIcon: ({ formik, value }) => JSX | null — lets a column render
+                    const value = form.values[field];
+                    // column.externalIcon: ({ form, value }) => JSX | null — lets a column render
                     // a self-contained widget (icon, click handling, any dialog state it needs) next
                     // to its input, e.g. a preview icon that opens a read-only viewer on click.
-                    const externalIcon = typeof column.externalIcon === 'function' ? column.externalIcon({ formik, value }) : null;
+                    const externalIcon = typeof column.externalIcon === 'function' ? column.externalIcon({ form, value }) : null;
                     return (
                         <Grid container spacing={2} key={key} sx={{ marginTop: "1rem", marginBottom: "1rem" }} alignItems={isGridComponent ? "flex-start" : "center"}>
                             {column?.showLabel !== false ?
@@ -246,7 +245,7 @@ const RenderColumns = ({ formElements, model, formik, data, onChange, combos, lo
                             <Grid size={{ xs: 12, sm: isGridComponent ? 12 : 9 }} sx={gridContainerStyle}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                                        <Component isAdd={isAdd} model={model} fieldConfigs={fieldConfig} mode={mode} column={resolvedColumn} field={field} label={label} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} tTranslate={tTranslate} tOpts={tOpts} {...otherProps} />
+                                        <Component isAdd={isAdd} model={model} fieldConfigs={fieldConfig} mode={mode} column={resolvedColumn} field={field} label={label} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} tTranslate={tTranslate} tOpts={tOpts} {...otherProps} />
                                     </Box>
                                     {externalIcon}
                                 </Box>
@@ -292,7 +291,7 @@ const getFormConfig = function ({ columns, tabs = {}, id, searchParams, readOnly
     return { formElements, tabColumns: tabsData };
 };
 
-const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
+const FormLayout = ({ model, form, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
     const isAdd = utils.emptyIdValues.includes(displayId);
     const { autoStep = false } = model.formConfig || {};
     const { formElements, tabColumns, showTabs, showGrouped } = React.useMemo(() => {
@@ -316,10 +315,10 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
     const renderGroups = showGrouped && !stepGroups;
     return (
         <div>
-            <RenderColumns isAdd={isAdd} formElements={formElements} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
+            <RenderColumns isAdd={isAdd} formElements={formElements} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
             <div style={{ marginTop: renderSteps ? sectionMarginTop : 0 }}>
-                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} compact={stepGroups} />}
-                {renderGroups && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
+                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} compact={stepGroups} />}
+                {renderGroups && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
             </div>
         </div>
     );

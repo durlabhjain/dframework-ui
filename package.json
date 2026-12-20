@@ -33,7 +33,6 @@
     "check": "vp check src tests"
   },
   "devDependencies": {
-    "@base-ui/react": "1.9.0",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
     "@mantine/core": "9.9.1",
@@ -55,7 +54,6 @@
     "@types/react": "19.3.3",
     "dayjs": "1.11.23",
     "eslint": "10.16.0",
-    "formik": "2.4.9",
     "i18next": "27.2.11",
     "jsdom": "^31.1.0",
     "react": "19.3.1",
@@ -64,11 +62,9 @@
     "react-i18next": "18.0.3",
     "rollup-plugin-visualizer": "^7.3.0",
     "vite-plus": "1.9.0",
-    "yup": "1.7.1",
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@base-ui/react": "^1.4.1",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mantine/core": "^9.9.1",
@@ -84,12 +80,10 @@
     "@tanstack/react-query": "^5.108.8",
     "@tanstack/react-virtual": "^3.15.3",
     "dayjs": "^1.11.20",
-    "formik": "^2.4.9",
     "i18next": "^26.0.8 || ^27.2.11",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-i18next": "^17.0.6 || ^18.0.3",
-    "yup": "^1.7.1",
     "zod": "^4.6.7"
   },
   "engines": {
@@ -100,28 +94,13 @@
     "tar": "^8.1.7"
   },
   "peerDependenciesMeta": {
-    "@mantine/core": {
-      "optional": true
-    },
-    "@mantine/dates": {
-      "optional": true
-    },
-    "@mantine/hooks": {
-      "optional": true
-    },
     "@tanstack/charts": {
-      "optional": true
-    },
-    "@tanstack/react-form": {
       "optional": true
     },
     "@tanstack/react-query": {
       "optional": true
     },
     "@tanstack/react-virtual": {
-      "optional": true
-    },
-    "zod": {
       "optional": true
     }
   }

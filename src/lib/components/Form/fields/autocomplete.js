@@ -9,9 +9,9 @@ const consts = {
     limitTags: 5
 }
 
-const Field = React.memo(({ column, field, formik, lookups, dependsOn = [], fieldConfigs = {}, mode, model, ...otherProps }) => {
-    const { options } = useCascadingLookup({ column, formik, lookups, dependsOn, model, isAutoComplete: true });
-    let inputValue = formik.values[field] || [];
+const Field = React.memo(({ column, field, form, lookups, dependsOn = [], fieldConfigs = {}, mode, model, ...otherProps }) => {
+    const { options } = useCascadingLookup({ column, form, lookups, dependsOn, model, isAutoComplete: true });
+    let inputValue = form.values[field] || [];
     if (!Array.isArray(inputValue)) {
         inputValue = inputValue.split(", ").map(Number);
     }
@@ -25,7 +25,7 @@ const Field = React.memo(({ column, field, formik, lookups, dependsOn = [], fiel
         if (column.dataFormat !== 'array') {
             toSave = toSave.length ? toSave.join(', ') : '';
         }
-        formik.setFieldValue(field, toSave);
+        form.setFieldValue(field, toSave);
     };
 
     return (
@@ -33,7 +33,7 @@ const Field = React.memo(({ column, field, formik, lookups, dependsOn = [], fiel
             fullWidth
             key={field}
             variant="standard"
-            error={formik.touched[field] && Boolean(formik.errors[field])}
+            error={form.touched[field] && Boolean(form.errors[field])}
         >
             <Autocomplete
                 {...otherProps}
@@ -49,7 +49,7 @@ const Field = React.memo(({ column, field, formik, lookups, dependsOn = [], fiel
                 size="small"
                 disabled={isDisabled}
             />
-            {formik.touched[field] && formik.errors[field] && <FormHelperText>{formik.errors[field]}</FormHelperText>}
+            {form.touched[field] && form.errors[field] && <FormHelperText>{form.errors[field]}</FormHelperText>}
         </FormControl>
     )
 });

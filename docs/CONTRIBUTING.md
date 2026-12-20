@@ -48,7 +48,7 @@ bundling before adding peers. Missing peers must be investigated, not dismissed
 as harmless warnings. Keep `dist/`, `stats.html` and `node_modules/` untracked;
 commit the Yarn lockfile with dependency changes.
 
-For a UI issue, check endpoint/CORS configuration, Yup/UiModel field definitions,
+For a UI issue, check endpoint/CORS configuration, Zod/UiModel field definitions,
 required provider nesting and initialized translation data. For build problems,
 check imports, JSX transforms and externalization. Only clear a verified local
 cache or stop a process you own; do not remove shared dependencies or kill an

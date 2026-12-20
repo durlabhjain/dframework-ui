@@ -6,9 +6,9 @@ const DivSpacing = styled('div')({
     marginBottom: '10px',
     fontSize: '20px'
 });
-const TransferField = ({ component, name, formik, field, column, tTranslate = (key) => key, tOpts }) => {
-    const { value } = formik.getFieldProps(name || field);
-    const { setFieldValue } = formik;
+const TransferField = ({ component, name, form, field, column, tTranslate = (key) => key, tOpts }) => {
+    const value = form.values[name || field];
+    const { setFieldValue } = form;
     const Component = component || column.relation;
     const onAssignChange = useCallback((value) => {
         if (column.readOnly) return;

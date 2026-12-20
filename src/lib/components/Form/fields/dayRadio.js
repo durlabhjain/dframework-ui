@@ -37,16 +37,16 @@ const DayAvatar = ({ day, onClick, isSelected, disabled }) => {
         </CustomAvator>
     );
 };
-const DaySelection = ({ name, field, formik, expired, column }) => {
+const DaySelection = ({ name, field, form, expired, column }) => {
     const isDisabled = Boolean(expired || column.readOnly);
-    const { setFieldValue } = formik;
-    const { value } = formik.getFieldProps(name || field);
+    const { setFieldValue } = form;
+    const value = form.values[name || field];
 
     const isWeekend = '1000001';
     const isWeekdays = '0111110';
     const defaultVal = "0".repeat(7);
 
-    // Derived from the formik value rather than held in state: on an edit form the record arrives after this field first renders, and state seeded at mount would keep showing the empty selection.
+    // Derived from the form value rather than held in state: on an edit form the record arrives after this field first renders, and state seeded at mount would keep showing the empty selection.
     const selectedDays = value || defaultVal;
     const radioValue = useMemo(() => {
         if (!value) return '';
@@ -72,7 +72,7 @@ const DaySelection = ({ name, field, formik, expired, column }) => {
         }
     }, [isDisabled, presetSelected, defaultVal, selectedDays, name, field, setFieldValue]);
     const theme = useTheme();
-    const isError = formik.touched[field] && Boolean(formik.errors[field]);
+    const isError = form.touched[field] && Boolean(form.errors[field]);
     return (
         <>
             <FormControl component="fieldset" error={isError}>
@@ -106,7 +106,7 @@ const DaySelection = ({ name, field, formik, expired, column }) => {
                     ))}
                 </RadioGroup>
             </FormControl>
-            {isError && <FormHelperText style={{ color: theme.palette.error.main }}>{formik.errors[field]}</FormHelperText>}
+            {isError && <FormHelperText style={{ color: theme.palette.error.main }}>{form.errors[field]}</FormHelperText>}
         </>
     );
 };

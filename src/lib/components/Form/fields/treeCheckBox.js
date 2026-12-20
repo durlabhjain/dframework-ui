@@ -40,7 +40,7 @@ const buildTree = (data = []) => {
  * @param {Object} props - The properties passed to the component.
  * @param {Object} props.column - The column metadata, including lookup information.
  * @param {string} props.field - The name of the field in the form to bind.
- * @param {Object} props.formik - The Formik instance for managing form state.
+ * @param {Object} props.form - The form instance for managing form state.
  * @param {Object} props.lookups - The lookup data for populating tree items.
  * @param {Array<Object>} props.data - Additional data for the tree.
  * @param {Object} props.otherProps - Other props for customization.
@@ -49,14 +49,14 @@ const buildTree = (data = []) => {
  * @param {string} props.mode - The mode of the form, such as 'edit' or 'copy'.
  * @returns {JSX.Element} The rendered tree view component.
  */
-export default function treeCheckBox({ column, field, formik, lookups, fieldConfigs, mode }) {
+export default function treeCheckBox({ column, field, form, lookups, fieldConfigs, mode }) {
   const options = lookups ? lookups[column.lookup] : [];
   const tree = buildTree(options);
-  const inputValue = formik.values[field]?.length ? formik.values[field].split(", ") : [];
+  const inputValue = form.values[field]?.length ? form.values[field].split(", ") : [];
   const isDisabled = column.readOnly || (mode !== 'copy' && fieldConfigs?.disabled);
   const handleChange = (_, newValue) => {
     if (isDisabled) return;
-    formik.setFieldValue(field, newValue?.join(', ') || '');
+    form.setFieldValue(field, newValue?.join(', ') || '');
   };
   return (
     <Box sx={{ minHeight: 350 }}>

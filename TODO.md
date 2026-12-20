@@ -6,7 +6,7 @@ Reviewed against the current source on October 22, 2026. Completed work has been
 
 - [ ] Validate malformed `baseData` URL JSON in `src/lib/components/Form/Form.js` without crashing the form. Record identifiers may be strings; do not assume all valid IDs are numeric.
 - [ ] Add client-side file size/type feedback in `Form/fields/fileUpload.js`, matching the model's `maxSize` and `formats`. Verify actual content and authorization on the server; an input's MIME value is not a security boundary.
-- [ ] Decide whether JSON fields need a model-supplied schema and chip fields need additional value validation. Number/string min/max and custom Yup validation already exist in `Grid/ui-models.js`.
+- [ ] Decide whether JSON fields need a model-supplied schema and chip fields need additional value validation. Number/string min/max and custom Zod validation already exist in `Grid/ui-models.js`.
 - [ ] Expand consistent user-facing error codes/messages and verify server details do not leak. The transport already filters long/HTML error messages.
 - [ ] Review component prop contracts and JSDoc/types for public APIs. A TypeScript migration remains an optional design decision, not a prerequisite for the JavaScript package.
 

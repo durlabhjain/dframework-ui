@@ -8,8 +8,8 @@ import utils from "../../utils";
 const consts = { maxLength: 500 }; // Default max length for document link
 const { errorMapping } = utils;
 const MB = 1024 * 1024;
-function FileUpload({ column, field, formik }) {
-    const inputValue = formik.values[field] || "";
+function FileUpload({ column, field, form }) {
+    const inputValue = form.values[field] || "";
     const { getApiEndpoint } = useStateContext();
     const { maxSize, formats, readOnly } = column;
     const uploadApi = getApiEndpoint("upload");
@@ -33,12 +33,12 @@ function FileUpload({ column, field, formik }) {
             isExternal,
             selectedFile: null
         });
-        formik.setFieldValue(field, formik.values[field]); // Reset form field value
+        form.setFieldValue(field, form.values[field]); // Reset form field value
     };
 
     const handleInputChange = (e) => {
         if (readOnly) return;
-        formik.setFieldValue(field, e.target.value);
+        form.setFieldValue(field, e.target.value);
     };
 
     const handleFileChange = (event) => {
@@ -63,7 +63,7 @@ function FileUpload({ column, field, formik }) {
         try {
             const formData = new FormData();
             formData.append("file", formState.selectedFile);
-            formData.append("DocumentGroupId", formik.values.DocumentGroupId); // Doc group ID
+            formData.append("DocumentGroupId", form.values.DocumentGroupId); // Doc group ID
             formData.append("AssociationId", id); // Association ID
             const response = await transport({
                 method: 'POST',
@@ -78,7 +78,7 @@ function FileUpload({ column, field, formik }) {
                 return;
             }
             const fileUrl = mediaApi + '/' + data.filePath;
-            formik.setFieldValue(field, fileUrl);
+            form.setFieldValue(field, fileUrl);
         } catch (error) {
             const statusCode = (error.message.match(/status code (\d{3})/) || [])[1];
             snackbar.showError(errorMapping[statusCode]);
@@ -97,7 +97,7 @@ function FileUpload({ column, field, formik }) {
         }));
     }
 
-    const isLengthExceeded = formik.values[field]?.length > (column.max || consts.maxLength);
+    const isLengthExceeded = form.values[field]?.length > (column.max || consts.maxLength);
     const colorScheme = isLengthExceeded ? 'red' : '';
 
     return (

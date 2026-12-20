@@ -19,7 +19,7 @@ const EMPTY_OBJECT = {};
 const RemoteSelectField = React.memo(function RemoteSelectField({
     column,
     field,
-    formik,
+    form,
     model,
     lookups = EMPTY_OBJECT,
     dependsOn = EMPTY_ARRAY,
@@ -35,10 +35,10 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     const isReadOnly = Boolean(column.readOnly);
 
     const { options, fetchOptions, labelMap } = useCascadingLookup({
-        column, formik, lookups, dependsOn, model, lazy: true,
+        column, form, lookups, dependsOn, model, lazy: true,
     });
 
-    const rawValue = filterMode ? filterValue : formik?.values[field];
+    const rawValue = filterMode ? filterValue : form?.values[field];
     const currentValue = useMemo(() => {
         if (isMultiSelect) {
             if (!rawValue || rawValue.length === 0) return EMPTY_ARRAY;
@@ -181,13 +181,13 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     const applyValue = useCallback((val) => {
         if (filterMode) {
             onFilterChange?.(val);
-        } else if (formik) {
-            formik.setFieldValue(field, val);
+        } else if (form) {
+            form.setFieldValue(field, val);
             if (typeof column.onChange === 'function') {
-                column.onChange({ formik, value: val, t: tTranslate, tOpts });
+                column.onChange({ form, value: val, t: tTranslate, tOpts });
             }
         }
-    }, [filterMode, onFilterChange, formik, field, column, tTranslate, tOpts]);
+    }, [filterMode, onFilterChange, form, field, column, tTranslate, tOpts]);
 
     const handleChange = useCallback((e, newValue) => {
         applyValue(isMultiSelect ? newValue.map(o => o.value) : (newValue ? newValue.value : ''));
@@ -309,7 +309,7 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
                 <TextField
                     {...params}
                     variant={filterMode ? 'outlined' : 'standard'}
-                    error={!filterMode && Boolean(formik?.touched[field] && formik?.errors[field])}
+                    error={!filterMode && Boolean(form?.touched[field] && form?.errors[field])}
                     InputProps={{
                         ...params.InputProps,
                         endAdornment: (
@@ -329,9 +329,9 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     }
 
     return (
-        <FormControl fullWidth error={Boolean(formik?.touched[field] && formik?.errors[field])} variant="standard">
+        <FormControl fullWidth error={Boolean(form?.touched[field] && form?.errors[field])} variant="standard">
             {control}
-            <FormHelperText>{formik?.touched[field] && formik?.errors[field]}</FormHelperText>
+            <FormHelperText>{form?.touched[field] && form?.errors[field]}</FormHelperText>
         </FormControl>
     );
 });

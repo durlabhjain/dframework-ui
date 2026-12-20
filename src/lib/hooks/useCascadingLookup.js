@@ -5,7 +5,7 @@ import { useSnackbar } from "../components/SnackBar/index.js";
 
 const emptyValues = [null, undefined, ''];
 
-export default function useCascadingLookup({ column, formik, lookups, dependsOn = [], isAutoComplete = false, userSelected, model, lazy = false }) {
+export default function useCascadingLookup({ column, form, lookups, dependsOn = [], isAutoComplete = false, userSelected, model, lazy = false }) {
     const [options, setOptions] = useState([]);
     const [labelMap, setLabelMap] = useState({});
     const [isLoading, setIsLoading] = useState(false);
@@ -18,11 +18,11 @@ export default function useCascadingLookup({ column, formik, lookups, dependsOn 
         const toReturn = {};
         if (!dependsOn.length) return toReturn;
         for (const dependency of dependsOn) {
-            toReturn[dependency] = formik?.values?.[dependency];
+            toReturn[dependency] = form?.values?.[dependency];
         }
         return toReturn;
     // oxlint-disable-next-line react/exhaustive-deps
-    }, [dependsOnKey, ...dependsOn.map(dep => formik?.values?.[dep])]);
+    }, [dependsOnKey, ...dependsOn.map(dep => form?.values?.[dep])]);
 
     // Initial options for non-cascading, non-lazy mode
     const initialOptions = useMemo(() => {

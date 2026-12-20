@@ -1,33 +1,13 @@
-import TextField from '@mui/material/TextField';
-import { useTheme } from '@mui/material';
+import { TextInput, Textarea, PasswordInput } from '@mantine/core';
 
-const Field = ({ column, field, formik, otherProps }) => {
-    const theme = useTheme();
-    const rows = column.rows || (column.multiline ? 5 : 1);
-    return <TextField
-        type="text"
-        variant={column.variant || "standard"}
-        InputProps={{
-            readOnly: column.readOnly === true,
-            sx: column.readOnly
-                ? { backgroundColor: theme.palette?.action?.disabled } // Light grey background for read-only inputs
-                : undefined
-        }}
-        key={field}
-        required={column.required}
-        multiline={column.multiline}
-        rows={rows}
-        fullWidth
-        name={field}
-        value={formik.values[field]}
-        onChange={formik.handleChange}
-        onBlur={formik.handleBlur}
-        error={formik.touched[field] && Boolean(formik.errors[field])}
-        helperText={formik.touched[field] && formik.errors[field]}
-        autoComplete={column.autoComplete}
-        {...otherProps}
-        defaultValue={column.defaultValue}
-    />;
+const Field = ({ column, field, form }) => {
+    const Input = column.type === 'password' ? PasswordInput : column.multiline ? Textarea : TextInput;
+    return <Input name={field} disabled={column.disabled} readOnly={column.readOnly === true} required={column.required}
+        rows={column.rows || (column.multiline ? 5 : undefined)}
+        value={form.values[field] ?? column.defaultValue ?? ''}
+        onChange={form.handleChange} onBlur={form.handleBlur}
+        error={form.touched[field] && form.errors[field]}
+        autoComplete={column.autoComplete} />;
 };
 
 export default Field;

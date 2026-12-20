@@ -37,7 +37,7 @@ After that rescan, verify both runtime peers and development tooling are invento
 
 ## Current capabilities and remaining work
 
-The Grid already supports cancellation of superseded requests, debounced filtering, lazy remote lookups, saved layouts/preferences and column order, list-state restoration, CSV/Excel export, and client/server grouping. Form support includes model-derived Yup validation, custom validation, conditional fields, dependent lookups, and permission-aware mutations. The package ships source maps and assets; tests cover permissions, preferences, nested tabs, split sizing, and resize cleanup.
+The Grid already supports cancellation of superseded requests, debounced filtering, lazy remote lookups, saved layouts/preferences and column order, list-state restoration, CSV/Excel export, and client/server grouping. Form support includes model-derived Zod validation, custom validation, conditional fields, dependent lookups, and permission-aware mutations. The package ships source maps and assets; tests cover permissions, preferences, nested tabs, split sizing, and resize cleanup.
 
 Passkey (WebAuthn) browser helpers are exported for the framework `ExtJSHelper` passkey endpoints: `isPasskeySupported`, `getPasskeyDeviceSupport`, `passkeySetupHint`, `describeCurrentDevice`, `isPasskeyCancelled`, `createPasskey`, `getPasskeyAssertion` and `isPasskeyAutofillAvailable`. They convert the server's base64url JSON to and from the browser API. For passkey autofill on a sign-in page, mark the user name field `autocomplete="username webauthn"` and call `getPasskeyAssertion(options, { mediation: 'conditional', signal })` when `isPasskeyAutofillAvailable()` resolves true; the browser lists only passkeys the user holds for the site.
 
@@ -560,7 +560,7 @@ Represents a **file upload document** component.
 
 Represents a **JSON Field** component.
 
-- This component dynamically generates input fields based on a JSON object stored in a Formik field. It allows users to edit key-value pairs within the JSON structure and automatically updates the Formik state with a debounced delay.
+- This component dynamically generates input fields based on a JSON object stored in a TanStack Form field. It allows users to edit key-value pairs within the JSON structure and automatically updates the TanStack Form state with a debounced delay.
 - Example: `{ field: "Hookups", "type": "json" }`
 
 ---
@@ -1365,16 +1365,25 @@ Required single selections reject null, undefined, the empty string, 0 and '0'. 
 
 ## Optional v2 modules
 
-The root entry keeps the existing UiModel, grid and Formik contracts. Import only the modules a screen needs. Optional peers are external and the consumer supplies providers. Do not import these features through the root barrel.
+### Breaking migration notes for model forms
+
+Install the five form peers in the table below. Import @mantine/core/styles.layer.css and @mantine/dates/styles.layer.css once in the host. Model forms supply a Mantine provider. Grid date filters still require the MUI date adapter.
+
+- Replace the old layout, column and beforeSubmit argument named `formik` with `form`. Read `form.values`, `form.errors` and `form.touched`. Use `form.setFieldValue(name, value)` for edits. The underlying TanStack Form instance is `form.api`. Select callbacks receive the original typed value and options. Use value instead of event.target.
+- UiModel.getValidationSchema returns a Zod 4 object. Replace validate/validateSync with parseAsync/parse or safeParseAsync/safeParse. Read error.issues and issue.path. Supply Zod field schemas in validationSchema overrides. A field override replaces its generated rules.
+- Column validate(schema, context) and applyCustomValidation must return a Zod schema. Use schema.refine for a field. Use context.check(message, (value, record) => value >= record.Start) for synchronous record checks. A predicate can return a specific error string. The context exposes z. The save callback receives original field types with strings trimmed. Schema transforms are for validation only.
+- Migrate consumers together with this breaking candidate. Revert the framework pin and application callbacks together to roll back.
+
+The root entry requires the form peers described in the breaking migration notes. Import only the modules a screen needs. Optional peers are external and the consumer supplies providers. Do not import these features through the root barrel.
 
 | Import suffix | Exports and contract | Extra peers |
 | --- | --- | --- |
-| /forms | ConfigForm, DateRangeField. Wrap with MantineProvider and optionally DatesProvider. Load core and dates styles in the application. | @mantine/core, @mantine/hooks, @mantine/dates, @tanstack/react-form, zod |
+| /forms | ConfigForm, DateRangeField, DatePicker, DateTimePicker and TimePicker. Wrap with MantineProvider and optionally DatesProvider. Load core and dates styles in the application. | @mantine/core, @mantine/hooks, @mantine/dates, @tanstack/react-form, zod |
 | /dates | dateIssue returns null or invalid, min, max, range for calendar comparisons. Empty values are handled by the caller. | Existing dayjs |
 | /selection | mapLookupItem and getSelectionSchema for existing UiModel validation contexts | None |
 | /lookups | useLookup under a consumer QueryClientProvider | @tanstack/react-query |
 | /virtual | VirtualList accepts count, estimateSize, renderRow and optional measurement, getItemKey, overscan and onScroll. Give the parent a height. | @tanstack/react-virtual |
-| /charts | SeriesChart accepts parallel categories and values, kind bar or line, accessible label, optional xLabel, yLabel, color and height in pixels. | @tanstack/charts |
+| /charts | BarChart, LineChart, PieChart and LayeredChart support multi-series plots, drill-down and custom SVG layers. SeriesChart accepts parallel categories and values, kind bar or line, accessible label, optional xLabel, yLabel, color and height in pixels. | @tanstack/charts |
 
 ```jsx
 import { ConfigForm } from '@durlabh/dframework-ui/forms';

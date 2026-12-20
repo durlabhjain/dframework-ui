@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
-import * as yup from 'yup';
+import { z } from 'zod';
 import Form from '../src/lib/components/Form/Form.js';
 
 const mocks = vi.hoisted(() => ({
@@ -57,7 +57,7 @@ const model = {
     columns: [field('clientCode', 'general'), field('clientName', 'general'), field('taxId', 'business')],
     initialValues: { clientCode: '', clientName: '', taxId: '' },
     permissions: { add: true, edit: true, delete: false, copy: false },
-    getValidationSchema: () => yup.object({}),
+    getValidationSchema: () => z.object({}),
     navigateBack: false
 };
 

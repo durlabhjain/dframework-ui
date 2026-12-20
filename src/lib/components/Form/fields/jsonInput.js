@@ -9,19 +9,19 @@ const parseJson = (raw) => {
     try { return JSON.parse(raw); } catch { return {}; }
 };
 
-const Field = ({ column, field, formik }) => {
-    const [state, setState] = React.useState(() => parseJson(formik.values[field]));
+const Field = ({ column, field, form }) => {
+    const [state, setState] = React.useState(() => parseJson(form.values[field]));
     const debouncedState = useDebounce(state, 300);
-    const fieldValue = formik.values[field];
+    const fieldValue = form.values[field];
 
-    // Update formik when debounced state changes
+    // Update form when debounced state changes
     React.useEffect(() => {
         if (column.readOnly) return;
         const nextValue = JSON.stringify(debouncedState);
         if (fieldValue !== nextValue) {
-            formik.setFieldValue(field, nextValue);
+            form.setFieldValue(field, nextValue);
         }
-    }, [column.readOnly, debouncedState, field, formik, fieldValue]);
+    }, [column.readOnly, debouncedState, field, form, fieldValue]);
 
     const [previousValue, setPreviousValue] = React.useState(fieldValue);
     if (previousValue !== fieldValue) {
@@ -40,7 +40,7 @@ const Field = ({ column, field, formik }) => {
             fullWidth
             key={field}
             variant="standard"
-            error={formik.touched[field] && Boolean(formik.errors[field])}
+            error={form.touched[field] && Boolean(form.errors[field])}
             style={{ marginBottom: '1rem' }}
         >
             {Object.keys(state).map((key) => (

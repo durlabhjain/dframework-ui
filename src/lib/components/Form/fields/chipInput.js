@@ -8,9 +8,9 @@ import { useCallback } from 'react';
 
 const EMPTY_FIELD_CONFIGS = {};
 
-const Field = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPTY_FIELD_CONFIGS }) => {
+const Field = ({ isAdd, column, field, form, otherProps, fieldConfigs = EMPTY_FIELD_CONFIGS }) => {
     const theme = useTheme();
-    const fieldValue = formik.values[field];
+    const fieldValue = form.values[field];
     const inputValue = React.useMemo(() => {
         const value = fieldValue || [];
         return Array.isArray(value) ? value : value.split(',').map(item => item.trim());
@@ -18,9 +18,9 @@ const Field = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPTY_
     const isDisabled = React.useMemo(() => {
         if (column.readOnly) return true;
         if (typeof fieldConfigs.disabled !== 'undefined') return fieldConfigs.disabled;
-        if (typeof column.disabled === 'function') return column.disabled({ isAdd, formik });
+        if (typeof column.disabled === 'function') return column.disabled({ isAdd, form });
         return Boolean(column.disabled);
-    }, [fieldConfigs.disabled, column, isAdd, formik]);
+    }, [fieldConfigs.disabled, column, isAdd, form]);
     const fixedOptions = React.useMemo(
         () => (column.hasDefault && !isAdd ? [inputValue[0]] : []),
         [column, isAdd, inputValue]
@@ -45,8 +45,8 @@ const Field = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPTY_
         if (column.dataFormat !== 'array') {
             newValue = newValue.length ? newValue.join(',') : '';
         }
-        formik.setFieldValue(field, newValue);
-    }, [isDisabled, formik, field, column, fixedOptions]);
+        form.setFieldValue(field, newValue);
+    }, [isDisabled, form, field, column, fixedOptions]);
 
     const handleInputBlur = useCallback((e) => {
         if (isDisabled) return;
@@ -62,7 +62,7 @@ const Field = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPTY_
             fullWidth
             key={field}
             variant="standard"
-            error={formik.touched[field] && Boolean(formik.errors[field])}
+            error={form.touched[field] && Boolean(form.errors[field])}
         >
             <Autocomplete
                 {...otherProps}
@@ -107,7 +107,7 @@ const Field = ({ isAdd, column, field, formik, otherProps, fieldConfigs = EMPTY_
                 }
                 disabled={isDisabled}
             />
-            {formik.touched[field] && formik.errors[field] && <FormHelperText>{formik.errors[field]}</FormHelperText>}
+            {form.touched[field] && form.errors[field] && <FormHelperText>{form.errors[field]}</FormHelperText>}
         </FormControl>
     )
 }
