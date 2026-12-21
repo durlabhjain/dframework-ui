@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { StandaloneGrid } from '../grid';
 import { columnBands, expandRows, groupRows } from '../src/lib/components/Grid/tableGroups';
-import { csvText } from '../src/lib/components/Grid/tableExport';
 
 vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 afterEach(cleanup);
@@ -66,8 +65,4 @@ it('aggregates numeric leaves under tree paths, preserves zero and splits nonadj
     const bands = columnBands([{ groupId: 'Prices', children: [{ field: 'a' }, { field: 'c' }] }],
         ['a', 'b', 'c'].map(id => ({ id })));
     expect(bands[0].map(item => item.span)).toEqual([1, 1, 1]);
-});
-
-it('escapes delimiters, quotes and formula text without corrupting numeric values', () => {
-    expect(csvText([['=A1', 'a,"b"', -3, 0]])).toBe('"\'=A1","a,""b""","-3","0"');
 });

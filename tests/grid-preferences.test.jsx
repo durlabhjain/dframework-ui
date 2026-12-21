@@ -433,6 +433,21 @@ it.each([['TanStack', TanStackGrid]])('coalesces refresh and preserves paging an
         sortModel: [{ field: 'name', sort: 'asc' }], extraParams: { status: 1 } });
 });
 
+it.each([
+    ['static rows', {}, { staticData: [{ id: 1, name: 'Local' }] }],
+    ['local sorting and filtering', { localSortAndFilter: true }, {}]
+])('omits browser downloads for %s even with export permissions', async (_mode, overrides, gridProps) => {
+    const { apiRef } = mount({
+        overrides: { ...overrides, preferenceId: undefined, permissions: { ...model.permissions, export: true }, pivotApi: '/pivot' },
+        gridProps
+    });
+    await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
+    expect(screen.queryByText(/^(CSV|Excel|Excel With Pivot|HTML|XML|JSON)$/)).toBeNull();
+    expect(apiRef.current).not.toHaveProperty('exportDataAsCsv');
+    expect(apiRef.current).not.toHaveProperty('exportDataAsExcel');
+    expect(apiRef.current.exportState().columns.orderedFields).toContain('name');
+});
+
 it('routes pivot exports to the server with template, configuration and active parameters', async () => {
     const pivot = { ...model, preferenceId: undefined, pivotApi: '/reports/pivot',
         exportTemplate: 'sales-history-pivot', configFileName: 'sales-history' };

@@ -3,7 +3,7 @@ import { parseFilterValue } from './tableLayout';
 import { CustomExportButton } from './helper';
 
 export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
-    const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, isStaticDataMode, model } = toolbar;
+    const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, model } = toolbar;
     const label = key => tTranslate(key, tOpts);
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
@@ -60,9 +60,9 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
             <button type="button" onClick={toggleFilters}>{label('FILTERS')}</button>
             <button type="button" onClick={() => { clearFilters(); view.firstPage(); }}>{label('CLEAR FILTER')}</button>
         </>}
-        {permissions.export && <CustomExportButton
+        {permissions.export && handleExport && <CustomExportButton
             showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats ?? {}} customExportOptions={toolbar.customExportOptions}
-            isStaticDataMode={isStaticDataMode} tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
+            tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
             renderMenu={items => <details style={{ position: 'relative' }}>
                 <summary style={{ cursor: 'pointer' }}>{props.localeText.toolbarExport}</summary>
                 <ul style={{ position: 'absolute', right: 0, background: 'var(--mantine-color-body, white)',

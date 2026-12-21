@@ -1,6 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { cellValue, columnState, layoutFrom } from './tableLayout';
-import { downloadRows } from './tableExport';
 
 export default function useTableApi(table, props, setLayout, view) {
     const { apiRef, getRowId, rowSelectionModel, paginationModel, sortModel, filterModel,
@@ -39,8 +38,6 @@ export default function useTableApi(table, props, setLayout, view) {
                 table.setColumnOrder(order);
             },
             getRowNode: id => view.nodes.get(String(id)),
-            exportDataAsCsv: () => downloadRows(table, props, false),
-            exportDataAsExcel: () => downloadRows(table, props, true),
             getSortModel: () => sortModel,
             getAllColumns: () => columns.orderedFields.map(field => lookup[field]),
             getColumn: field => lookup[field],

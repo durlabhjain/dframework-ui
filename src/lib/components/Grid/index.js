@@ -1423,17 +1423,6 @@ const GridBase = memo(({
     const handleExport = useCallback((e) => {
         const contentType = e.currentTarget?.dataset?.contentType || e.target?.dataset?.contentType;
         const isPivotExport = (e.currentTarget?.dataset?.isPivotExport || e.target?.dataset?.isPivotExport) === 'true';
-        if (hasStaticData || localSortAndFilter) {
-            if (contentType === 'text/csv') {
-                apiRef.current?.exportDataAsCsv?.();
-                return;
-            }
-            if (contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
-                apiRef.current?.exportDataAsExcel?.();
-                return;
-            }
-            return;
-        }
         // The server reports its export limit with each list; it also rejects larger exports (#78318).
         const exportLimit = data?.maxRecordsLengthForExport ?? model.maxExportRecords ?? recordCounts;
         if (data?.recordCount > exportLimit) {
@@ -1482,7 +1471,7 @@ const GridBase = memo(({
             contentType,
             columns
         });
-    }, [hasStaticData, localSortAndFilter, data?.recordCount, data?.maxRecordsLengthForExport, model.maxExportRecords, translate, apiRef, gridColumns, snackbar, fetchData, tTranslate, tOpts]);
+    }, [data?.recordCount, data?.maxRecordsLengthForExport, model.maxExportRecords, translate, apiRef, gridColumns, snackbar, fetchData, tTranslate, tOpts]);
 
     useEffect(() => {
         fetchData();
@@ -1773,7 +1762,7 @@ const GridBase = memo(({
             onUnassign,
             effectivePermissions,
             clearFilters,
-            handleExport,
+            handleExport: hasStaticData || localSortAndFilter || !backendApi ? undefined : handleExport,
             preferenceKey,
             apiRef,
             gridColumns,
@@ -1786,8 +1775,7 @@ const GridBase = memo(({
             onResetToDefault,
             toolbarItems,
             headerActions: props.headerActions,
-            customExportOptions,
-            isStaticDataMode: hasStaticData || localSortAndFilter
+            customExportOptions
         },
         footer: {
             pagination: disablePagination !== true,
@@ -1809,7 +1797,7 @@ const GridBase = memo(({
                 'aria-label': tTranslate('Go to next page', tOpts),
             },
         },
-    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, disablePagination]);
+    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, backendApi, disablePagination]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({
