@@ -182,3 +182,25 @@ it('an unparseable date clears the field instead of crashing Next', async () => 
     expect(shownFields()).toContain('startDate');
     expect(screen.getByText('Start Date: required')).toBeTruthy();
 });
+
+it.each(['resolve', 'reject'])('ignores a late record %s after navigating to another id', async outcome => {
+    const first = Promise.withResolvers();
+    mocks.getRecord.mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce({ id: '2', record: { name: 'Second' }, lookups: {} });
+    mocks.router.useParams = () => ({ id: '1' });
+    const view = renderForm();
+    const { signal } = mocks.getRecord.mock.calls[0][0];
+    mocks.router.useParams = () => ({ id: '2' });
+    view.rerender(<Form model={model} />);
+    expect(signal.aborted).toBe(true);
+    await screen.findByDisplayValue('Second');
+    await act(async () => {
+        if (outcome === 'reject') first.reject(new Error('Old record failed'));
+        else first.resolve({ id: '1', record: { name: 'First' }, lookups: {} });
+    });
+    expect(screen.getByDisplayValue('Second')).toBeTruthy();
+    expect(mocks.snackbar.showErrorCode).not.toHaveBeenCalled();
+    expect(mocks.router.navigate).not.toHaveBeenCalled();
+    view.unmount();
+    expect(mocks.getRecord.mock.calls[1][0].signal.aborted).toBe(true);
+});

@@ -131,25 +131,28 @@ const Form = ({
     const options = idWithOptions.split("-");
     return options.length > 1 ? options[consts.loadIdIndex] : id;
   }, [detailPanelId, idWithOptions, id]);
-  const loadRecord = useCallback(async () => {
+  const loadRecord = useCallback(async (signal) => {
     setIsLoading(true);
     try {
       const data = await getRecord({
         api: formApi,
         model,
         id: idToLoad,
+        signal,
       });
-      setActiveRecord(data);
+      if (!signal.aborted) setActiveRecord(data);
     } catch (error) {
-      errorOnLoad(error);
+      if (!signal.aborted) errorOnLoad(error);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
     // oxlint-disable-next-line react/exhaustive-deps -- errorOnLoad/setActiveRecord deliberately excluded: including them recreates loadRecord on every load (both depend transitively on `data`), retriggering the load effect and causing an infinite reload loop. idWithOptions is included on top of idToLoad so switching between edit and copy of the same record (idToLoad stays the same, only the "0-" prefix changes) still rebuilds the closure that isCopy is computed from.
   }, [formApi, model, idToLoad, idWithOptions]);
   
   useEffect(() => {
-    loadRecord();
+    const controller = new AbortController();
+    loadRecord(controller.signal);
+    return () => controller.abort();
   }, [id, idToLoad, model, formApi, loadRecord]);
 
   const validationSchema = useMemo(

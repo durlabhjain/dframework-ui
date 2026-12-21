@@ -55,9 +55,8 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     // Separate from the hook's isLoading, which is shared with the lookupId label-resolution fetch below.
     const [isChunkLoading, setIsChunkLoading] = useState(false);
 
-    // Id of the most recently started request (reload or append), so a response from a
-    // superseded request (e.g. an append pre-dating a later reload) is never committed.
-    const latestRequestId = useRef(0);
+    // Page requests supersede each other independently of selected label lookups.
+    const chunkRequest = useRef(null);
     // DOM node of the listbox (via slotProps.listbox.ref below) and the scrollTop to reapply once an
     // appended chunk lands - see the scroll-restore effect below for why this is needed.
     const [listboxNode, setListboxNode] = useState(null);
@@ -65,11 +64,13 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
 
     // append replaces vs. adds; isStale (forwarded into fetchOptions) skips committing a response a later request has superseded.
     const loadChunk = useCallback(async ({ start, append }) => {
-        const requestId = ++latestRequestId.current;
-        const isStale = () => requestId !== latestRequestId.current;
+        chunkRequest.current?.abort();
+        const controller = new AbortController();
+        chunkRequest.current = controller;
+        const isStale = () => controller.signal.aborted;
         setIsChunkLoading(true);
         try {
-            const result = await fetchOptions({ search: searchTerm, start, limit: chunkSize, append, isStale });
+            const result = await fetchOptions({ search: searchTerm, start, limit: chunkSize, append, isStale, signal: controller.signal });
             if (isStale() || !result) return;
             const incomingLength = result.options?.length ?? 0;
             setHasMore(result.recordCount != null
@@ -89,6 +90,7 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
         // react-doctor-disable-next-line no-chain-state-updates -- see rationale above
         setPendingScrollRestore(null);
         loadChunk({ start: 0, append: false });
+        return () => chunkRequest.current?.abort();
     }, [open, loadChunk]);
 
     // MUI resets listbox scroll toward the selected option whenever the options array reference
@@ -111,26 +113,16 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     }, [isChunkLoading, hasMore, loadChunk, options.length]);
 
     // Resolve display labels for pre-selected values that aren't cached in labelMap yet.
-    // Tracks ids already requested so a labelMap update (which recomputes selectedIds) doesn't re-fire the fetch.
-    // react-doctor-disable-next-line rerender-lazy-ref-init -- discarded empty Set alloc is negligible; not worth the added indirection of a lazy-init guard
-    const requestedLookupIdsRef = useRef(new Set());
     const selectedIds = isMultiSelect ? currentValue : (currentValue !== '' ? [currentValue] : []);
-    const selectedIdsKey = selectedIds.map(String).join(',');
+    // Only restart label resolution when the unresolved ids change, not on every page append.
+    const missingKey = JSON.stringify(selectedIds.filter(id => id && Number(id) !== 0 && !Object.hasOwn(labelMap, String(id))));
     useEffect(() => {
-        const missingIds = selectedIds.filter(id => {
-            const idKey = String(id);
-            if (!id || Number(id) === 0) return false;
-            if (Object.prototype.hasOwnProperty.call(labelMap, idKey)) return false;
-            return !requestedLookupIdsRef.current.has(idKey);
-        });
+        const missingIds = JSON.parse(missingKey);
         if (!missingIds.length) return;
-        missingIds.forEach(id => requestedLookupIdsRef.current.add(String(id)));
-        // Batched into a single request instead of one fetch per id.
-        fetchOptions({ lookupId: missingIds.length === 1 ? missingIds[0] : missingIds }).then(result => {
-            if (!result) missingIds.forEach(id => requestedLookupIdsRef.current.delete(String(id)));
-        });
-    // oxlint-disable-next-line react/exhaustive-deps
-    }, [selectedIdsKey, fetchOptions]);
+        const controller = new AbortController();
+        fetchOptions({ signal: controller.signal, lookupId: missingIds.length === 1 ? missingIds[0] : missingIds });
+        return () => controller.abort();
+    }, [missingKey, fetchOptions]);
 
     // labelMap is a superset of options (it also carries past chunks and lookupId resolutions).
     const getLabel = useCallback((key) => labelMap[String(key)] ?? String(key), [labelMap]);

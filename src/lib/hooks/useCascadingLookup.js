@@ -32,12 +32,13 @@ export default function useCascadingLookup({ column, form, lookups, dependsOn = 
 
     // fetchOptions({ search, start, limit, lookupId, append, isStale }): lookupId (single value or array) resolves record(s) by id, append merges a scroll-loaded chunk instead of replacing.
     // isStale, checked right after the request resolves, skips committing a response a newer request has since superseded.
-    const fetchOptions = useCallback(async ({ search = '', start = 0, limit, lookupId, append = false, isStale } = {}) => {
+    const fetchOptions = useCallback(async ({ search = '', start = 0, limit, lookupId, append = false, isStale, signal } = {}) => {
         if (!column.lookup || !model || !api) return;
         const allDependenciesHaveValues = Object.values(dependencyValues).every(
             value => !emptyValues.includes(value)
         );
         if (!allDependenciesHaveValues) {
+            setIsLoading(false);
             setOptions([]);
             return;
         }
@@ -47,6 +48,7 @@ export default function useCascadingLookup({ column, form, lookups, dependsOn = 
             const data = await getLookups({
                 api,
                 model,
+                signal,
                 lookups: column.lookup,
                 lookupId,
                 query: search,
@@ -56,7 +58,7 @@ export default function useCascadingLookup({ column, form, lookups, dependsOn = 
                     params: { lookups: [{ lookup: column.lookup, where }] }
                 }
             });
-            if (typeof isStale === 'function' && isStale()) return;
+            if (signal?.aborted || isStale?.()) return;
             // parseResponsePayload may return [{ value, label }] or { options, recordCount }
             const incoming = Array.isArray(data) ? data : (data?.options ?? []);
             const recordCount = Array.isArray(data) ? null : (data?.recordCount ?? null);
@@ -79,9 +81,9 @@ export default function useCascadingLookup({ column, form, lookups, dependsOn = 
             });
             return { options: incoming, recordCount };
         } catch (error) {
-            snackbar.showError('Could not load lookups', error.message);
+            if (!signal?.aborted && !isStale?.()) snackbar.showError('Could not load lookups', error.message);
         } finally {
-            setIsLoading(false);
+            if (!signal?.aborted && !isStale?.()) setIsLoading(false);
         }
     }, [column.lookup, dependencyValues, api, model, snackbar]);
 
@@ -89,8 +91,9 @@ export default function useCascadingLookup({ column, form, lookups, dependsOn = 
     useEffect(() => {
         if (lazy) return;
         if (dependsOn.length) {
-            fetchOptions();
-            return;
+            const controller = new AbortController();
+            fetchOptions({ signal: controller.signal });
+            return () => controller.abort();
         }
         if (isAutoComplete || !userSelected.current) {
             setOptions(initialOptions || []);
