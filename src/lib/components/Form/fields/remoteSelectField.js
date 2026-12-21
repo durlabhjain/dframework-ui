@@ -6,9 +6,7 @@ import useDebounce from '../../../hooks/useDebounce';
 const DEFAULT_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 const SCROLL_LOAD_MORE_THRESHOLD_PX = 48;
-// Stable reference for "nothing selected" in multi-select: a fresh `[]` literal on every render would make
-// Autocomplete's `value` prop change identity every time, tripping MUI's internal input-reset (which always
-// blanks the input in multi-select) on every re-render - e.g. every state update while a chunk is loading.
+// Stable references keep the memoised values and effects below from re-running on every render.
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
 
@@ -45,10 +43,8 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
         return rawValue;
     }, [rawValue, isMultiSelect, filterMode, column.treatZeroAsEmpty]);
 
-    // Open is tracked locally (not passed to Autocomplete) purely to gate the reload effect below.
+    // Open is tracked locally purely to gate the reload effect below.
     const [open, setOpen] = useState(false);
-    // Tracks DOM focus (distinct from `open`) so renderTags can mirror MUI's own limitTags rule:
-    // collapse to column.limitTags while blurred, show every chip in a scrollable box once focused.
     const [hasMore, setHasMore] = useState(true);
     const [searchInput, setSearchInput] = useState('');
     const searchTerm = useDebounce(searchInput, SEARCH_DEBOUNCE_MS);
@@ -57,10 +53,8 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
 
     // Page requests supersede each other independently of selected label lookups.
     const chunkRequest = useRef(null);
-    // DOM node of the listbox (via slotProps.listbox.ref below) and the scrollTop to reapply once an
-    // appended chunk lands - see the scroll-restore effect below for why this is needed.
+    // Scroll viewport of the option list, read to load the next chunk near its end.
     const [listboxNode, setListboxNode] = useState(null);
-    const [pendingScrollRestore, setPendingScrollRestore] = useState(null);
 
     // append replaces vs. adds; isStale (forwarded into fetchOptions) skips committing a response a later request has superseded.
     const loadChunk = useCallback(async ({ start, append }) => {
@@ -82,25 +76,11 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     }, [fetchOptions, searchTerm, chunkSize]);
 
     // Reloads on open/searchTerm change or when loadChunk's identity changes (e.g. fetchOptions becoming ready).
-    // The chain to the [options] effect below is unavoidable: MUI resets listbox scroll only after the
-    // options array reference actually changes post-commit, which loadChunk's async fetch can't resolve
-    // synchronously here.
     useEffect(() => {
         if (!open) return;
-        // react-doctor-disable-next-line no-chain-state-updates -- see rationale above
-        setPendingScrollRestore(null);
         loadChunk({ start: 0, append: false });
         return () => chunkRequest.current?.abort();
     }, [open, loadChunk]);
-
-    // MUI resets listbox scroll toward the selected option whenever the options array reference
-    // changes (e.g. an appended chunk); restore the scrollTop the user was at. Scoped to [options] only.
-    useEffect(() => {
-        if (pendingScrollRestore == null || !listboxNode) return;
-        listboxNode.scrollTop = pendingScrollRestore;
-        setPendingScrollRestore(null);
-    // oxlint-disable-next-line react/exhaustive-deps
-    }, [options]);
 
     // isChunkLoading also guards against overlapping "load more" requests from rapid scroll events;
     // loadChunk's own request-id guard covers ordering against a reload started mid-append.
@@ -108,7 +88,6 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
         if (isChunkLoading || !hasMore) return;
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
         if (scrollHeight - scrollTop - clientHeight > SCROLL_LOAD_MORE_THRESHOLD_PX) return;
-        setPendingScrollRestore(scrollTop);
         loadChunk({ start: options.length, append: true });
     }, [isChunkLoading, hasMore, loadChunk, options.length]);
 
@@ -127,7 +106,7 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     // labelMap is a superset of options (it also carries past chunks and lookupId resolutions).
     const getLabel = useCallback((key) => labelMap[String(key)] ?? String(key), [labelMap]);
 
-    // Keyed on just the selected ids' labels (not getLabel/labelMap directly) so unrelated labelMap growth from a search reload doesn't change this reference mid-keystroke and trigger MUI's internal input-reset.
+    // Keyed on just the selected ids' labels (not getLabel/labelMap directly) so unrelated labelMap growth from a search reload doesn't change this reference mid-keystroke.
     // JSON.stringify (not a manual join) avoids delimiter-collision: a label containing the join
     // separator could otherwise make two different id/label sets serialize to the same key.
     // A missing labelMap entry and one resolved to '' must serialize differently, or a resolution to
@@ -143,11 +122,11 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     // oxlint-disable-next-line react/exhaustive-deps
     }, [currentValue, isMultiSelect, selectedLabelsKey]);
 
-    // No reset here: MUI also opens as a side effect of the first keystroke when focused-but-closed (e.g. grid filter auto-focus), which would wipe that keystroke.
+    // No search reset here: the list also opens on the first keystroke of a focused, closed field (e.g. grid filter auto-focus), which would wipe that keystroke.
     const handleOpen = useCallback(() => setOpen(true), []);
     // Search text isn't cleared here - it stays in sync with what's still visibly typed (see handleInputChange), so a later reload keeps filtering by it instead of silently going unfiltered.
     const handleClose = useCallback(() => { setOpen(false); setIsChunkLoading(false); }, []);
-    // Clear search on an actual pick/unpick (content change), not on every `value` reference change Autocomplete resets internally in multi-select.
+    // Clear search on an actual pick/unpick (content change), not on every `value` reference change.
     // Covers single-select too: picking a value closes the dropdown without clearing searchInput, so a stale search term would otherwise
     // survive (handleClose intentionally preserves it) and filter the list down on the next reopen.
     const selectionSignature = isMultiSelect ? currentValue.map(String).join(',') : String(currentValue);

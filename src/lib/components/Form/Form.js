@@ -172,6 +172,12 @@ const Form = ({
           values[key] = values[key].trim();
         }
       });
+      // The number input reports text such as "1." or "-0" while it is being edited.
+      for (const { field, type } of model.columns) {
+        if (type !== consts.number || values[field] === undefined) continue;
+        const number = values[field] === null || values[field] === "" ? null : Number(values[field]);
+        values[field] = Number.isFinite(number) ? number || 0 : null;
+      }
       // Keep fields mounted while saving so their grids and lookups do not reload.
       return saveRecord({
         id,

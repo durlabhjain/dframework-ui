@@ -13,8 +13,10 @@ export function ConfirmDialog({ open, onConfirm, onCancel, title = 'Confirm', ok
     </AppModal>;
 }
 
+// Dialog widths in pixels by size name, for hosts that size their own dialogs to match.
+export const dialogWidths = { xs: 444, sm: 600, md: 900, lg: 1200, xl: 1536 };
+
 // Retain the original confirmation entry point and its width convention.
 export function DialogComponent({ maxWidth = 'sm', ...props }) {
-    const widths = { xs: 444, sm: 600, md: 900, lg: 1200, xl: 1536 };
-    return <ConfirmDialog {...props} maxWidth={widths[maxWidth] ?? maxWidth} />;
+    return <ConfirmDialog {...props} maxWidth={dialogWidths[maxWidth] ?? maxWidth} />;
 }

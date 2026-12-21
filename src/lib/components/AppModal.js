@@ -1,5 +1,6 @@
 import { Group, Modal } from '@mantine/core';
 import ThemeBoundary from './ThemeBoundary';
+import { layers } from '../layers';
 
 // All application dialogs share the same portal, focus and dismissal policy.
 // Use the compound sections when a screen owns its header or scroll container.
@@ -8,7 +9,7 @@ export default function AppModal({ open, onClose, busy = false, title, children,
     contentProps, bodyProps, compound = false, ...props }) {
     const dismissible = !busy && typeof onClose === 'function';
     return <ThemeBoundary>
-        <Modal.Root centered zIndex={1500} {...props} opened={Boolean(open)}
+        <Modal.Root centered zIndex={layers.modal} {...props} opened={Boolean(open)}
             closeOnEscape={dismissible && closeOnEscape} closeOnClickOutside={dismissible && closeOnClickOutside}
             onClose={() => { if (dismissible) onClose(); }}>
             {withOverlay && <Modal.Overlay {...overlayProps} />}

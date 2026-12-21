@@ -9,12 +9,11 @@ const Field = ({ column, field, form, otherProps }) => {
     if (!column.localize && inputValue) {
         inputValue = dayjs.utc(inputValue).utcOffset(dayjs().utcOffset(), true).format();
     }
+    const fieldError = form.touched[field] && form.errors[field];
     return <TimePicker
         key={field}
         {...otherProps}
-        variant="standard"
         readOnly={column.readOnly === true}
-        fullWidth
         name={field} aria-label={column.accessibleLabel}
         value={inputValue ? dayjs(inputValue) : null}
         onChange={(value) => {
@@ -24,8 +23,7 @@ const Field = ({ column, field, form, otherProps }) => {
             return form.setFieldValue(field, value);
         }}
         onBlur={form.handleBlur}
-        helperText={form.touched[field] && form.errors[field]}
-        slotProps={{ textField: { fullWidth: true, helperText: form.errors[field], variant: "standard" } }}
+        slotProps={{ textField: fieldError ? { error: true, helperText: fieldError } : {} }}
     />
 }
 

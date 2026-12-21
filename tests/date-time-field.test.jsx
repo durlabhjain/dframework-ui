@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
+import utc from 'dayjs/plugin/utc.js';
 import DateTimeField from '../src/lib/components/Form/fields/dateTime.js';
 
 dayjs.extend(utc);

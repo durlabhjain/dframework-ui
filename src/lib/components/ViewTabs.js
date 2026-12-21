@@ -1,5 +1,6 @@
 import { Tabs } from '@mantine/core';
 import ThemeBoundary from './ThemeBoundary';
+import { optionKey } from './options';
 
 // Keep selection under host control. Panels may be routes, lazy views or persistent grids.
 export default function ViewTabs({ options, value, onChange, grow, color, className, style, 'aria-label': label }) {
@@ -13,7 +14,7 @@ export default function ViewTabs({ options, value, onChange, grow, color, classN
             }}>
             <Tabs.List grow={grow} aria-label={label} style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
                 {visible.map((item, index) => (
-                    <Tabs.Tab key={item.key ?? (typeof item.value + ':' + item.value)} value={String(index)} disabled={item.disabled}
+                    <Tabs.Tab key={optionKey(item)} value={String(index)} disabled={item.disabled}
                         {...(item.id && { id: item.id })} aria-controls={item.panelId} leftSection={item.icon} className={item.className}
                         style={{ minHeight: 40, flexShrink: 0 }}
                         onFocus={event => event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}>

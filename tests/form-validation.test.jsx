@@ -168,7 +168,7 @@ it('editing the original keeps its saved date', async () => {
     expect((await screen.findByDisplayValue('15-Jan-2020')).value).toBe('15-Jan-2020');
 });
 
-it('an unparseable date clears the field instead of crashing Next', async () => {
+it('an unparseable date keeps the saved date instead of crashing Next', async () => {
     mocks.router.useParams = () => ({ id: '7' });
     mocks.getRecord.mockResolvedValue({ id: '7', record: { startDate: '2026-03-10T12:00:00.000Z' }, lookups: {} });
     renderForm(stepped({ ...startDate, tab: 'first' }, { field: 'notes', type: 'string', label: 'Notes', tab: 'second' }));
@@ -177,10 +177,9 @@ it('an unparseable date clears the field instead of crashing Next', async () => 
     const input = await screen.findByDisplayValue('10-Mar-2026');
     fireEvent.change(input, { target: { value: '31-Feb-2026' } });
     fireEvent.blur(input);
+    expect(input.value).toBe('10-Mar-2026');
     await click('Next');
-    expect((await findInput('startDate')).value).toBe('');
-    expect(shownFields()).toContain('startDate');
-    expect(screen.getByText('Start Date: required')).toBeTruthy();
+    expect(shownFields()).toEqual(['notes']);
 });
 
 it.each(['resolve', 'reject'])('ignores a late record %s after navigating to another id', async outcome => {

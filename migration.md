@@ -1,5 +1,61 @@
 # Breaking changes
 
+## Version 2 - Mantine, TanStack and Zod
+
+Migrate the application together with this version. To roll back, revert the framework pin and the application callbacks together.
+
+### Peer dependencies
+
+- Remove: `@mui/material`, `@mui/icons-material`, `@mui/x-data-grid-premium`, `@mui/x-date-pickers`, `@mui/x-tree-view`, `@emotion/react`, `@emotion/styled`, `@base-ui/react`, `formik`, `yup`.
+- Add: `@mantine/core`, `@mantine/dates`, `@mantine/hooks`, `@tabler/icons-react`, `@tanstack/react-form`, `@tanstack/react-table`, `@tanstack/react-virtual`, `zod`, and the optional `@tanstack/react-query` (for `/lookups`) and `@tanstack/charts` (for `/charts`). Use the ranges in `package.json`.
+- Import `@mantine/core/styles.layer.css` and `@mantine/dates/styles.layer.css` once in the host and mount `FrameworkProvider` above the app.
+
+### Forms: `formik` is now `form`
+
+- Layouts, field components, column callbacks and `beforeSubmit` receive `form` instead of `formik`. Read `form.values`, `form.errors`, `form.touched` and `form.dirty`; write with `form.setFieldValue(name, value)` or `form.setValues(record)`. The TanStack Form instance is `form.api`.
+- A field name is a record key. A name containing `.` or `[n]` is stored under that exact key, and a function value is stored as a value.
+- `column.onChange` receives `{ form, value, options, t, tOpts }`. There is no `event`: use `value`, which keeps its original type.
+- `column.disabled` as a function receives one argument: the form (`values`, `errors`, ...) with `form`, `formik` (the same form) and `isAdd` added. `disabled: form => ...`, `disabled: ({ form }) => ...` and `disabled: ({ isAdd, formik }) => ...` all work. It is called for every field type.
+- `column.readOnly` as a function receives `{ form }`.
+- Validation runs on every change, not only on blur or submit. A field shows its error once it is touched.
+- A mounted form follows changed initial values (`baseSaveData`, `model.initialValues`, values pushed through the layout's `onChange`). An unedited form takes them whole. An edited form takes only the changed keys the user has not edited.
+- `number` columns are saved as a number or `null`.
+- A single select keeps its value when the selected option is picked again. Use the clear button to empty it.
+- A date field ignores typed text that does not match its display format and restores the last date on blur.
+
+### Validation: Yup is now Zod 4
+
+- `UiModel.getValidationSchema()` returns a Zod object. Replace `validate`/`validateSync` with `parseAsync`/`parse` or `safeParseAsync`/`safeParse`, and read `error.issues` with `issue.path`.
+- `model.validationSchema` overrides must be Zod schemas. A field override replaces the generated rules of that field.
+- Column `validate(config, context)` and `applyCustomValidation(config, context)` receive and return a Zod schema. `context.z` is Zod (it was `context.yup`). Use `config.refine(...)` for one field and `context.check(message, (value, record) => ...)` for a rule that reads other fields; the predicate may return a specific message.
+- Schema transforms are for validation only. The save callback receives the form values, with strings trimmed and numbers coerced.
+- Empty values, as before this version: an `email` or `password` column rejects `''` and `null` even when it is not required (`'******'` still passes for an unchanged saved password). A `string` column with `min` rejects `''` but accepts `null`. A `fileUpload` column rejects `null`. A record without the key passes these rules; a missing required key reports the translated required message.
+
+### Styling: `sx` is now `style` and `className`
+
+- Replace `sx` with `style` for CSS properties and `className` for selectors, on `Form` (`style`), `GridBase` (`gridStyle`, `childGridClassName`) and `Typography`.
+- Remote select `getOptionSx` is now `getOptionStyle` and returns React CSS properties.
+- `DialogComponent`: see "Version 2 dialog changes" below.
+- `fileUpload` columns can set `uploadEndpoint`, `mediaEndpoint`, `groupField`, `associationField` and `associationParam`. The defaults are the earlier fixed names. Its labels and the `dayRadio` labels go through the model translator; add the English text as keys if the translator does not return unknown keys unchanged.
+
+### Removed exports
+
+| Removed | Use instead |
+| --- | --- |
+| `MuiTypography` | `Typography` (same component). `noWrap`, `gutterBottom` and `color` are mapped; `sx` is ignored. |
+| `surface`, `Panel` | Mantine `Box` with `style`, style props (`p`, `m`, `c`, `bg`, `w`, ...) and `className`. |
+| `ColumnLayout` | Mantine `Grid` and `Grid.Col` (`span={{ base: 12, sm: 6 }}`, `span="auto"` to grow), or `Flex`/`Group`/`Stack`. |
+| `colorFor` | Mantine colour names (`red`, `blue`, ...) and the `--df-*` and `--mantine-*` CSS variables. |
+| `textSize` | Mantine `fz` (`xs` to `xl`, `h1` to `h6`). |
+| `tint` | CSS `color-mix(in srgb, <color> <percent>, transparent)` or Mantine `alpha()`. |
+
+The `rules` prop and its MUI names (`primary.main`, `text.secondary`, `bgcolor`, numeric spacing) are gone with them.
+
+### Grid
+
+- See [Grid migration](docs/GridParity.md) for the renderer contract.
+- A grid with an API exports through the server export request. A grid over local rows exports CSV in the browser; the other formats need the server.
+
 ## Version 2.0.0 - Major Version Breaking Changes
 
 ### Removed Backward Compatibility

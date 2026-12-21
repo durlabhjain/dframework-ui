@@ -208,7 +208,9 @@ const RenderColumns = ({ formElements, model, form, data, onChange, combos, look
                     const fieldConfig = fieldConfigs?.[field] ?? {};
                     const resolvedColumn = {
                         ...column,
-                        disabled: typeof column.disabled === 'function' ? column.disabled(form) : column.disabled,
+                        // One argument serves every documented call shape: it is the form itself
+                        // (values, errors, ...) and also carries { form, formik, isAdd }.
+                        disabled: typeof column.disabled === 'function' ? column.disabled({ ...form, form, formik: form, isAdd }) : column.disabled,
                         accessibleLabel: tTranslate(fieldConfig.label ?? (column.label || field), tOpts),
                         readOnly: Boolean((typeof column.readOnly === 'function' ? column.readOnly({ form }) : column.readOnly) || fieldConfig.readOnly)
                     };

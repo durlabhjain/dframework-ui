@@ -43,12 +43,8 @@ const Field = ({ column, field, form, otherProps, fieldConfigs = EMPTY_FIELD_CON
         maxDate={maxDate ? dayjs(maxDate) : null}
         shouldDisableDate={rangeLimitDate ? day => day.isAfter(rangeLimitDate, 'day') : undefined}
         disabled={mode !== 'copy' && fieldConfigs.disabled}
-        slotProps={{ textField: {
-            fullWidth: true,
-            variant: 'standard',
-            // Preserve the picker's own error styling when form has no error.
-            ...(fieldError && { error: true, helperText: fieldError })
-        } }}
+        // Preserve the picker's own error styling when form has no error.
+        slotProps={{ textField: fieldError ? { error: true, helperText: fieldError } : {} }}
     />;
 };
 

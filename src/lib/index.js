@@ -1,6 +1,6 @@
 
 import { SnackbarProvider, SnackbarContext, useSnackbar } from './components/SnackBar';
-import { DialogComponent } from './components/Dialog';
+import { DialogComponent, dialogWidths } from './components/Dialog';
 import GridBase, { renderers, withMultiValueTagInput } from './components/Grid/index';
 import { UiModel } from './components/Grid/ui-models';
 import Relations from './components/Form/relations';
@@ -20,7 +20,7 @@ import { StateProvider, useStateContext, useRouter, RouterProvider } from './com
 import useMobile from './components/useMobile';
 import httpRequest from './components/Grid/httpRequest';
 import crudHelper from './components/Grid/crud-helper';
-import { useModelTranslation } from './hooks/useModelTranslation';
+import { useModelTranslation, useTranslationOptions } from './hooks/useModelTranslation';
 import { ERROR_CODES, ERROR_MESSAGES, AppError, resolveErrorMessage } from './errors';
 import { isPasskeySupported, getPasskeyDeviceSupport, passkeySetupHint, describeCurrentDevice, isPasskeyCancelled, createPasskey, getPasskeyAssertion, isPasskeyAutofillAvailable } from './passkey';
 export { 
@@ -28,6 +28,7 @@ export {
   SnackbarContext,
   useSnackbar,
   DialogComponent,
+  dialogWidths,
   UiModel,
   GridBase,
   Relations,
@@ -35,7 +36,6 @@ export {
   withMultiValueTagInput,
   RouterProvider,
   Typography,
-  Typography as MuiTypography,
   PageTitle,
   locales,
   daDKGrid,
@@ -54,6 +54,7 @@ export {
   httpRequest,
   crudHelper,
   useModelTranslation,
+  useTranslationOptions,
   ERROR_CODES,
   ERROR_MESSAGES,
   AppError,
@@ -76,5 +77,7 @@ export { default as TaskDialog } from './components/TaskDialog';
 export { default as AppModal } from './components/AppModal';
 
 export { FrameworkProvider, frameworkTheme, designColors } from './theme';
-
-export { surface, Panel, ColumnLayout, colorFor, textSize, tint } from './components/layout';
+export { default as SplitButton } from './components/SplitButton';
+export { default as GridCellButton } from './components/GridCellButton';
+export { layers } from './layers';
+export { throwIfAborted, throwIfQueryFailed } from './queryResult';

@@ -8,12 +8,15 @@ import utils from "../../utils";
 const consts = { maxLength: 500 }; // Default max length for document link
 const { errorMapping } = utils;
 const MB = 1024 * 1024;
-function FileUpload({ column, field, form }) {
+function FileUpload({ column, field, form, tTranslate = (key) => key, tOpts }) {
     const inputValue = form.values[field] || "";
     const { getApiEndpoint } = useStateContext();
-    const { maxSize, formats, readOnly } = column;
-    const uploadApi = getApiEndpoint("upload");
-    const mediaApi = getApiEndpoint("media");
+    // The upload contract is column configuration; the defaults are the original document-link form.
+    const { maxSize, formats, readOnly, uploadEndpoint = "upload", mediaEndpoint = "media",
+        groupField = "DocumentGroupId", associationField = "AssociationId", associationParam = "associationId" } = column;
+    const translated = (text, tags) => utils.replaceTags(tTranslate(text, tOpts), tags);
+    const uploadApi = getApiEndpoint(uploadEndpoint);
+    const mediaApi = getApiEndpoint(mediaEndpoint);
     const url = getApiEndpoint();
     const [formState, setFormState] = useState({
         isExternal: "no",
@@ -22,7 +25,7 @@ function FileUpload({ column, field, form }) {
     const [loading, setLoading] = useState(false); // Add loading state
     const snackbar = useSnackbar();
     const { getParams, useParams } = useRouter();
-    const { associationId } = useParams() || getParams;
+    const associationId = (useParams() || getParams)[associationParam];
     const id = associationId?.split("-")[0] || 1;
 
     const handleRadioChange = (isExternal) => {
@@ -45,11 +48,11 @@ function FileUpload({ column, field, form }) {
         const selectedFile = event.target.files[0];
         if (!selectedFile) return;
         if (maxSize && selectedFile.size > maxSize * MB) {
-            snackbar.showError(`File size exceeds the maximum limit of ${maxSize} MB.`);
+            snackbar.showError(translated("File size exceeds the maximum limit of ${maxSize} MB.", { maxSize }));
             return;
         }
         if (Array.isArray(formats) && !formats.includes(selectedFile.type)) {
-            snackbar.showError(`Invalid file format. Allowed formats: ${formats.join(", ")}.`);
+            snackbar.showError(translated("Invalid file format. Allowed formats: ${formats}.", { formats: formats.join(", ") }));
             return;
         }
         setFormState((prev) => ({ ...prev, selectedFile }));
@@ -62,8 +65,8 @@ function FileUpload({ column, field, form }) {
         try {
             const formData = new FormData();
             formData.append("file", formState.selectedFile);
-            formData.append("DocumentGroupId", form.values.DocumentGroupId); // Doc group ID
-            formData.append("AssociationId", id); // Association ID
+            formData.append(groupField, form.values[groupField]);
+            formData.append(associationField, id);
             const response = await transport({
                 method: 'POST',
                 url: uploadApi,
@@ -73,7 +76,7 @@ function FileUpload({ column, field, form }) {
             });
             const data = response.data || {};
             if (!data.success) {
-                snackbar.showError(data.message || "Upload failed");
+                snackbar.showError(data.message || translated("Upload failed"));
                 return;
             }
             const fileUrl = mediaApi + '/' + data.filePath;
@@ -104,18 +107,18 @@ function FileUpload({ column, field, form }) {
             {/* Radio group */}
             <Box style={{ display: "flex", alignItems: "center", marginBottom: 16 }}>
                 <Text style={{ width: "150px", marginRight: 16 }}>
-                    External Link?
+                    {translated("External Link?")}
                 </Text>
                 <Radio.Group value={formState.isExternal} onChange={handleRadioChange}>
-                    <Group><Radio value="yes" label="Yes" disabled={readOnly} />
-                        <Radio value="no" label="No" disabled={readOnly} /></Group>
+                    <Group><Radio value="yes" label={translated("Yes")} disabled={readOnly} />
+                        <Radio value="no" label={translated("No")} disabled={readOnly} /></Group>
                 </Radio.Group>
             </Box>
 
             {/* Document link */}
             <Box style={{ display: "flex", alignItems: "center", marginBottom: 16 }}>
                 <Text style={{ width: "150px", marginRight: 16 }}>
-                    Document Link
+                    {translated("Document Link")}
                 </Text>
                 <Box style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     {formState.isExternal === "yes" ? (
@@ -125,17 +128,17 @@ function FileUpload({ column, field, form }) {
                             styles={{ input: { borderColor: colorScheme } }}
                             onChange={handleInputChange}
                             readOnly={readOnly}
-                            placeholder="Enter external link"
+                            placeholder={translated("Enter external link")}
                         />
                     ) : (
                         <TextInput
                             w="100%"
                             value={inputValue}
-                            placeholder="Link autopopulated once uploaded"
+                            placeholder={translated("Link autopopulated once uploaded")}
                             readOnly
                         />
                     )}
-                    {isLengthExceeded && <Text style={{ color: 'red' }}>Maximum allowed length for the document link is {column.max} characters.</Text>}
+                    {isLengthExceeded && <Text style={{ color: 'red' }}>{translated("Maximum allowed length for the document link is ${max} characters.", { max: column.max || consts.maxLength })}</Text>}
                 </Box>
             </Box>
 
@@ -147,8 +150,8 @@ function FileUpload({ column, field, form }) {
                         component="label"
                         disabled={readOnly || loading}
                     >
-                        Choose File
-                        <input type="file" hidden aria-label="Choose file" disabled={readOnly} onChange={handleFileChange} />
+                        {translated("Choose File")}
+                        <input type="file" hidden aria-label={translated("Choose file")} disabled={readOnly} onChange={handleFileChange} />
                     </Button>
                     {formState.selectedFile && (
                         <Tooltip label={formState.selectedFile.name} withArrow>
@@ -166,7 +169,7 @@ function FileUpload({ column, field, form }) {
                         onClick={handleFileUpload}
                         disabled={readOnly || !formState.selectedFile || loading}
                     >
-                        {loading ? <Loader size={24} color="inherit" /> : "Upload File"}
+                        {loading ? <Loader size={24} color="inherit" /> : translated("Upload File")}
                     </Button>
                 </Box>
             )}

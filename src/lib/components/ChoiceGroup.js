@@ -1,5 +1,6 @@
 import { Button, Group } from '@mantine/core';
 import ThemeBoundary from './ThemeBoundary';
+import { optionKey } from './options';
 
 export default function ChoiceGroup({ options = [], value, onChange, clearable, disabled, className, 'aria-label': label }) {
     return <ThemeBoundary>
@@ -7,7 +8,7 @@ export default function ChoiceGroup({ options = [], value, onChange, clearable, 
             {options.map(item => {
                 if (!item || item.hidden) return null;
                 const selected = item.value === value;
-                return <Button type="button" key={item.key ?? (typeof item.value + ':' + item.value)} size="compact-sm"
+                return <Button type="button" key={optionKey(item)} size="compact-sm"
                     variant={selected ? 'light' : 'default'} aria-pressed={selected} aria-label={item.ariaLabel}
                     disabled={disabled || item.disabled} leftSection={item.icon}
                     onClick={() => {

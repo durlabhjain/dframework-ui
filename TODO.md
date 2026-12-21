@@ -21,7 +21,7 @@ Reviewed against the current source on October 22, 2026. Completed work has been
 ## Grid and form improvements
 
 - [ ] Review remaining Grid/Form complexity when changing those paths; several helpers, preferences, toolbar, child-grid, and panel components have already been extracted.
-- [ ] Review column memoization and processing cost with profiling. Grid requests already cancel superseded work, filter updates are debounced, remote lookups support lazy paging/search, and JSON edits are debounced.
+- [ ] Review column memoization and processing cost with profiling. Grid requests already cancel superseded work, filter updates are debounced, and remote lookups support lazy paging/search.
 - [ ] Consider lazy field/locale loading where consumer bundle analysis shows a benefit. Locale modules are still imported eagerly in `components/mui/locale/localization.js`.
 - [ ] Improve empty/loading states and mobile usability where the consuming app needs them.
 - [ ] Add upload progress feedback, richer field hints, or validation summaries where requested.

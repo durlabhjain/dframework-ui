@@ -223,7 +223,7 @@ export default function App() {
 | `idProperty`           | `string`            | Specifies the unique identifier for grid rows.                                                                                                                                                                                                                                                                                                                                                                                                                                     | `api\|\|title`    | No           |
 | `defaultSort`          | `string`            | Specifies the default sort order for the grid data. <br> `Example:- defaultSort: "ModifiedOn Desc" ` for sorting by ModifiedOn in descending order.                                                                                                                                                                                                                                                                                                                                    | `ModifiedOn DESC` | No           |
 | `paginationMode`       | `server \| client`  | Determines the pagination mode for the grid. When set to `client`, all data is loaded at once, and pagination happens on the client side. When set to `server`, data is fetched page by page from the server.                                                                                                                                                                                                                                                                      | `server`          | No           |
-| `localSortAndFilter`   | `boolean`           | When `true`, forces `paginationMode` to `client` and handles sorting/filtering entirely on the client side. The API is called once to load all data; subsequent sort, filter, and page interactions operate on the already-fetched rows without triggering additional API calls. Grid exports are disabled in this mode. | `false`           | No           |
+| `localSortAndFilter`   | `boolean`           | When `true`, forces `paginationMode` to `client` and handles sorting/filtering entirely on the client side. The API is called once to load all data; subsequent sort, filter, and page interactions operate on the already-fetched rows without triggering additional API calls. Export is CSV only, generated in the browser from the loaded rows. | `false`           | No           |
 | `staticData`           | `array \| object`   | Supplies static grid data instead of fetching from API. You can pass an array of rows, or `{ records, lookups, recordCount }`. Grid uses static mode only for these valid shapes; otherwise it falls back to API mode. In static mode, Grid uses client-side sorting/filtering/pagination. Static grids have no export menu.                                                                                                                                                                                                                                                             | -                 | No           |
 | `defaultFilters`       | `array`             | Sets the default filters applied to the grid. <br> Example: `defaultFilters: [{ "field": "StatusDate", "operator": "after", "value": "2024-09-01" }]`                                                                                                                                                                                                                                                                                                                              | -                 | No           |
 | `showHeaderFilters`    | `boolean`           | Displays header filters on grid columns.                                                                                                                                                                                                                                                                                                                                                                                                                                           | `true`            | No           |
@@ -560,7 +560,7 @@ Represents a **file upload document** component.
 
 Represents a **JSON Field** component.
 
-- This component dynamically generates input fields based on a JSON object stored in a TanStack Form field. It allows users to edit key-value pairs within the JSON structure and automatically updates the TanStack Form state with a debounced delay.
+- This component dynamically generates input fields based on a JSON object stored in a TanStack Form field. It allows users to edit key-value pairs within the JSON structure and updates the form value on each change.
 - Example: `{ field: "Hookups", "type": "json" }`
 
 ---
@@ -1363,16 +1363,16 @@ Required single selections reject null, undefined, the empty string, 0 and '0'. 
 
 ## Optional v2 modules
 
-### Breaking migration notes for model forms
+### Model forms
 
-Install the five form peers in the table below. Import @mantine/core/styles.layer.css and @mantine/dates/styles.layer.css once in the host. Model forms supply a Mantine provider. Grid date filters still require the MUI date adapter.
+Breaking changes from version 1 are listed in [migration.md](migration.md). Import @mantine/core/styles.layer.css and @mantine/dates/styles.layer.css once in the host. Model forms, grid filters and date inputs use Mantine; a host FrameworkProvider or MantineProvider is reused when present.
 
-- Replace the old layout, column and beforeSubmit argument named `formik` with `form`. Read `form.values`, `form.errors` and `form.touched`. Use `form.setFieldValue(name, value)` for edits. The underlying TanStack Form instance is `form.api`. Select callbacks receive the original typed value and options. Use value instead of event.target.
-- UiModel.getValidationSchema returns a Zod 4 object. Replace validate/validateSync with parseAsync/parse or safeParseAsync/safeParse. Read error.issues and issue.path. Supply Zod field schemas in validationSchema overrides. A field override replaces its generated rules.
-- Column validate(schema, context) and applyCustomValidation must return a Zod schema. Use schema.refine for a field. Use context.check(message, (value, record) => value >= record.Start) for synchronous record checks. A predicate can return a specific error string. The context exposes z. The save callback receives original field types with strings trimmed. Schema transforms are for validation only.
-- Migrate consumers together with this breaking candidate. Revert the framework pin and application callbacks together to roll back.
+- Layouts, column callbacks and beforeSubmit receive `form`. Read `form.values`, `form.errors`, `form.touched` and `form.dirty`. Use `form.setFieldValue(name, value)` for edits. The underlying TanStack Form instance is `form.api`. Select callbacks receive the original typed value and options.
+- UiModel.getValidationSchema returns a Zod 4 object. Supply Zod field schemas in validationSchema overrides. A field override replaces its generated rules.
+- Column validate(schema, context) and applyCustomValidation return a Zod schema. Use schema.refine for a field. Use context.check(message, (value, record) => value >= record.Start) for synchronous record checks. A predicate can return a specific error string. The context exposes z. The save callback receives the form values with strings trimmed and `number` columns as a number or null. Schema transforms are for validation only.
+- A `disabled` function on a column receives the form, which also carries `form`, `formik` (the same form) and `isAdd`.
 
-The root entry requires the form peers described in the breaking migration notes. Import only the modules a screen needs. Optional peers are external and the consumer supplies providers. Do not import these features through the root barrel.
+The root entry requires the Mantine, TanStack Form, TanStack Table, TanStack Virtual and Zod peers. Import only the modules a screen needs. Optional peers are external and the consumer supplies providers. Do not import these features through the root barrel.
 
 | Import suffix | Exports and contract | Extra peers |
 | --- | --- | --- |
@@ -1408,7 +1408,7 @@ For a v2 select callback use `onChange: selectionChange({ reset: { childId: null
 
 The model still supplies columns, lookups, rules, actions and relations. Mantine renders the model form, its fields and related-record tabs. A host MantineProvider is reused when available. Import the layered styles once. Use CSS properties for form wrapper styles and option styles. Prefer accessible labels and roles in tests over library-specific classes.
 
-AppModal owns the dialog surface, focus and dismissal behavior. Use ConfirmDialog or DialogComponent for confirmations and TaskDialog for actions. For custom layouts use AppModal with open, onClose, title, children and actions, or compound with AppModal.Header, Title and Body. Grid preferences retain their own private dialog. The grid filter uses the original autocomplete renderer. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.
+AppModal owns the dialog surface, focus and dismissal behavior. Use ConfirmDialog or DialogComponent for confirmations and TaskDialog for actions. For custom layouts use AppModal with open, onClose, title, children and actions, or compound with AppModal.Header, Title and Body. Grid preferences retain their own private dialog. Grid lookup filters and remote select fields render through LookupSelect. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.
 
 ### Configured navigation and actions
 
@@ -1417,4 +1417,17 @@ Import `ViewTabs`, `ChoiceGroup` and `ActionMenu` from the package root. Provide
 - `ViewTabs` takes `value`, `onChange(next)`, `aria-label` and optional `grow`. Panels stay in the host. Options can provide `id` and `panelId` to link external panels.
 - `ChoiceGroup` follows the same value contract. Use `clearable` to emit null on a second click. Give icon-only choices an `ariaLabel`.
 - `ActionMenu` takes a single focusable, ref-forwarding `trigger` element and `onSelect(value, event)`. An item's `onClick(event)` overrides that callback. Pass `withinPortal={false}` for a local focus trap.
+- `SplitButton` takes the same options, `onAction(value, event)` for the main button and `menuLabel` for the accessible name of the menu button. Choosing a menu item makes it the main action. Option `color` is a Mantine colour name.
 - `TaskDialog` takes `open`, `title`, `cancelLabel`, `actionLabel`, `onClose` and either `onAction` for a deliberate click or `onSubmit` for native form validation and Enter. Use `disabled` to block the primary action and `busy` to block both actions and dismissal. The host owns confirmation and request state.
+
+### Shared helpers
+
+These are exported from the package root.
+
+- `layers`: the z-index scale the library uses for portalled content: `modal`, `popover`, `nested` and `tooltip`, in rising order. Place host layers relative to it instead of repeating numbers.
+- `dialogWidths`: the pixel widths behind the `xs` to `xl` dialog sizes.
+- `throwIfAborted(result)` and `throwIfQueryFailed(result, fallbackMessage)`: `httpRequest` resolves a cancelled call to `{ aborted: true }` and a failed one to an error object. Call these in a query function so a cancellation throws an `AbortError` and a failure throws an `Error` with the server message.
+- `GridCellButton`: a keyboard-reachable click target for a grid cell, with `onActivate`, `disabled` and `className` (default `df-grid-link`).
+- `useTranslationOptions(t, i18n)`: a stable `{ t, i18n }` object that changes only with the translator or the language.
+- `Typography`: text with `variant`, `component`, `text` and `name`; `noWrap` truncates and `gutterBottom` adds a bottom margin.
+- `HelpModal` takes `iframeId` and `PageTitle` takes `titleClass` when the host's class names or ids differ from the defaults.

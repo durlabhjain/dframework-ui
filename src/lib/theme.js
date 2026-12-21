@@ -1,6 +1,7 @@
 import { createTheme, DEFAULT_THEME, MantineProvider, mergeThemeOverrides } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { useMemo } from 'react';
+import { layers } from './layers';
 
 // Keep the host's application colors and locale separate from component configuration.
 export const frameworkTheme = createTheme({
@@ -20,8 +21,8 @@ export const frameworkTheme = createTheme({
     spacing: { xs: '0.5rem', sm: '0.75rem', md: '1rem', lg: '1.5rem', xl: '2rem' },
     components: {
         Button: { defaultProps: { size: 'sm' } },
-        Tooltip: { defaultProps: { zIndex: 1700 } },
-        Menu: { defaultProps: { zIndex: 1600 } }
+        Tooltip: { defaultProps: { zIndex: layers.tooltip } },
+        Menu: { defaultProps: { zIndex: layers.popover } }
     },
     other: { secondary: 'indigo', success: 'green', warning: 'orange', danger: 'red', info: 'cyan' }
 });

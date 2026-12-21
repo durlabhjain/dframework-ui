@@ -1,6 +1,8 @@
 import React from 'react';
 import { MultiSelect, Select } from '@mantine/core';
 import useCascadingLookup from '../../../hooks/useCascadingLookup';
+import { layers } from '../../../layers';
+import { optionsById, typedValue } from '../../options';
 
 const EMPTY_FIELD_CONFIGS = {};
 
@@ -33,13 +35,13 @@ const SelectField = React.memo(({ column, field, form, lookups, dependsOn = [], 
         : value;
 
     const Control = column.multiSelect ? MultiSelect : Select;
-    const byId = new Map(options.map(option => [String(option.value), option]));
+    const byId = optionsById(options);
     const data = Array.from(byId, ([id, option]) => ({
         value: id, label: String(option.label ?? ''),
         disabled: Boolean(option.isDisabled || fieldConfigs.disabledOptions?.some(item => String(item) === id))
     }));
     const handleChange = next => {
-        const original = id => byId.get(id)?.value ?? id;
+        const original = id => typedValue(byId, id);
         const selected = column.multiSelect ? next.map(original) : next == null ? '' : original(next);
         userSelected.current = true;
         setUserHasSelected(true);
@@ -51,7 +53,7 @@ const SelectField = React.memo(({ column, field, form, lookups, dependsOn = [], 
         data={data} disabled={column.disabled || fieldConfigs.disabled}
         value={column.multiSelect ? inputValue.map(String) : inputValue == null ? null : String(inputValue)}
         onChange={handleChange} onBlur={() => form.setFieldTouched(field)}
-        comboboxProps={{ zIndex: 1600 }} clearable={!isReadOnly} {...(column.multiSelect ? {} : { allowDeselect: false })}
+        comboboxProps={{ zIndex: layers.popover }} clearable={!isReadOnly} {...(column.multiSelect ? {} : { allowDeselect: false })}
         clearButtonProps={{ 'aria-label': tTranslate('Clear selection', tOpts) }}
         error={form.touched[field] && form.errors[field]} />;
 });

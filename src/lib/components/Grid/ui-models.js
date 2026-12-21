@@ -259,21 +259,29 @@ class UiModel {
 				|| (type === 'select' && column.treatZeroAsEmpty !== false && (value === 0 || value === '0'));
 			const requiredRule = { radio: 'requiredSelectOption', dayRadio: 'requiredSelectOption',
 				select: 'requiredSelect', autocomplete: 'requiredSelect', number: 'requiredNumber' }[type] || 'required';
-			let config = z.unknown().refine(value => !mandatory || !empty(value), message(requiredRule));
+			// Optional so a record without this key is not failed by zod's own untranslated key check.
+			let config = z.unknown().optional().refine(value => !mandatory || !empty(value), message(requiredRule));
+			// zod drops the issues of an absent optional key, so a missing mandatory key is reported with the record rules.
+			if (mandatory) rules.push({ field, message: message(requiredRule), predicate: (_value, record) => field in record });
+			// These types reject a blank value even when the column is not required; only a missing key passes.
+			const absent = value => value === undefined;
 			if (type === 'number' || type === 'string') {
 				const numeric = type === 'number';
 				const size = value => numeric ? Number(value) : String(value).trim().length;
 				if (numeric) config = config.refine(value => empty(value) || Number.isFinite(size(value)), message('requiredNumber'));
-				if (isValidNumericValue(min)) config = config.refine(value => empty(value) || size(value) >= Number(min), message(numeric ? 'minNumber' : 'minChars'));
+				if (isValidNumericValue(min)) config = config.refine(value => (numeric ? empty(value) : value == null) || size(value) >= Number(min), message(numeric ? 'minNumber' : 'minChars'));
 				if (isValidNumericValue(max)) config = config.refine(value => empty(value) || size(value) <= Number(max), message(numeric ? 'maxNumber' : 'maxChars'));
 			} else if (type === 'date' || type === 'dateTime') {
 				config = config.refine(value => empty(value) || dayjs(value).isValid(), message('required'));
 			} else if (type === 'password') {
-				config = config.refine(value => empty(value) || value === '******' ||
-					(value.length >= (Number(min) || 8) && value.length <= (Number(max) || 50)
+				// '******' is the placeholder for a saved password that was not changed.
+				config = config.refine(value => absent(value) || value === '******' ||
+					(typeof value === 'string' && value.length >= (Number(min) || 8) && value.length <= (Number(max) || 50)
 						&& (column.regex || regexConfig.password).test(value)), message('passwordInvalid'));
 			} else if (type === 'email') {
-				config = config.refine(value => empty(value) || (column.regex || regexConfig.email).test(String(value).trim()), message('emailInvalid'));
+				config = config.refine(value => absent(value) || (value !== null && (column.regex || regexConfig.email).test(String(value).trim())), message('emailInvalid'));
+			} else if (type === 'fileUpload') {
+				config = config.refine(value => value !== null, message('required'));
 			} else if (type === 'boolean') {
 				config = config.refine(value => empty(value) || /^(true|false|0|1)$/i.test(String(value)), message('required'));
 			} else if (type === 'select' && !column.multiSelect) {
