@@ -119,7 +119,8 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
         setSkipped((prevSkipped) => new Set(prevSkipped).add(activeStep));
 
         if (isFinish) {
-            if (canSubmit) handleSubmit();
+            // Finish ends the form, so it saves and returns to the list.
+            if (canSubmit) handleSubmit(null, { close: true });
         } else {
             setActiveStep(nextStep);
         }

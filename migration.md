@@ -1,5 +1,25 @@
 # Breaking changes
 
+## Form: Save stays on the page, Save & Close returns to the list
+
+Forms used to leave for the list after every successful save. They now keep the
+record open, and a second button, **Save & Close**, does what Save used to do.
+
+- A new record no longer has to be reopened by hand: Save routes the form to the
+  saved record, so its tabs, child grids and relations become available at once.
+- "Save & Close" is only offered when the form has a list to return to, so a
+  detail panel and a model with `navigateBack: false` are unchanged.
+- A custom `Layout` that submits through `formik.submitForm()` keeps the form
+  open. To close it instead, call the `handleSubmit` prop as
+  `handleSubmit(null, { close: true })` - which is what the stepped layout's
+  Finish button does.
+- Models whose save endpoint does not answer with the saved record (`data`,
+  `record`, or the record itself, keyed by `idProperty`, `Id` or `id`) can
+  supply `getSavedRecordId(response)` so a new record still reopens on its id.
+- The action bar is now sticky at the top of the form. `formConfig.stickyActionsTop`
+  sets the offset an app with its own fixed header needs, and
+  `formConfig.stickyActions: false` returns the bar to the page flow.
+
 ## Version 2.0.0 - Major Version Breaking Changes
 
 ### Removed Backward Compatibility

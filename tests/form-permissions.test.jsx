@@ -274,12 +274,14 @@ it.each([
         return <FormLayout {...props} />;
     };
     const onSaveSuccess = vi.fn();
+    // Only "Save & Close" leaves the form; a stay-open model has no such button.
+    const saveLabel = navigateBack === false ? 'Save' : 'Save & Close';
     const { container } = render(<Form model={saveModel} Layout={Layout} onSaveSuccess={onSaveSuccess} />);
     await screen.findByText('Available members');
     await waitFor(() => expect(mocks.getLookups).toHaveBeenCalledTimes(1));
     expect(listRequests).toHaveBeenCalledTimes(2);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Changed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: saveLabel }));
     await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledTimes(1));
     expect(screen.getByText('Available members')).toBeTruthy();
     expect(screen.getByText('Assigned members')).toBeTruthy();
@@ -287,7 +289,7 @@ it.each([
     for (const name of ['Save', 'Cancel', 'Copy', 'Delete']) {
         expect(screen.getByRole('button', { name, hidden: true }).disabled).toBe(true);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: saveLabel, hidden: true }));
     expect(mocks.saveRecord).toHaveBeenCalledTimes(1);
     await act(async () => {
         if (outcome === 'error') rejectSave(new Error('Save failed'));

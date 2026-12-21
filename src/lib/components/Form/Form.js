@@ -1,5 +1,5 @@
 import { useFormik } from "formik";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   getRecord,
   saveRecord,
@@ -98,6 +98,11 @@ const Form = ({
   });
   const { hideBreadcrumb = false, navigateBack, actions: actionsMode = 'grid' } = model;
   const showFormActions = actionsMode === 'form' || actionsMode === 'both';
+  // A detail panel has no list route of its own and navigateBack false keeps the form
+  // open by design, so neither can offer "Save & Close".
+  const canClose = navigateBack !== false && !detailPanelId;
+  // Carries the clicked button's intent into formik's submit handler, which takes no arguments.
+  const closeAfterSave = useRef(false);
 
   const handleNavigation = useCallback(() => {
     let navigatePath;
@@ -122,6 +127,26 @@ const Form = ({
     }
     navigate(navigatePath);
   }, [navigateBack, navigate, params, data, pathname]);
+
+  // Moves the route from the add URL onto the saved record so its tabs and child grids,
+  // which need a real id, open without leaving the form.
+  const navigateToRecord = useCallback((recordId) => {
+    const basePath = pathname.substring(0, pathname.lastIndexOf("/") + 1);
+    const listStateId = currentSearchParams().get(LIST_STATE_PARAM);
+    const listState = listStateId ? `?${LIST_STATE_PARAM}=${encodeURIComponent(listStateId)}` : "";
+    navigate(`${basePath}${recordId}${listState}`);
+  }, [pathname, navigate]);
+
+  // Id of the record a save created. Models whose API answers differently override it
+  // with getSavedRecordId(response).
+  const savedRecordId = useCallback((response) => {
+    if (typeof model.getSavedRecordId === consts.function) {
+      return model.getSavedRecordId(response);
+    }
+    const record = response?.data || response?.record || response;
+    if (!record || typeof record !== consts.object) return null;
+    return record[model.idProperty] ?? record.Id ?? record.id ?? null;
+  }, [model]);
 
   const initialValues = useMemo(() => isNew
     ? { ...model.initialValues, ...data, ...baseSaveData }
@@ -192,15 +217,18 @@ const Form = ({
           }
           const message = success.info ? success.info : `Record ${id === 0 ? "Added" : "Updated"} Successfully.`;
           snackbar.showMessage(tTranslate(message, tOpts));
-          /**
-          * Handle navigation after form operations
-          * By default, the form navigates back to the grid after save/cancel operations.
-          * This behavior can be controlled by setting navigateBack "false" / false in model config which disables navigation completely.
-          */
-          if (navigateBack !== false) {
+          // Only "Save & Close" returns to the list; navigateBack false (or a detail panel)
+          // keeps the form open for every save.
+          if (closeAfterSave.current && canClose) {
             handleNavigation();
-          } else {
-            resetForm({ values });
+            return;
+          }
+          resetForm({ values });
+          // Without pointing the add route at the saved id the record stays "new": its
+          // tabs remain hidden and the next save would insert a second record.
+          if (isNew && canClose) {
+            const recordId = savedRecordId(success);
+            if (recordId) navigateToRecord(recordId);
           }
         })
         .catch((err) => {
@@ -305,9 +333,10 @@ const Form = ({
     setData({ ...data, [name]: value });
   }, [data]);
 
-  const handleSubmit = useCallback(async (e) => {
+  const handleSubmit = useCallback(async (e, { close = false } = {}) => {
     if (e) e.preventDefault();
     if (!access.canSave) return;
+    closeAfterSave.current = close;
     formik.setSubmitting(true);
     try {
       if (typeof beforeSubmit === consts.function) {
@@ -345,6 +374,21 @@ const Form = ({
   const showRelations = Number(id) !== 0 && Boolean(relations.length);
   const deleteRecordName = model.linkColumn ? data[model.linkColumn] : undefined;
   const { showPageTitle = true } = model;
+  // Sticky by default so the actions stay reachable on a long form; stickyActionsTop is the
+  // offset a consuming app needs when its own header is fixed over the page.
+  const { stickyActions = true, stickyActionsTop = 0 } = model.formConfig || {};
+  const actionsSx = stickyActions
+    ? {
+      position: "sticky",
+      top: stickyActionsTop,
+      zIndex: 2,
+      bgcolor: "background.paper",
+      py: 1,
+      mb: 1,
+      borderBottom: "1px solid",
+      borderColor: "divider"
+    }
+    : { mb: 1 };
   const showCopyButton = showFormActions && access.canCopy;
   const showDeleteButton = showFormActions && access.canDelete;
   const hasFormHeaderActions = showCopyButton || showDeleteButton;
@@ -373,7 +417,7 @@ const Form = ({
               spacing={2}
               justifyContent="flex-end"
               alignItems="center"
-              mb={1}
+              sx={actionsSx}
             >
               {showCopyButton && (
                 <Button
@@ -397,12 +441,24 @@ const Form = ({
               )}
               {access.canSave && (
                 <Button
-                  variant="contained"
+                  // One green, two endings: Save & Close carries the fill, so Save is the
+                  // lower-emphasis outline - unless it is the only save button on the form.
+                  variant={canClose ? "outlined" : "contained"}
                   type="submit"
                   color="success"
                   disabled={formik.isSubmitting}
                   loading={formik.isSubmitting}
                 >{tTranslate("Save", tOpts)}</Button>
+              )}
+              {access.canSave && canClose && (
+                <Button
+                  variant="contained"
+                  type="button"
+                  color="success"
+                  disabled={formik.isSubmitting}
+                  loading={formik.isSubmitting}
+                  onClick={(event) => handleSubmit(event, { close: true })}
+                >{tTranslate("Save & Close", tOpts)}</Button>
               )}
               <Button
                 variant="contained"
