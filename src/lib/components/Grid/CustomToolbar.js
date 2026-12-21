@@ -1,45 +1,15 @@
 import Button from '@mui/material/Button';
-import {
-    Toolbar,
-    ColumnsPanelTrigger,
-    FilterPanelTrigger
-} from '@mui/x-data-grid-premium';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import Typography from '@mui/material/Typography';
-import { Badge, Box } from "@mui/material";
-import FilterListOffIcon from '@mui/icons-material/FilterListOff';
-import ViewColumnIcon from '@mui/icons-material/ViewColumn';
-import FilterListIcon from '@mui/icons-material/FilterList';
+import { Box } from "@mui/material";
 import { styled } from '@mui/material/styles';
 import GridPreferences from './GridPreference';
 import ToolbarFilter from './ToolbarFilter';
-import { CustomExportButton } from './helper';
 
 const ButtonWithMargin = styled(Button)({
     margin: '6px'
 });
-
-const GridToolBar = styled(Toolbar)({
-    display: 'flex',
-    alignItems: 'center',
-    gap: '1.5rem',
-    flexWrap: 'nowrap',
-    whiteSpace: 'nowrap',
-    minHeight: 'auto',
-    borderBottom: 'none'
-});
-
-const hasNonEmptyValue = (value) =>
-    value !== null &&
-    value !== undefined &&
-    value !== '' &&
-    !(Array.isArray(value) && value.length === 0);
-
-const filterValidItems = (items = []) =>
-    items.filter((item) =>
-        ['isEmpty', 'isNotEmpty'].includes(item.operator) || hasNonEmptyValue(item.value)
-    );
 
 const CustomToolbar = function (props) {
     const {
@@ -62,9 +32,6 @@ const CustomToolbar = function (props) {
         onAssign,
         assigned,
         onUnassign,
-        effectivePermissions,
-        clearFilters,
-        handleExport,
         preferenceKey,
         apiRef,
         tTranslate,
@@ -75,14 +42,10 @@ const CustomToolbar = function (props) {
         onResetToDefault,
         toolbarItems,
         gridColumns,
-        customExportOptions,
-        isStaticDataMode
     } = props;
 
-    const ToolbarContainer = props.renderGridControls ? Box : GridToolBar;
     const addText = model.customAddText || (model.title ? `Add ${model.title}` : 'Add');
 
-    const activeFilterCount = filterValidItems(filterModel?.items || []).length || 0;
     // Get columns that should have toolbar filters
     const toolbarFilterColumns = gridColumns?.filter(col => col.toolbarFilter) || [];
     const lookupData = data?.lookups || {};
@@ -116,46 +79,8 @@ const CustomToolbar = function (props) {
                     {available && <ButtonWithMargin disabled={!canAdd || isReadOnly} startIcon={!showAddIcon ? null : <AddIcon />} onClick={onAssign} size="medium" variant="contained"  >{tTranslate("Assign", tOpts)}</ButtonWithMargin>}
                     {assigned && <ButtonWithMargin disabled={!canDelete || isReadOnly} startIcon={!showAddIcon ? null : <RemoveIcon />} onClick={onUnassign} size="medium" variant="contained"  >{tTranslate("Remove", tOpts)}</ButtonWithMargin>}
                 </div>
-                <ToolbarContainer sx={props.renderGridControls ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 } : undefined}>
-                    {props.renderGridControls ? props.renderGridControls() : <>
-                        {effectivePermissions.showColumnsOrder && (
-                            <ColumnsPanelTrigger
-                                render={(triggerProps) => (
-                                    <Button
-                                        {...triggerProps}
-                                        startIcon={<ViewColumnIcon />}
-                                        size="small"
-                                        variant="text"
-                                    >
-                                        {tTranslate("COLUMNS", tOpts)}
-                                    </Button>
-                                )}
-                            />
-                        )}
-                        {effectivePermissions.filter && (<>
-                            <FilterPanelTrigger
-                                render={(triggerProps) => (
-                                    <Button
-                                        {...triggerProps}
-                                        startIcon={
-                                            <Badge badgeContent={activeFilterCount} color="primary">
-                                                <FilterListIcon />
-                                            </Badge>
-                                        }
-                                        size="small"
-                                        variant="text"
-                                    >
-                                        {tTranslate("FILTERS", tOpts)}
-                                    </Button>
-                                )}
-                            />
-                            <Button startIcon={<FilterListOffIcon />} onClick={clearFilters} size="small">{tTranslate("CLEAR FILTER", tOpts)}</Button>
-                        </>)}
-
-                        {effectivePermissions.export && (
-                            <CustomExportButton handleExport={handleExport} showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats || {}} customExportOptions={customExportOptions} tTranslate={tTranslate} tOpts={tOpts} isStaticDataMode={isStaticDataMode} />
-                        )}
-                    </>}
+                <Box data-grid-toolbar="" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                    {props.renderGridControls()}
                     {toolbarItems}
                     {preferenceKey &&
                         <GridPreferences
@@ -173,9 +98,9 @@ const CustomToolbar = function (props) {
                             tOpts={tOpts}
                         />
                     }
-                </ToolbarContainer>
+                </Box>
             </div >
-            <Box sx={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
+            <Box data-grid-toolbar="" sx={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
                 {toolbarFilterColumns.length > 0 && (
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         {toolbarFilterColumns.map((column) => (

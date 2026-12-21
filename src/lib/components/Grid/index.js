@@ -1,17 +1,6 @@
-import {
-    DataGridPremium,
-    GRID_CHECKBOX_SELECTION_COL_DEF,
-    GridActionsCellItem,
-    useGridApiRef,
-    useGridApiContext,
-    useGridSelector,
-    gridRowSelectionStateSelector,
-    getGridNumericOperators,
-    getGridSingleSelectOperators,
-    getGridStringOperators,
-    getGridBooleanOperators,
-    GridFilterInputMultipleValue
-} from '@mui/x-data-grid-premium';
+import TanStackGrid from './TanStackGrid';
+import { resolveFilterOperators, withMultiValueTagInput } from './filterOperators';
+import { getGridSingleSelectOperators, getGridNumericOperators } from './gridOperators';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CopyIcon from '@mui/icons-material/FileCopy';
 import ArticleIcon from '@mui/icons-material/Article';
@@ -21,7 +10,6 @@ import { useSnackbar } from '../SnackBar/index';
 import { DialogComponent } from '../Dialog/index';
 import { getList, getRecord, deleteRecord, saveRecord } from './crud-helper';
 import { LIST_STATE_PARAM, currentSearchParams, generateId, readListState, writeListState, clearListState, stripListStateFromUrl } from './listState';
-import { Footer } from './footer';
 import template from './template';
 import { Tooltip, Box } from "@mui/material";
 import CheckIcon from '@mui/icons-material/Check';
@@ -37,7 +25,6 @@ import utils from '../utils';
 import { getModelPermissions, getRecordAccess } from '../permissions';
 import HistoryIcon from '@mui/icons-material/History';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
-import Checkbox from '@mui/material/Checkbox';
 import { useModelTranslation } from '../../hooks/useModelTranslation';
 import { convertDefaultSort, areEqual, getDefaultOperator, clampSplitHeight } from './helper';
 import { styled } from '@mui/material/styles';
@@ -45,9 +32,7 @@ import { ERROR_CODES, SERVER_LIMIT_CODES, resolveLimitMessage } from '../../erro
 import RemoteSelectField from '../Form/fields/remoteSelectField.js';
 import { useChangedDeps } from '../../hooks/useChangedDeps';
 import useExtraParams from './useExtraParams';
-import { ServerGroupingCell } from './serverGrouping';
 
-// MUI's fixed field id for the auto-generated treeData grouping column - not part of x-data-grid-premium's public named exports.
 const TREE_DATA_GROUPING_FIELD = '__tree_data_group__';
 const defaultPageSize = 50;
 const sortRegex = /(\w+)( ASC| DESC)?/i;
@@ -94,82 +79,8 @@ const constants = {
 // Operators that do not require a value
 const NO_VALUE_OPERATORS = ['isEmpty', 'isNotEmpty'];
 const EMPTY_IS_ANY_OF_OPERATOR_FILTERS = Object.freeze(['isEmpty', 'isNotEmpty', 'isAnyOf']);
-// Paste separators per spec: ",", CR, LF, CRLF - no space, so multi-word values like "New York" survive a paste intact
-const PASTE_VALUE_SEPARATOR_REGEX = /\r\n|\r|\n|,/;
-// Typing separators: a single-line input can't contain \r/\n, so only what's actually typeable applies here - no space, so multi-word values like "New York" survive intact
-const TYPE_VALUE_SEPARATOR_REGEX = /,/;
-// Reuses GridFilterInputMultipleValue (chips, styling, locale text) and adds onPaste (reads the clipboard directly, unaffected by the input's own newline-stripping) plus a controlled inputValue/onInputChange for typed separators
-const MultiValueTagInput = (props) => {
-    const { item, applyValue, slotProps, ...other } = props;
-    const [inputValue, setInputValue] = useState('');
-    const commitValues = (newValues) => {
-        const existingValues = Array.isArray(item.value) ? item.value.map(String) : [];
-        const mergedValues = [...existingValues, ...newValues].filter((value, index, array) => array.indexOf(value) === index);
-        applyValue({ ...item, value: mergedValues });
-    };
-    const rootSlotProps = slotProps?.root;
-    const handlePaste = (event) => {
-        rootSlotProps?.onPaste?.(event);
-        if (event.defaultPrevented) return;
-        const pastedText = event.clipboardData?.getData?.('text') ?? '';
-        const pastedValues = pastedText.split(PASTE_VALUE_SEPARATOR_REGEX).map(value => value.trim()).filter(value => value !== '');
-        if (pastedValues.length === 0) return;
-        event.preventDefault();
-        commitValues(pastedValues);
-        setInputValue('');
-    };
-    const handleInputChange = (event, newInputValue, reason) => {
-        if (reason !== 'input') {
-            setInputValue(newInputValue);
-            return;
-        }
-        const segments = newInputValue.split(TYPE_VALUE_SEPARATOR_REGEX);
-        const completedValues = [];
-        for (const segment of segments.slice(0, -1)) {
-            const value = segment.trim();
-            if (value !== '') completedValues.push(value);
-        }
-        if (completedValues.length > 0) {
-            commitValues(completedValues);
-        }
-        setInputValue(segments[segments.length - 1].replace(/^\s+/, ''));
-    };
-    return (
-        <GridFilterInputMultipleValue
-            {...other}
-            item={item}
-            applyValue={applyValue}
-            inputValue={inputValue}
-            onInputChange={handleInputChange}
-            slotProps={{ ...slotProps, root: { ...rootSlotProps, onPaste: handlePaste } }}
-        />
-    );
-};
-// Replaces the isAnyOf operator's InputComponent with MultiValueTagInput on any GridFilterOperator array (string, or a custom string-like column type)
-const withMultiValueTagInput = (operators) => operators.map(op => (op.value === 'isAnyOf' ? { ...op, InputComponent: MultiValueTagInput } : op));
-// MUI applies filterOperators[0] as the default operator for new filters, so move startsWith to the front when it's present; otherwise the list is returned unchanged
-const getStringOperatorsStartsWithFirst = () => {
-    const operators = withMultiValueTagInput(getGridStringOperators());
-    const startsWithIndex = operators.findIndex(op => op.value === 'startsWith');
-    if (startsWithIndex <= 0) {
-        return operators;
-    }
-    const startsWith = operators[startsWithIndex];
-    return [startsWith, ...operators.filter(op => op.value !== 'startsWith')];
-};
-const DEFAULT_FILTER_OPERATORS_BY_TYPE = {
-    string: getStringOperatorsStartsWithFirst,
-    number: getGridNumericOperators,
-    boolean: getGridBooleanOperators,
-    singleSelect: getGridSingleSelectOperators
-};
 // Column types whose values are numeric, and so can carry a precision
 const NUMERIC_COLUMN_TYPES = ['number', 'decimal', 'currency', 'percentage'];
-// Operators a column ends up with before any further narrowing: its own, else the default list for its type
-export const resolveFilterOperators = ({ overrides, column }) => overrides.filterOperators
-    ?? DEFAULT_FILTER_OPERATORS_BY_TYPE[overrides.type ?? column.type ?? 'string']?.()
-    ?? getStringOperatorsStartsWithFirst();
-
 // Fills and internally scrolls within a bounded-height flex ancestor; used when model.relations is set.
 const CHILD_GRIDS_FILL_STYLE = Object.freeze({ height: '100%', overflowY: 'auto' });
 // Default assumes an ~88px app header at the viewport top; override via the childGridsContainerHeight prop or model option.
@@ -255,30 +166,6 @@ const DeleteContentText = styled('span')({
     textOverflow: 'ellipsis'
 });
 
-const CustomCheckBox = ({ params, handleSelectRow, idProperty }) => {
-    const apiRef = useGridApiContext();
-    const rowId = params.row[idProperty];
-    // useGridSelector subscribes to state changes and triggers re-render when selection updates
-    const selectionModel = useGridSelector(apiRef, gridRowSelectionStateSelector);
-    const isChecked = selectionModel?.ids?.has(rowId) ?? false;
-
-    const handleCheckboxClick = (event) => {
-        event.stopPropagation();
-        handleSelectRow({ row: params.row });
-    };
-
-    return (
-        <Checkbox
-            onClick={handleCheckboxClick}
-            checked={isChecked}
-            color="primary"
-            value={rowId}
-            inputProps={{ 'aria-label': 'checkbox' }}
-        />
-    );
-};
-
-// Renderers opt in at the provider or grid boundary. Keep the Premium path unchanged by default.
 export const GridRendererContext = createContext(null);
 
 const GridBase = memo(({
@@ -326,7 +213,7 @@ const GridBase = memo(({
     ...props
 }) => {
     const inheritedRenderer = useContext(GridRendererContext);
-    const Renderer = gridRenderer ?? inheritedRenderer ?? DataGridPremium;
+    const Renderer = gridRenderer ?? inheritedRenderer ?? TanStackGrid;
     const requestExtraParams = useExtraParams(props.extraParams, extraParamsComparison);
     // Overridable per-call or per-model since consumer chrome above the grid varies.
     const childGridsContainerHeight = propsChildGridsContainerHeight ?? model.childGridsContainerHeight ?? CHILD_GRIDS_CONTAINER_HEIGHT;
@@ -353,7 +240,7 @@ const GridBase = memo(({
     const [data, setData] = useState(() => normalizedStaticData || { recordCount: 0, records: null, lookups: {} });
     const forAssignment = !!onAssignChange;
     const rowsSelected = showRowsSelected;
-    // MUI v8: rowSelectionModel uses object format with type ('include'/'exclude') and ids (Set)
+    // rowSelectionModel uses object format with type ('include'/'exclude') and ids (Set)
     const [rowSelectionModel, setRowSelectionModel] = useState(() => listStateSnapshot?.rowSelectionModel
         ? { type: listStateSnapshot.rowSelectionModel.type, ids: new Set(listStateSnapshot.rowSelectionModel.ids) }
         : { type: 'include', ids: new Set() });
@@ -367,7 +254,7 @@ const GridBase = memo(({
     const onListParamsChangeRef = useRef(onListParamsChange);
     useLayoutEffect(() => { onListParamsChangeRef.current = onListParamsChange; }, [onListParamsChange]);
     // Force client pagination when localSortAndFilter is enabled so that all data is
-    // fetched in a single request and MUI DataGrid handles paging/sort/filter locally.
+    // fetched in a single request and TanStack Table handles paging/sort/filter locally.
     const paginationMode = (hasStaticData || model.localSortAndFilter) ? constants.client : (model.paginationMode === constants.client ? constants.client : constants.server);
     const { translate, tOpts, tTranslate } = useModelTranslation(model);
     const [errorMessage, setErrorMessage] = useState('');
@@ -392,7 +279,7 @@ const GridBase = memo(({
     const { navigate, getParams, useParams, pathname } = useRouter();
     const { id: idWithOptions } = useParams() || getParams;
     const id = idWithOptions?.split('-')[0];
-    const internalRef = useGridApiRef();
+    const internalRef = useRef(null);
     const apiRef = propsApiRef ?? internalRef;
     const backendApi = api || model.api;
     const isStaticDataWithoutBackendApi = hasStaticData && !backendApi;
@@ -451,7 +338,7 @@ const GridBase = memo(({
         return consumerClassName;
         // eslint-disable-next-line react-hooks/exhaustive-deps -- props.getRowClassName is already tracked below; the plugin can't narrow past the conditional call and asks for the whole props object
     }, [props.getRowClassName, hasChildGrids, selectedChildRow, idProperty]);
-    // When localSortAndFilter is true, sorting and filtering are handled client-side by MUI DataGrid
+    // When localSortAndFilter is true, sorting and filtering are handled client-side by TanStack Table
     // even if paginationMode is server. Sort/filter values are not sent to the API.
     const sortAndFilterMode = (hasStaticData || localSortAndFilter) ? constants.client : paginationMode;
     // Keyed on valid items only, so an operator change on a still-empty item doesn't change the key.
@@ -509,15 +396,13 @@ const GridBase = memo(({
         setPrevRowGroupingField(props.rowGroupingField);
         setGroupingModel(Array.isArray(props.rowGroupingField) ? props.rowGroupingField : []);
     }
-    // Server-side row grouping (single field): the list API returns a group-summary row (marked by
-    // childrenCount) ahead of that group's leaf rows, rendered as a tree via treeData/getTreeDataPath
-    // — MUI's own rowGroupingModel feature is reserved for the client-side grouping path below.
+    // Summary rows have childrenCount and precede their page of leaves.
     const serverGroupField = isServerGrouping ? groupingModel[0] : undefined;
     const clientRowGroupingEnabled = !isServerGrouping && !disableRowGrouping;
     const gridRows = useMemo(() => {
         const records = data.records || [];
         if (!isServerGrouping) return records;
-        // data.records can lag a serverGroupField flip to undefined (stale grouped fetch), so strip any leftover summary rows instead of handing MUI a row with no id.
+        // data.records can lag a serverGroupField flip to undefined (stale grouped fetch), so strip any leftover summary rows instead of rendering a row with no id.
         if (!serverGroupField) return records.filter(row => row.childrenCount === undefined);
         // Rows with no group value skip grouping entirely (shown as plain top-level rows) rather
         // than being bucketed into a "non-grouped" group.
@@ -529,21 +414,14 @@ const GridBase = memo(({
                 __isGroupRow: true
             }));
     }, [data.records, isServerGrouping, serverGroupField, idProperty]);
-    const getTreeDataPath = useCallback((row) => {
-        const groupValue = row[serverGroupField];
-        if (groupValue == null) return [String(row[idProperty])];
-        return row.__isGroupRow ? [String(groupValue)] : [String(groupValue), String(row[idProperty])];
-    }, [serverGroupField, idProperty]);
     const rowCount = data.recordCount;
 
     const defaultGridStateRef = useRef(null);
-    const pendingLayoutRef = useRef(null);
     useEffect(() => {
         if (defaultGridStateRef.current) return;
         // Capture the model layout before restoring user changes. Controlled models
         // (filters, sort, page, grouping, selection) are initialized separately above.
         const { columns, sorting: _sorting, filter: _filter, pagination: _pagination, rowGrouping: _rowGrouping, ...uncontrolledState } = apiRef.current.exportState();
-        // MUI exports dimensions only for resized columns; reset needs every width.
         const dimensions = Object.fromEntries(apiRef.current.getAllColumns().map(({ field, width, minWidth, maxWidth, flex }) =>
             [field, { width, minWidth, maxWidth, flex: flex ?? 0 }]
         ));
@@ -577,16 +455,11 @@ const GridBase = memo(({
                     dimensions: { ...defaults.columns.dimensions, ...gridState.columns?.dimensions }
                 }
             };
-            // Grouping rebuilds column definitions; restore the layout again after they settle.
-            if (!areEqual(groupingModel, restoredState.rowGrouping.model)) {
-                pendingLayoutRef.current = { columns: restoredState.columns, pinnedColumns: restoredState.pinnedColumns };
-            }
-            // Server grouping has no MUI rowGroupingModel callback.
             setGroupingModel(previous => areEqual(previous, restoredState.rowGrouping.model) ? previous : restoredState.rowGrouping.model);
             apiRef.current.restoreState(restoredState);
         }
         setCurrentPreference(preferenceName);
-    }, [apiRef, groupingModel]);
+    }, [apiRef]);
 
     const { preferences, reloadPreferences } = useGridPreferences({
         url: preferenceApi,
@@ -614,8 +487,6 @@ const GridBase = memo(({
     const onResetToDefault = useCallback(() => {
         listStateArmedRef.current = false;
         clearTimeout(listStateCommitTimerRef.current);
-        const { columns, pinnedColumns } = defaultGridStateRef.current;
-        pendingLayoutRef.current = { columns, pinnedColumns };
         apiRef.current.restoreState(defaultGridStateRef.current);
         setCurrentPreference(null);
         setPaginationModel({ pageSize: defaultPageSize, page: 0 });
@@ -660,18 +531,6 @@ const GridBase = memo(({
         return {};
     }, [baseDataFromParams]);
 
-    const handleSelectRow = useCallback(({ row }) => {
-        const rowId = row[idProperty];
-        setRowSelectionModel(prevModel => {
-            const newIds = new Set(prevModel?.ids || []);
-            if (newIds.has(rowId)) {
-                newIds.delete(rowId);
-            } else {
-                newIds.add(rowId);
-            }
-            return { type: 'include', ids: newIds };
-        });
-    }, [idProperty]);
 
     // Same source-of-truth as the column list stableGridColumns builds below: GridBase can be
     // driven by the columns prop or model.gridColumns instead of model.columns, so the filter
@@ -731,9 +590,7 @@ const GridBase = memo(({
             "type": "singleSelect",
             "valueOptions": "lookup"
         },
-        "selection": {
-            renderCell: (params) => <CustomCheckBox params={params} handleSelectRow={handleSelectRow} idProperty={idProperty} />
-        },
+        "selection": { type: "selection" },
         "percentage": {
             type: "number",
             align: 'right',
@@ -758,7 +615,7 @@ const GridBase = memo(({
             "type": "singleSelect",
             filterOperators: remoteLookupFilterOperators
         }
-    }), [stateData.dateTime, currencySymbol, handleSelectRow, idProperty, remoteLookupFilterOperators, formatDate]);
+    }), [stateData.dateTime, currencySymbol, remoteLookupFilterOperators, formatDate]);
 
     useEffect(() => {
         dataRef.current = data;
@@ -809,15 +666,10 @@ const GridBase = memo(({
 
     const createAction = useCallback(
         ({ key, title, icon, color = "primary", disabled, otherProps }) => (
-            <GridActionsCellItem
-                key={key}
-                icon={<Tooltip title={tTranslate(title, tOpts)}>{iconMapper[icon] || icon || tTranslate(title, tOpts)}</Tooltip>}
-                data-action={key}
-                label={tTranslate(title, tOpts)}
-                color={color}
-                disabled={disabled}
-                {...otherProps}
-            />
+            {
+                key, icon: <Tooltip title={tTranslate(title, tOpts)}>{iconMapper[icon] || icon || tTranslate(title, tOpts)}</Tooltip>,
+                'data-action': key, label: tTranslate(title, tOpts), color, disabled, ...otherProps
+            }
         ),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- translate isn't read directly but its change must trigger recompute
         [translate, tOpts, tTranslate]
@@ -905,7 +757,7 @@ const GridBase = memo(({
     // Derive a stable string from the loaded lookup names. Recomputes whenever the
     // set of lookup keys changes (e.g. after the first data fetch or when new lookups
     // are introduced), causing the gridColumns useMemo below to produce new column
-    // object references. MUI DataGrid's GridFilterInputSingleSelect then sees a new
+    // object references. TanStack Table's GridFilterInputSingleSelect then sees a new
     // resolvedColumn and re-evaluates its memoized currentValueOptions with the fresh
     // lookup data, ensuring header-filter selections are applied correctly.
     const lookupKeys = useMemo(() => {
@@ -915,7 +767,7 @@ const GridBase = memo(({
 
     const { stableGridColumns, pinnedColumns, lookupMap } = useMemo(() => {
         const columnList = dynamicColumns ? [...dynamicColumns, ...(columns || model.gridColumns || model.columns || [])] : (columns || model.gridColumns || model.columns || []);
-        const pinnedColumns = { left: [GRID_CHECKBOX_SELECTION_COL_DEF.field], right: [] };
+        const pinnedColumns = { left: ['__check__'], right: [] };
         const finalColumns = [];
         const lookupMap = {};
         const updatedColumnType = { ...gridColumnTypes, ...model.gridColumnTypes };
@@ -934,7 +786,7 @@ const GridBase = memo(({
             if (column.filterOperators) {
                 overrides.filterOperators = column.filterOperators;
             } else if (!overrides.filterOperators && (overrides.type ?? column.type ?? 'string') === 'string') {
-                overrides.filterOperators = getStringOperatorsStartsWithFirst();
+                overrides.filterOperators = resolveFilterOperators({ overrides, column });
             }
             if (column.allowEmpty === false) {
                 const baseOperators = resolveFilterOperators({ overrides, column });
@@ -1023,60 +875,19 @@ const GridBase = memo(({
         // eslint-disable-next-line react-hooks/exhaustive-deps -- translate isn't read directly but its change must trigger recompute
     }, [columns, model, parent, dynamicColumns, translate, groupingModel, enableRowDetailPanel, gridActionConfig.length, clientRowGroupingEnabled, canOpenFromCell, getActions, gridColumnTypes, lookupOptions, tOpts, tTranslate]);
 
-    // Shallow-copy columns when lookups change so MUI DataGrid's GridFilterInputSingleSelect
+    // Shallow-copy columns when lookups change so TanStack Table's GridFilterInputSingleSelect
     // sees new column object references and re-evaluates its memoized currentValueOptions.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lookupKeys isn't read directly but its change must trigger new column references
     const gridColumns = useMemo(() => stableGridColumns.map(col => ({ ...col })), [stableGridColumns, lookupKeys]);
 
-    // MUI rebuilds its column state from the `columns` prop on every identity change - and the columns
-    // above are re-created as soon as lookups arrive with the first fetch - which resets order and
-    // widths to the model's, dropping a restored snapshot, an applied preference or the user's own
-    // reorder. Capture in a layout effect before MUI's passive columns effect resets its state,
-    // then restore in the effect below. A changed column set (grouping, dynamic columns) is
-    // left alone, so new columns keep their natural position.
-    const previousGridColumns = useRef(gridColumns);
-    useLayoutEffect(() => {
-        if (previousGridColumns.current === gridColumns) return;
-        const previous = previousGridColumns.current;
-        previousGridColumns.current = gridColumns;
-        if (previous.length === gridColumns.length && previous.every(({ field }, index) => field === gridColumns[index].field)) {
-            const { columns, pinnedColumns } = apiRef.current?.exportState() ?? {};
-            // Visibility is left out: MUI carries it across rebuilds, and putting a stale model back
-            // would undo a show/hide made in the meantime.
-            if (columns) pendingLayoutRef.current = { columns: { orderedFields: columns.orderedFields, dimensions: columns.dimensions }, pinnedColumns };
-        }
-    }, [apiRef, gridColumns]);
-
-    useEffect(() => {
-        if (!pendingLayoutRef.current) return;
-        const state = pendingLayoutRef.current;
-        pendingLayoutRef.current = null;
-        apiRef.current.restoreState(state);
-    }, [apiRef, gridColumns]);
-
-    // Shows the grouped column's own name (not MUI's default "Group") and blanks out leaf rows,
-    // which would otherwise fall back to showing their own id (their tree path's last segment).
-    // renderCell replaces MUI's built-in tree cell, whose count only covers the group's rows on
-    // this page, with the summary row's server-side total (see serverGrouping.js).
     const groupingColDef = useMemo(() => {
         if (!serverGroupField) return undefined;
         const groupedColumn = gridColumns.find(col => col.field === serverGroupField);
         return {
             headerName: groupedColumn?.headerName || serverGroupField,
             valueGetter: (value, row) => (row.__isGroupRow ? row[serverGroupField] : ''),
-            renderCell: (params) => <ServerGroupingCell {...params} />
         };
     }, [serverGroupField, gridColumns]);
-    // Excludes the auto tree/group column from the "manage columns" panel entirely (not merely
-    // hidden-but-re-addable) while there's no active group field for it to show.
-    const getTogglableColumns = useCallback(
-        (cols) => cols.reduce((fields, col) => {
-            if (col.field !== TREE_DATA_GROUPING_FIELD || Boolean(serverGroupField)) fields.push(col.field);
-            return fields;
-        }, []),
-        [serverGroupField]
-    );
-
     // Stable slice of column properties that affect the API request only (what buildRequestData reads).
     // Isolates fetchData from render-only changes like headerName, renderCell, filterOperators, etc.
     const [fetchColumns, setFetchColumns] = useState([]);
@@ -1431,10 +1242,10 @@ const GridBase = memo(({
     const processRowUpdate = useCallback((updatedRow) => {
         if (typeof processRowUpdateProp === "function") {
             const pending = processRowUpdateProp(updatedRow, data);
-            if (Renderer !== DataGridPremium && pending?.then) return pending.then(() => updatedRow);
+            if (pending?.then) return pending.then(() => updatedRow);
         }
         return updatedRow;
-    }, [processRowUpdateProp, data, Renderer]);
+    }, [processRowUpdateProp, data]);
 
     const onCellDoubleClick = useCallback((event) => {
         const { row: record } = event;
@@ -1998,31 +1809,20 @@ const GridBase = memo(({
                 'aria-label': tTranslate('Go to next page', tOpts),
             },
         },
-        columnsManagement: {
-            getTogglableColumns
-        }
-    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, disablePagination, getTogglableColumns]);
+    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, disablePagination]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({
         columns: {
-            columnVisibilityModel: isServerGrouping
-                ? { ...visibilityModel, [TREE_DATA_GROUPING_FIELD]: Boolean(serverGroupField) }
-                : visibilityModel
+            columnVisibilityModel: visibilityModel
         },
         pinnedColumns
-    }), [visibilityModel, pinnedColumns, isServerGrouping, serverGroupField]);
+    }), [visibilityModel, pinnedColumns]);
 
-    // initialState only applies on mount - keep the auto tree/group column's visibility in sync with serverGroupField on later renders too.
-    useEffect(() => {
-        if (!apiRef.current || !isServerGrouping) return;
-        apiRef.current.setColumnVisibility(TREE_DATA_GROUPING_FIELD, Boolean(serverGroupField));
-    }, [apiRef, isServerGrouping, serverGroupField]);
 
     const slots = useMemo(() => ({
         headerFilterMenu: false,
         toolbar: CustomToolbar,
-        footer: Footer
     }), []);
 
     const gridSxProps = useMemo(() => [
@@ -2086,8 +1886,7 @@ const GridBase = memo(({
                         getDetailPanelContent,
                         detailPanelExpandedRowIds,
                         onDetailPanelExpandedRowIdsChange: handleDetailPanelExpanded,
-                        // MUI only renders a detail panel while its row is in the virtualization window,
-                        // so scrolling past an open panel remounts its form and reloads the record.
+                        // Keep the form mounted when its row scrolls off screen.
                         disableVirtualization: gridProps?.disableVirtualization || rowPanelId !== null
                     })}
                     localeText={localeText}
@@ -2095,8 +1894,6 @@ const GridBase = memo(({
                     columnHeaderHeight={columnHeaderHeight}
                     hideFooter={!showFooter}
                     {...(isServerGrouping ? {
-                        treeData: true,
-                        getTreeDataPath,
                         groupingColDef
                     } : {
                         rowGroupingModel: activeGroupingFields,

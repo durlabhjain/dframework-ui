@@ -1,4 +1,3 @@
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const daDKGrid = {
 
     Jumptopage: 'Gå til side',
@@ -9,8 +8,4 @@ export const daDKGrid = {
         labelRowsPerPage: 'Rækker pr. side',
     }
 };
-const mergedLocalizationDatadaDK = {
-    ...locales['daDK'],
-    ...daDKGrid,
-};
-export default mergedLocalizationDatadaDK;
+export default daDKGrid;

@@ -16,11 +16,11 @@ vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.reques
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
+vi.mock('../src/lib/components/Grid/TanStackGrid', async (importOriginal) => {
     const actual = await importOriginal();
-    return { ...actual, DataGridPremium: props => {
+    return { ...actual, default: props => {
         mocks.gridProps = props;
-        return <actual.DataGridPremium {...props} disableVirtualization />;
+        return <actual.default {...props} disableVirtualization />;
     } };
 });
 

@@ -1,4 +1,3 @@
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const esESGrid = {
     Jumptopage: 'Saltar a la página',
     Go: 'Ir',
@@ -8,9 +7,4 @@ export const esESGrid = {
         labelRowsPerPage: 'Filas por página',
     }
 };
-const mergedLocalizationDataesES = {
-    ...locales['esES'],
-    ...esESGrid,
-};
-
-export default mergedLocalizationDataesES;
+export default esESGrid;

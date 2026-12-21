@@ -1,5 +1,4 @@
 
-import * as locales from '@mui/x-data-grid-premium/locales';
 
 export const enUSGrid = {
     Jumptopage: 'Jump to page',
@@ -10,8 +9,4 @@ export const enUSGrid = {
         labelRowsPerPage: 'Rows per page',
     },
 };
-const mergedLocalizationDataenUS = {
-    ...locales['enUS'],
-    ...enUSGrid,
-};
-export default mergedLocalizationDataenUS;
+export default enUSGrid;

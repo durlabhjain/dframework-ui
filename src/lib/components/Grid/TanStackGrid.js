@@ -1,8 +1,9 @@
+import Box from '@mui/material/Box';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { aggregateValues, columnBands, expandRows, groupRows } from './tableGroups';
-import { resolveFilterOperators as operatorsFor } from './index';
+import { resolveFilterOperators as operatorsFor } from './filterOperators';
 import { ColumnControls, FilterPanel, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
 import useTableApi from './useTableApi';
@@ -78,11 +79,11 @@ function TableView(props) {
         for (const column of columns) {
             if (layout.columnVisibility[column.field] === false) continue;
             if (column.flex && !layout.columnSizing[column.field]) weight += column.flex;
-            else free -= layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 130;
+            else free -= layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100;
         }
         return columns.map(column => ({
         id: column.field, meta: column, accessorFn: row => cellValue(column, row, apiRef),
-        size: column.flex && weight && free > 0 ? Math.floor(free * column.flex / weight) : column.width ?? column.minWidth ?? 130, minSize: column.minWidth ?? 50, maxSize: column.maxWidth,
+        size: column.flex && weight && free > 0 ? Math.floor(free * column.flex / weight) : column.width ?? column.minWidth ?? 100, minSize: column.minWidth ?? 50, maxSize: column.maxWidth,
         enableSorting: column.sortable !== false && column.type !== 'actions',
         enableHiding: column.hideable !== false && column.hidable !== false,
         enablePinning: column.pinnable !== false, enableResizing: column.resizable !== false,
@@ -90,6 +91,15 @@ function TableView(props) {
             : column.type === 'number' ? 'basic' : 'alphanumeric'
         }));
     }, [columns, apiRef, extraWidth, layout.columnSizing, layout.columnVisibility, viewportWidth]);
+    // Place newly configured columns at their model position without losing saved ordering.
+    const columnOrder = useMemo(() => {
+        if (!layout.columnOrder.length) return layout.columnOrder;
+        const order = [...layout.columnOrder];
+        definitions.forEach(({ id }, index) => {
+            if (!order.includes(id)) order.splice(index, 0, id);
+        });
+        return order;
+    }, [definitions, layout.columnOrder]);
     const change = (key, event) => updater => {
         setLayout(previous => ({ ...previous, [key]: functionalUpdate(updater, previous[key]) }));
         notify(event);
@@ -105,7 +115,7 @@ function TableView(props) {
         getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(),
         manualSorting: sortingMode === 'server', manualPagination: server || !pagination, autoResetPageIndex: false,
         rowCount: server ? rowCount : data.length, sortDescFirst: false,
-        state: { ...layout, pagination: { pageIndex: page, pageSize },
+        state: { ...layout, columnOrder, pagination: { pageIndex: page, pageSize },
             sorting: sortModel.map(item => ({ id: item.field, desc: item.sort === 'desc' })) },
         onSortingChange: updater => {
             const next = functionalUpdate(updater, table.getState().sorting);
@@ -181,16 +191,19 @@ function TableView(props) {
     });
     const panelButton = params => {
         const expanded = props.detailPanelExpandedRowIds.has(params.id);
-        return <td style={cellStyle}><button type="button" aria-expanded={expanded} aria-label={localeText.detailPanelToggle}
+        return <td data-field="__detail_panel_toggle__" style={cellStyle}><button type="button" aria-expanded={expanded} aria-label={localeText.detailPanelToggle}
             onClick={() => props.onDetailPanelExpandedRowIdsChange(new Set(expanded ? [] : [params.id]))}>{expanded ? '−' : '+'}</button></td>;
     };
     const groupHeader = props.groupingColDef?.headerName ?? fields.map(field => columns.find(col => col.field === field)?.headerName ?? field).join(' / ');
-    return <div data-grid-engine="tanstack" className={props.className} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: props.sx?.height ?? '100%',
+    return <Box data-grid-engine="tanstack" className={props.className}
+        sx={[theme => ({ fontSize: theme.gridFontSize, '& button, & input, & select': { fontSize: 'inherit' } }),
+            ...(Array.isArray(props.sx) ? props.sx : [props.sx])]}
+        style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: props.sx?.height ?? '100%',
         background: 'var(--mantine-color-body, white)', border: '1px solid var(--mantine-color-default-border, #ddd)' }}>
         {showToolbar && <slots.toolbar {...toolbar} preferenceRenderer={StandaloneGrid} renderGridControls={toolbarControls} />}
         {filtersOpen && <FilterPanel key={JSON.stringify(filterModel.items)} columns={columns} toolbar={toolbar} filters={filterModel} locale={localeText}
             change={next => { onFilterModelChange(next); firstPage(); setFiltersOpen(false); }} />}
-        <div ref={scroll} style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
+        <div data-grid-scroll="" ref={scroll} style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
             <table aria-label={props['aria-label'] ?? toolbar.model.title} style={{ width: table.getTotalSize() + extraWidth,
                 minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }}>
                 <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--mantine-color-default-hover, #f4f6fa)' }}>
@@ -202,7 +215,7 @@ function TableView(props) {
                     </tr>)}
                     <tr style={{ background: 'inherit' }}>
                         {grouped && <th style={{ width: groupWidth }}>{groupHeader}</th>}
-                        {detail && !rightDetail && <th style={{ width: 48 }} />}
+                        {detail && !rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
                         {checkboxSelection && <th style={{ width: 44 }}><input type="checkbox" aria-label={label('Select All')}
                             checked={records.some(selectable) && records.filter(selectable).every(record => rowSelectionModel.ids.has(getRowId(record.original)))}
                             onChange={e => select(records, e.target.checked)} /></th>}
@@ -213,7 +226,7 @@ function TableView(props) {
                             const title = def.headerName ?? column.id;
                             return <th key={column.id} style={cellPosition(column)} data-field={column.id}
                                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
-                                <button type="button" disabled={!column.getCanSort()} title={title}
+                                <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
                                     style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
                                 {(headerFilters || filtersOpen) && !props.disableColumnFilter && toolbar.effectivePermissions.filter && def.filterable !== false && def.type !== 'actions' &&
@@ -232,7 +245,7 @@ function TableView(props) {
                                     style={{ position: 'absolute', insetBlock: 0, right: 0, width: 5, cursor: 'col-resize', touchAction: 'none' }} />}
                             </th>;
                         })}
-                        {rightDetail && <th style={{ width: 48 }} />}
+                        {rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
                     </tr>
                 </thead>
                 <tbody>
@@ -287,9 +300,9 @@ function TableView(props) {
                                 props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
                             {rightDetail && panelButton(params)}
                         </tr>
-                        {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr><td colSpan={count}>
+                        {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr><td colSpan={count}><div data-grid-detail="">
                             {props.getDetailPanelContent(params)}
-                        </td></tr>}
+                        </div></td></tr>}
                         </Fragment>;
                     })}
                     {spacer(records.length - end)}
@@ -302,7 +315,7 @@ function TableView(props) {
             {loading ? <progress /> : !visible.length ? <div role="status">{localeText.noColumnsOverlayLabel}</div>
                 : !records.length && <div role="status">{localeText?.noRowsLabel ?? label('No rows')}</div>}
         </div>
-        {!hideFooter && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'end', flexWrap: 'wrap', gap: 10, padding: 6 }}>
+        {!hideFooter && <div data-grid-footer="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'end', flexWrap: 'wrap', gap: 10, padding: 6 }}>
             {!props.hideFooterSelectedRowCount && rowSelectionModel.ids.size > 0 && <span>
                 {localeText.footerRowSelected?.(rowSelectionModel.ids.size) ?? rowSelectionModel.ids.size}
             </span>}
@@ -325,7 +338,7 @@ function TableView(props) {
                 onClick={() => navigate({ page: page + 1, pageSize })}>›</button>
             </>}
         </div>}
-    </div>;
+    </Box>;
 }
 
 export default function TanStackGrid(props) {

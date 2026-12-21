@@ -1,4 +1,3 @@
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const elGRGrid = {
     Jumptopage: 'Μετάβαση στη σελίδα',
     Go: 'Πηγαίνω',
@@ -8,9 +7,4 @@ export const elGRGrid = {
         labelRowsPerPage: 'Σειρές ανά σελίδα',
     }
 };
-const mergedLocalizationDataelGR = {
-    ...locales['elGR'],
-    ...elGRGrid,
-};
-
-export default mergedLocalizationDataelGR;
+export default elGRGrid;

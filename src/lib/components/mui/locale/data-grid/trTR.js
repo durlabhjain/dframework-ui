@@ -1,5 +1,4 @@
 
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const trTRGrid = {
   Jumptopage: 'Sayfaya atla',
   Go: 'Gitmek',
@@ -9,8 +8,4 @@ export const trTRGrid = {
     labelRowsPerPage: 'Sayfa başına satır',
   },
 };
-const mergedLocalizationDatatrTR = {
-  ...locales['trTR'],
-  ...trTRGrid,
-};
-export default mergedLocalizationDatatrTR;
+export default trTRGrid;

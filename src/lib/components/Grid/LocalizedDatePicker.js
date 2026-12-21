@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker';
-import { getGridDateOperators } from '@mui/x-data-grid-premium';
+import { getGridDateOperators } from './gridOperators';
 import utcPlugin from 'dayjs/plugin/utc.js';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -114,7 +114,7 @@ const LocalizedDatePicker = (props) => {
 
 const localizedDateFormat = (colProps) => getGridDateOperators(colProps?.columnType === 'dateTime').map((operator) => ({
     ...operator,
-    InputComponent: operator.InputComponent
+    InputComponent: operator.requiresFilterValue !== false
         ? (props) => <LocalizedDatePicker {...props} {...colProps} />
         : undefined
 }));

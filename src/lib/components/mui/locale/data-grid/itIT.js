@@ -1,5 +1,4 @@
 
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const itITGrid = {
     Jumptopage: 'Vai alla pagina',
     Go: 'Andare',
@@ -9,9 +8,4 @@ export const itITGrid = {
         labelRowsPerPage: 'Righe per pagina',
     }
 };
-const mergedLocalizationDataitIT = {
-    ...locales['itIT'],
-    ...itITGrid,
-};
-
-export default mergedLocalizationDataitIT;
+export default itITGrid;

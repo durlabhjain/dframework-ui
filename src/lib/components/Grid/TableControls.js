@@ -61,7 +61,7 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
             <button type="button" onClick={() => { clearFilters(); view.firstPage(); }}>{label('CLEAR FILTER')}</button>
         </>}
         {permissions.export && <CustomExportButton
-            exportFormats={model.exportFormats ?? {}} customExportOptions={toolbar.customExportOptions}
+            showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats ?? {}} customExportOptions={toolbar.customExportOptions}
             isStaticDataMode={isStaticDataMode} tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
             renderMenu={items => <details style={{ position: 'relative' }}>
                 <summary style={{ cursor: 'pointer' }}>{props.localeText.toolbarExport}</summary>
@@ -145,14 +145,12 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
         return () => clearTimeout(timer);
     }, [draft, delay]);
     if (!operator || operator.requiresFilterValue === false) return null;
-    if (type === 'date' || type === 'dateTime' || (type === 'singleSelect' && !column.valueOptions)) {
-        const Input = column.filterOperators && operator.InputComponent;
-        return Input ? <Input item={{ field, operator: operator.value, ...current }} colDef={column}
-            applyValue={item => commit(item.value)} /> : null;
-    }
+    const Input = operator.InputComponent;
+    if (Input) return <Input {...operator.InputComponentProps} item={{ field, operator: operator.value, ...current }}
+        colDef={column} applyValue={item => commit(item.value)} />;
     if (type === 'boolean' || type === 'singleSelect') {
         const options = type === 'boolean' ? [true, false] : typeof column.valueOptions === 'function'
-            ? column.valueOptions({ field }) : column.valueOptions;
+            ? column.valueOptions({ field }) : column.valueOptions ?? [];
         const keyOf = item => item?.value ?? item?.LookupId ?? item;
         return <select multiple={multiple} aria-label={headerName ?? field} style={{ width: '100%' }}
             value={multiple ? (Array.isArray(value) ? value.map(String) : []) : String(value)}

@@ -26,7 +26,6 @@ Reviewed against the current source on October 22, 2026. Completed work has been
 - [ ] Improve empty/loading states and mobile usability where the consuming app needs them.
 - [ ] Add upload progress feedback, richer field hints, or validation summaries where requested.
 - [ ] Document/export/import preference files if that workflow is required. Saved grid layouts, column order, list-state restoration, and reset already exist; see [GridPreferences](docs/GridPreferences.md).
-- [ ] Review remaining legacy MUI export APIs when upgrading MUI X.
 
 ## Documentation and maintenance
 
@@ -43,7 +42,6 @@ These remain proposals, not scheduled defects or a promised version roadmap.
 
 - [ ] Bulk editing/deletion and shared filter URLs; row selection, export, filters, saved preferences, and grouping already exist.
 - [ ] Inline editing, draft autosave/restore, reusable form templates, or richer conditional/dependent field configuration.
-- [ ] Optional Community/lite package or alternate module formats, if a concrete consumer needs them. The supported distribution remains ESM with Premium peers.
 - [ ] Shared dark-mode/RTL theming contracts, audit-log UI, offline synchronization, or realtime/collaboration features.
 - [ ] Storybook, contribution templates, or changelog automation if the team adopts those workflows.
 

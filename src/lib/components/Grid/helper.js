@@ -1,6 +1,5 @@
 import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
-import { GridToolbarExportContainer } from '@mui/x-data-grid-premium';
 import { GridOn, Code, Language, TableChart, DataObject as DataObjectIcon } from '@mui/icons-material';
 
 // Helper to convert default sort string to array
@@ -52,13 +51,7 @@ export const CustomExportButton = ({ exportFormats, customExportOptions, isStati
     ].flat().filter(Boolean);
 
     if (exportItems.length === 0) return null;
-    if (renderMenu) return renderMenu(exportItems);
-
-    return (
-        <GridToolbarExportContainer {...props}>
-            {exportItems}
-        </GridToolbarExportContainer>
-    );
+    return renderMenu(exportItems);
 };
 
 // Get default operator based on column type

@@ -1,4 +1,3 @@
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const deDEGrid = {
     Jumptopage: 'Zur Seite springen',
     Go: 'Gehen',
@@ -8,9 +7,4 @@ export const deDEGrid = {
         labelRowsPerPage: 'Zeilen pro Seite',
     }
 };
-const mergedLocalizationDatadeDE= {
-    ...locales['deDE'],
-    ...deDEGrid,
-};
-
-export default mergedLocalizationDatadeDE;
+export default deDEGrid;

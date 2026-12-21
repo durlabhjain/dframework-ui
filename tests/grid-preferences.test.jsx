@@ -29,10 +29,6 @@ vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getLis
 // Avoid loading the entire icon catalog through the export menu's barrel import.
 vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const model = {
     title: 'Items', preferenceId: 'items', api: '/items', readOnly: true,
@@ -85,7 +81,7 @@ function openPreferences() {
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
 }
 
-it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('applies the default and resets layout and models with renderer %s', async (_engine, gridRenderer) => {
+it.each([['TanStack', TanStackGrid]])('applies the default and resets layout and models with renderer %s', async (_engine, gridRenderer) => {
     const { apiRef } = mount({ gridProps: { gridRenderer } });
     await ready();
     expect(apiRef.current.exportState().columns.columnVisibilityModel.name).toBe(false);
@@ -97,8 +93,8 @@ it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('applies the defau
     expect(mocks.request).toHaveBeenCalledTimes(1);
 });
 
-it.each([['Saved', 'Premium'], [null, 'Premium'], ['Deleted preference', 'Premium'], ['Saved', 'TanStack', TanStackGrid]])('preserves the full snapshot when the remembered preference is %s with %s', async (currentPreference, _engine, gridRenderer) => {
-    const { apiRef } = mount({ saved: { ...snapshot, currentPreference }, gridProps: { gridRenderer } });
+it.each(['Saved', null, 'Deleted preference'])('preserves the full snapshot when the remembered preference is %s', async (currentPreference) => {
+    const { apiRef } = mount({ saved: { ...snapshot, currentPreference } });
     await ready();
     const state = apiRef.current.exportState();
     expect(state.columns.columnVisibilityModel.name).toBe(true);
@@ -295,7 +291,7 @@ it('renaming the active preference updates its label without reapplying the defa
     mocks.request.mockResolvedValueOnce(true).mockResolvedValueOnce({ preferences: [{ ...preference, prefName: 'Renamed' }] });
     openPreferences();
     fireEvent.click(screen.getByText('Manage Preferences'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Preferences (Renamed)' })).toBeTruthy());
@@ -309,7 +305,7 @@ it('deleting the active preference uses prefId and clears its label without chan
     mocks.request.mockResolvedValueOnce(true).mockResolvedValueOnce({ preferences: [] });
     openPreferences();
     fireEvent.click(screen.getByText('Manage Preferences'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     const dialog = (await screen.findByText('Confirm delete')).closest('[role="dialog"]');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
@@ -326,7 +322,7 @@ it('preserves column widths while applying a grouping preference', async () => {
     } }] });
     const { apiRef } = mount({ overrides: { disableRowGrouping: false } });
     await ready();
-    expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']);
+    await waitFor(() => expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']));
     expect(apiRef.current.getColumn('id').width).toBe(260);
 });
 
@@ -398,7 +394,7 @@ it('preserves the existing reference-triggered refresh contract by default', asy
     expect(mocks.getList).toHaveBeenCalledTimes(1);
 });
 
-it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('cancels refresh and ignores the stale result with %s', async (_engine, gridRenderer) => {
+it.each([['TanStack', TanStackGrid]])('cancels refresh and ignores the stale result with %s', async (_engine, gridRenderer) => {
     const paramsModel = { ...model, preferenceId: undefined };
     const apiRef = { current: null };
     let resolveOld;
@@ -417,7 +413,7 @@ it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('cancels refresh a
     expect(apiRef.current.getRow(2).name).toBe('fresh');
 });
 
-it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('coalesces refresh and preserves paging and sorting with %s', async (_engine, gridRenderer) => {
+it.each([['TanStack', TanStackGrid]])('coalesces refresh and preserves paging and sorting with %s', async (_engine, gridRenderer) => {
     const paramsModel = { ...model, preferenceId: undefined };
     const apiRef = { current: null };
     const element = (status, refreshKey) => <Grid gridRenderer={gridRenderer} model={paramsModel} apiRef={apiRef}
@@ -437,6 +433,19 @@ it.each([['Premium', undefined], ['TanStack', TanStackGrid]])('coalesces refresh
         sortModel: [{ field: 'name', sort: 'asc' }], extraParams: { status: 1 } });
 });
 
+it('routes pivot exports to the server with template, configuration and active parameters', async () => {
+    const pivot = { ...model, preferenceId: undefined, pivotApi: '/reports/pivot',
+        exportTemplate: 'sales-history-pivot', configFileName: 'sales-history' };
+    render(<Grid model={pivot} gridRenderer={TanStackGrid} extraParams={{ status: 2 }} />);
+    await ready();
+    fireEvent.click(screen.getByText('Excel With Pivot'));
+    await waitFor(() => expect(mocks.getList).toHaveBeenCalledTimes(2));
+    expect(mocks.getList.mock.calls[1][0]).toMatchObject({
+        api: pivot.pivotApi, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        extraParams: { status: 2, template: pivot.exportTemplate, configFileName: pivot.configFileName }
+    });
+});
+
 it('exports current parameters without cancelling an in-flight list request', async () => {
     const paramsModel = { ...model, preferenceId: undefined };
     mocks.getList.mockReturnValueOnce(new Promise(() => {}));
@@ -444,7 +453,7 @@ it('exports current parameters without cancelling an in-flight list request', as
     await ready();
     const listSignal = mocks.getList.mock.calls[0][0].signal;
     mocks.getList.mockResolvedValue(undefined);
-    fireEvent.click(screen.getByRole('button', { name: /export/i }));
+    fireEvent.click(screen.getByText('CSV').closest('details').querySelector('summary'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(mocks.getList).toHaveBeenCalledTimes(2));
     expect(mocks.getList.mock.calls[1][0]).toMatchObject({ contentType: 'text/csv', extraParams: { status: 2 }, signal: null });
@@ -530,5 +539,5 @@ it('groups filtered client rows and computes independent subtotals and a custom 
     expect(container.querySelector('tr[data-id="1"]')).toBeTruthy();
     act(() => apiRef.current.setFilterModel({ items: [{ field: 'qty', operator: '>', value: 3 }] }));
     await waitFor(() => expect(container.querySelector('tfoot [data-field="qty"]').textContent).toBe('6.5'));
-    expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']);
+    await waitFor(() => expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']));
 });

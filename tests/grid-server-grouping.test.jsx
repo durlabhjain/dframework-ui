@@ -28,10 +28,6 @@ vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getLis
 // Avoid loading the entire icon catalog through the export menu's barrel import.
 vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const model = {
     title: 'Items', api: '/items', readOnly: true, idProperty: 'id',
@@ -77,7 +73,7 @@ async function mountGrouped(gridRenderer) {
 const groupCell = (container, label) =>
     [...container.querySelectorAll('[data-field="__tree_data_group__"]')].find(cell => cell.textContent.includes(label));
 
-describe.each([['Premium', undefined], ['TanStack', TanStackGrid]])('%s server-side row grouping', (_name, gridRenderer) => {
+describe.each([['TanStack', TanStackGrid]])('%s server-side row grouping', (_name, gridRenderer) => {
     it('requests the grouped page with its aggregates', async () => {
         await mountGrouped(gridRenderer);
         const { extraParams } = mocks.getList.mock.calls[0][0];

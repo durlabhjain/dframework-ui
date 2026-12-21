@@ -128,7 +128,7 @@ export default defineConfig({
   ]),
   test: { environment: "jsdom", include: ["tests/**/*.test.jsx"] },
   pack: {
-    entry: { grid: "grid.js", index: "src/lib/index.js", forms: "forms.js", selection: "selection.js", dates: "dates.js", lookups: "lookups.js", virtual: "virtual.js", charts: "charts.js" },
+    entry: { "grid-operators": "grid-operators.js", grid: "grid.js", index: "src/lib/index.js", forms: "forms.js", selection: "selection.js", dates: "dates.js", lookups: "lookups.js", virtual: "virtual.js", charts: "charts.js" },
     format: ["esm"],
     platform: "neutral",
     outDir: "dist",

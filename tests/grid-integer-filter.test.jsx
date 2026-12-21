@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { getGridNumericOperators } from '@mui/x-data-grid-premium';
+import { getGridNumericOperators } from '../src/lib/components/Grid/gridOperators';
 import Grid from '../src/lib/components/Grid/index.js';
 import { toIntegerFilterValue } from '../src/lib/components/Grid/integerFilterValue.js';
 
@@ -29,10 +29,6 @@ vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getLis
 // Avoid loading the entire icon catalog through the export menu's barrel import.
 vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const model = {
     title: 'Items', api: '/items', readOnly: true,
@@ -41,7 +37,7 @@ const model = {
         { field: 'Price', label: 'Price', type: 'number', precision: 2 }
     ],
     permissions: { add: false, edit: false, delete: false },
-    updatePageTitle: false, showHeaderFilters: false
+    updatePageTitle: false, showHeaderFilters: true
 };
 
 beforeEach(() => {
@@ -56,12 +52,11 @@ async function mount(modelOverrides = {}) {
     await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
     return { ...view, apiRef };
 }
-const filterValue = (apiRef) => apiRef.current.state.filter.filterModel.items[0].value;
+const filterValue = (apiRef) => apiRef.current.state.filter.filterModel.items[0]?.value;
 async function openFilter({ apiRef, operator }) {
     await act(async () => { apiRef.current.upsertFilterItem({ id: 'probe', field: 'Size', operator, value: undefined }); });
-    await act(async () => { apiRef.current.showFilterPanel(); });
 }
-const valueInput = () => document.querySelector('.MuiDataGrid-filterForm input[type="number"]');
+const valueInput = () => document.querySelector('thead input[aria-label="Size"]');
 
 describe('toIntegerFilterValue', () => {
     it('drops the fraction and keeps the whole number', () => {
@@ -137,7 +132,7 @@ describe('a precision: 0 column', () => {
 
     it('truncates negative fractions in header filters', async () => {
         const { apiRef } = await mount({ showHeaderFilters: true });
-        const input = document.querySelector('.MuiDataGrid-headerFilterRow input[type="number"]');
+        const input = document.querySelector('thead input[type="number"]');
         expect(input).not.toBeNull();
         fireEvent.change(input, { target: { value: '-4.9' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(-4));
@@ -160,19 +155,16 @@ describe('a precision: 0 column', () => {
         expect(operators.find(op => op.value === 'isAnyOf').InputComponent).not.toBe(singleValueInput);
     });
 
-    it('survives a switch from a single-value operator to isAnyOf with a value already set', async () => {
+    it('switches a populated single-value filter to a list', async () => {
         const { apiRef } = await mount();
         await openFilter({ apiRef, operator: '=' });
         fireEvent.change(valueInput(), { target: { value: '2' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(2));
-
-        fireEvent.mouseDown(document.querySelector('.MuiDataGrid-filterFormOperatorInput [role="combobox"]'));
-        fireEvent.click([...document.querySelectorAll('li[role="option"]')].find(option => /any of/i.test(option.textContent)));
-
-        // A leftover 2 would be read as a list by the isAnyOf input and throw; MUI clears it because the
-        // two operators carry different InputComponents
-        await waitFor(() => expect(filterValue(apiRef)).toBeUndefined());
-        expect(valueInput()).not.toBeNull();
+        await openFilter({ apiRef, operator: 'isAnyOf' });
+        expect(valueInput().value).toBe('');
+        fireEvent.change(valueInput(), { target: { value: '3' } });
+        fireEvent.keyDown(valueInput(), { key: 'Enter' });
+        await waitFor(() => expect(filterValue(apiRef)).toEqual([3]));
     });
 
     it('keeps one input identity across re-renders so typing is never interrupted', async () => {
@@ -203,7 +195,7 @@ describe('a precision: 0 column', () => {
         const input = valueInput();
         fireEvent.change(input, { target: { value: '2.5' } });
         fireEvent.keyDown(input, { key: 'Enter' });
-        await waitFor(() => expect([...document.querySelectorAll('.MuiDataGrid-filterForm .MuiChip-label')].map(chip => chip.textContent)).toEqual(['2']));
+        await waitFor(() => expect(input.parentElement.querySelector('button').textContent).toBe('2'));
     });
 
     it('turns a fraction typed into a single-value operator into its whole number, in the box too', async () => {
@@ -233,15 +225,14 @@ describe('a precision: 0 column', () => {
 describe('a column with a fractional precision', () => {
     it('is left on the stock inputs', async () => {
         const { apiRef } = await mount();
-        const operators = apiRef.current.getColumn('Price').filterOperators;
+        const operators = apiRef.current.getColumn('Price').filterOperators ?? getGridNumericOperators();
         expect(operators.some(op => op.InputComponent?.displayName === 'IntegerFilterInput')).toBe(false);
     });
 
     it('still accepts a fraction', async () => {
         const { apiRef } = await mount();
         await act(async () => { apiRef.current.upsertFilterItem({ id: 'probe', field: 'Price', operator: '=', value: undefined }); });
-        await act(async () => { apiRef.current.showFilterPanel(); });
-        const input = valueInput();
+        const input = document.querySelector('thead input[aria-label="Price"]');
         fireEvent.change(input, { target: { value: '2.5' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(2.5));
     });

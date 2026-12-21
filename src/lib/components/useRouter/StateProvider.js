@@ -126,10 +126,9 @@ const StateProvider = ({ children, apiEndpoints: initialApiEndpoints = EMPTY_API
    * @returns {Object} An object with a getLocalizedString function.
    */
   const useLocalization = useCallback(() => {
-    const currentLocaleData = locale;
-    const localeData = locales[currentLocaleData];
+    const localeData = locales[locale === 'ptPT' ? 'pt-PT' : locale];
     function getLocalizedString(key) {
-      return currentLocaleData === 'pt-PT' || currentLocaleData === 'ptPT' ? localeData.components.MuiDataGrid.defaultProps.localeText[key] || key : localeData[key] || key;
+      return localeData?.[key] || key;
     }
     return { getLocalizedString };
   }, [locale]);

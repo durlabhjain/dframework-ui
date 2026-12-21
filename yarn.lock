@@ -235,7 +235,6 @@ __metadata:
     "@mui/icons-material": "npm:7.3.11"
     "@mui/material": "npm:7.3.11"
     "@mui/system": "npm:7.3.11"
-    "@mui/x-data-grid-premium": "npm:8.29.6"
     "@mui/x-date-pickers": "npm:8.29.6"
     "@tanstack/charts": "npm:1.5.1"
     "@tanstack/react-form": "npm:1.33.6"
@@ -266,7 +265,6 @@ __metadata:
     "@mantine/hooks": ^9.9.1
     "@mui/icons-material": ^7.3.10
     "@mui/material": ^7.3.10
-    "@mui/x-data-grid-premium": ^8.28.3
     "@mui/x-date-pickers": ^8.28.4
     "@tanstack/charts": ^1.5.1
     "@tanstack/react-form": ^1.33.6
@@ -284,10 +282,6 @@ __metadata:
     "@tanstack/charts":
       optional: true
     "@tanstack/react-query":
-      optional: true
-    "@tanstack/react-table":
-      optional: true
-    "@tanstack/react-virtual":
       optional: true
     exceljs:
       optional: true
@@ -558,13 +552,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fast-csv/format@npm:5.0.8":
-  version: 5.0.8
-  resolution: "@fast-csv/format@npm:5.0.8"
-  checksum: 10c0/727d8a5a0944582ad4528c03617f08ba9cdbc9d2a84942199fb6a1b1bd409bdde60c323cc2435a0c6521ab46674c6f0aa992edd5bdaadd3a7b8326b7946fa821
-  languageName: node
-  linkType: hard
-
 "@fast-csv/parse@npm:4.3.6":
   version: 4.3.6
   resolution: "@fast-csv/parse@npm:4.3.6"
@@ -577,22 +564,6 @@ __metadata:
     lodash.isundefined: "npm:^3.0.1"
     lodash.uniq: "npm:^4.5.0"
   checksum: 10c0/dfd1834bfcea2665bd9db05b21793f79fd3502abdf955d6d63f7bf9724082f0b67a6379687b2945ca8d513b4d383a7bdaeed72a03cabd9191032b81448379917
-  languageName: node
-  linkType: hard
-
-"@fast-csv/parse@npm:5.0.8":
-  version: 5.0.8
-  resolution: "@fast-csv/parse@npm:5.0.8"
-  checksum: 10c0/9a0406dd2b7182b62af69768a4fe140957cf8eb8dc41264142a05486b6d036d038b6af97d0ff79e827358da7354c862607b4ed92ad956e923b59169f10647428
-  languageName: node
-  linkType: hard
-
-"@fingerprintjs/fingerprintjs@npm:^3.4.2":
-  version: 3.4.2
-  resolution: "@fingerprintjs/fingerprintjs@npm:3.4.2"
-  dependencies:
-    tslib: "npm:^2.4.1"
-  checksum: 10c0/e310968527477154df55f4c7e3df4ca9bbd2ddb792bd39d79e329a3cb6118548626f6573c5743bf85bf3cc81e1c56f53c0e9b81978e971b4d179940c56385fff
   languageName: node
   linkType: hard
 
@@ -976,89 +947,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-data-grid-premium@npm:8.29.6":
-  version: 8.29.6
-  resolution: "@mui/x-data-grid-premium@npm:8.29.6"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@mui/utils": "npm:^7.3.5"
-    "@mui/x-data-grid": "npm:8.29.6"
-    "@mui/x-data-grid-pro": "npm:8.29.6"
-    "@mui/x-internal-exceljs-fork": "npm:5.0.0"
-    "@mui/x-internals": "npm:8.29.3"
-    "@mui/x-license": "npm:8.29.3"
-    clsx: "npm:^2.1.1"
-    prop-types: "npm:^15.8.1"
-  peerDependencies:
-    "@emotion/react": ^11.9.0
-    "@emotion/styled": ^11.8.1
-    "@mui/material": ^5.15.14 || ^6.0.0 || ^7.0.0
-    "@mui/system": ^5.15.14 || ^6.0.0 || ^7.0.0
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  peerDependenciesMeta:
-    "@emotion/react":
-      optional: true
-    "@emotion/styled":
-      optional: true
-  checksum: 10c0/4a33021bdaadb5b56e9b5154bb711f35aacd230d307fcb539f666940400b4152d1184e857c4b68c1b06bd5afd1eff220a0d9d179b307f1ff79a232ef5f928af3
-  languageName: node
-  linkType: hard
-
-"@mui/x-data-grid-pro@npm:8.29.6":
-  version: 8.29.6
-  resolution: "@mui/x-data-grid-pro@npm:8.29.6"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@mui/utils": "npm:^7.3.5"
-    "@mui/x-data-grid": "npm:8.29.6"
-    "@mui/x-internals": "npm:8.29.3"
-    "@mui/x-license": "npm:8.29.3"
-    clsx: "npm:^2.1.1"
-    prop-types: "npm:^15.8.1"
-  peerDependencies:
-    "@emotion/react": ^11.9.0
-    "@emotion/styled": ^11.8.1
-    "@mui/material": ^5.15.14 || ^6.0.0 || ^7.0.0
-    "@mui/system": ^5.15.14 || ^6.0.0 || ^7.0.0
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  peerDependenciesMeta:
-    "@emotion/react":
-      optional: true
-    "@emotion/styled":
-      optional: true
-  checksum: 10c0/78c31a6292203243f9963a601f41178c0e1d64409bae7326f89962e1b661d53012f483b04c9f61bfc1fd6fcb48902121bfc908d81d11db031915b4c72e40b63a
-  languageName: node
-  linkType: hard
-
-"@mui/x-data-grid@npm:8.29.6":
-  version: 8.29.6
-  resolution: "@mui/x-data-grid@npm:8.29.6"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@mui/utils": "npm:^7.3.5"
-    "@mui/x-internals": "npm:8.29.3"
-    "@mui/x-virtualizer": "npm:0.4.2"
-    clsx: "npm:^2.1.1"
-    prop-types: "npm:^15.8.1"
-    use-sync-external-store: "npm:^1.6.0"
-  peerDependencies:
-    "@emotion/react": ^11.9.0
-    "@emotion/styled": ^11.8.1
-    "@mui/material": ^5.15.14 || ^6.0.0 || ^7.0.0
-    "@mui/system": ^5.15.14 || ^6.0.0 || ^7.0.0
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  peerDependenciesMeta:
-    "@emotion/react":
-      optional: true
-    "@emotion/styled":
-      optional: true
-  checksum: 10c0/7235478f2089a85125af9e9a7a50c8a3fb020dffa24dd51c56f08e410166573444648b7ac992d2ae7169b9889ef332c941911b9b8a79d00d3a49a34921bdce2c
-  languageName: node
-  linkType: hard
-
 "@mui/x-date-pickers@npm:8.29.6":
   version: 8.29.6
   resolution: "@mui/x-date-pickers@npm:8.29.6"
@@ -1107,20 +995,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mui/x-internal-exceljs-fork@npm:5.0.0":
-  version: 5.0.0
-  resolution: "@mui/x-internal-exceljs-fork@npm:5.0.0"
-  dependencies:
-    "@types/node": "npm:^14.11.2"
-    dayjs: "npm:^1.8.34"
-    fast-csv: "npm:^5.0.5"
-    jszip: "npm:^3.10.1"
-    readable-stream: "npm:^3.6.0"
-    saxes: "npm:^5.0.1"
-  checksum: 10c0/fdfaa031972cd44681fc7a9e71eea38cc393b29a5b7b9ed703c34c554b7e3ff41790f9425f2bf7465e1ae9a534debac87398d7d4435cf20d7053db445a863e3b
-  languageName: node
-  linkType: hard
-
 "@mui/x-internals@npm:8.29.3":
   version: 8.29.3
   resolution: "@mui/x-internals@npm:8.29.3"
@@ -1132,48 +1006,6 @@ __metadata:
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0
   checksum: 10c0/62bf51b77ad89436b4f2c742b2e727d71d6acdf07a4aa92d6f1651c47945c2a640ba3224c54b329e504b9175c3dbdf9b47ca5e6bc80d8170b0f9e084d8bc2352
-  languageName: node
-  linkType: hard
-
-"@mui/x-license@npm:8.29.3":
-  version: 8.29.3
-  resolution: "@mui/x-license@npm:8.29.3"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@mui/utils": "npm:^7.3.5"
-    "@mui/x-internals": "npm:8.29.3"
-    "@mui/x-telemetry": "npm:8.29.0"
-  peerDependencies:
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/69bda0b03ff7beae1d9536a74598586bcadd97603f72adbd8bdcc9518c72bbb64600438bbbb0dab87671b18753d98131f45aa7cf0710ff5893fbc9bc8f7ac188
-  languageName: node
-  linkType: hard
-
-"@mui/x-telemetry@npm:8.29.0":
-  version: 8.29.0
-  resolution: "@mui/x-telemetry@npm:8.29.0"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@fingerprintjs/fingerprintjs": "npm:^3.4.2"
-    ci-info: "npm:^4.3.1"
-    conf: "npm:^11.0.2"
-    is-docker: "npm:^4.0.0"
-    node-machine-id: "npm:^1.1.12"
-  checksum: 10c0/1dbd78d01c9ca9c579be0da10d6d3298283cc732cc89bcda9c02e9f7a5524b052661ce2ffd134eb0639771855453c873ceec4298bf1aa4ff43418388a8985cb3
-  languageName: node
-  linkType: hard
-
-"@mui/x-virtualizer@npm:0.4.2":
-  version: 0.4.2
-  resolution: "@mui/x-virtualizer@npm:0.4.2"
-  dependencies:
-    "@babel/runtime": "npm:^7.28.4"
-    "@mui/utils": "npm:^7.3.5"
-    "@mui/x-internals": "npm:8.29.3"
-  peerDependencies:
-    react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/2ac26b482b5f9ee179f79940b084cc515909cd782f18d013247d28ee061e05ecb45731dd81c7291c220c4dd13373d7865a9daa8b19cd6d48a9c789e3723f0781
   languageName: node
   linkType: hard
 
@@ -2513,7 +2345,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:^14.0.1, @types/node@npm:^14.11.2":
+"@types/node@npm:^14.0.1":
   version: 14.18.63
   resolution: "@types/node@npm:14.18.63"
   checksum: 10c0/626a371419a6a0e11ca460b22bb4894abe5d75c303739588bc96267e380aa8b90ba5a87bc552400584f0ac2a84b5c458dadcbcf0dfd2396ebeb765f7a7f95893
@@ -2805,20 +2637,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ajv-formats@npm:^2.1.1":
-  version: 2.1.1
-  resolution: "ajv-formats@npm:2.1.1"
-  dependencies:
-    ajv: "npm:^8.0.0"
-  peerDependencies:
-    ajv: ^8.0.0
-  peerDependenciesMeta:
-    ajv:
-      optional: true
-  checksum: 10c0/e43ba22e91b6a48d96224b83d260d3a3a561b42d391f8d3c6d2c1559f9aa5b253bfb306bc94bbeca1d967c014e15a6efe9a207309e95b3eaae07fcbcdc2af662
-  languageName: node
-  linkType: hard
-
 "ajv-formats@npm:^3.0.1":
   version: 3.0.1
   resolution: "ajv-formats@npm:3.0.1"
@@ -2845,7 +2663,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ajv@npm:^8.0.0, ajv@npm:^8.12.0, ajv@npm:^8.17.1":
+"ajv@npm:^8.0.0, ajv@npm:^8.17.1":
   version: 8.20.0
   resolution: "ajv@npm:8.20.0"
   dependencies:
@@ -2998,7 +2816,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"atomically@npm:^2.0.0, atomically@npm:^2.0.3":
+"atomically@npm:^2.0.3":
   version: 2.1.1
   resolution: "atomically@npm:2.1.1"
   dependencies:
@@ -3278,13 +3096,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ci-info@npm:^4.3.1":
-  version: 4.4.0
-  resolution: "ci-info@npm:4.4.0"
-  checksum: 10c0/44156201545b8dde01aa8a09ee2fe9fc7a73b1bef9adbd4606c9f61c8caeeb73fb7a575c88b0443f7b4edb5ee45debaa59ed54ba5f99698339393ca01349eb3a
-  languageName: node
-  linkType: hard
-
 "cjs-module-lexer@npm:^2.2.0":
   version: 2.3.0
   resolution: "cjs-module-lexer@npm:2.3.0"
@@ -3333,22 +3144,6 @@ __metadata:
   version: 0.0.1
   resolution: "concat-map@npm:0.0.1"
   checksum: 10c0/c996b1cfdf95b6c90fee4dae37e332c8b6eb7d106430c17d538034c0ad9a1630cb194d2ab37293b1bdd4d779494beee7786d586a50bd9376fd6f7bcc2bd4c98f
-  languageName: node
-  linkType: hard
-
-"conf@npm:^11.0.2":
-  version: 11.0.2
-  resolution: "conf@npm:11.0.2"
-  dependencies:
-    ajv: "npm:^8.12.0"
-    ajv-formats: "npm:^2.1.1"
-    atomically: "npm:^2.0.0"
-    debounce-fn: "npm:^5.1.2"
-    dot-prop: "npm:^7.2.0"
-    env-paths: "npm:^3.0.0"
-    json-schema-typed: "npm:^8.0.1"
-    semver: "npm:^7.3.8"
-  checksum: 10c0/e19051543f15a90ae2d16de4c7a1fabef586e75970a30de8623d2a9ca2798ce20edc981229653e6432e71b52eba7dc8285ff22895d542b4ef6ed5a1d86169557
   languageName: node
   linkType: hard
 
@@ -3765,15 +3560,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debounce-fn@npm:^5.1.2":
-  version: 5.1.2
-  resolution: "debounce-fn@npm:5.1.2"
-  dependencies:
-    mimic-fn: "npm:^4.0.0"
-  checksum: 10c0/57358649f71823e25efd55b6cfee89cb5e07cbe37bef5efa7d2732c727d3fca33ee68ad5f8ce4777e340bcb92acddd3356b95ae96e38803708a48c69fcb92731
-  languageName: node
-  linkType: hard
-
 "debounce-fn@npm:^6.0.0":
   version: 6.0.0
   resolution: "debounce-fn@npm:6.0.0"
@@ -3908,15 +3694,6 @@ __metadata:
   dependencies:
     type-fest: "npm:^5.0.0"
   checksum: 10c0/171de909a3a06b524dcfc67b29d4e218784f7ceb79fe6d4dbef2c0cddee0eb1ac857faad4535ff3a55c947feb01dc99e695b68ea23079d2088955006e5f503cf
-  languageName: node
-  linkType: hard
-
-"dot-prop@npm:^7.2.0":
-  version: 7.2.0
-  resolution: "dot-prop@npm:7.2.0"
-  dependencies:
-    type-fest: "npm:^2.11.2"
-  checksum: 10c0/2621702a01e7a47730e3a8e2938a406afc79b62fbb77bd1394e786ff13776673904bf0a4fc6b812eb9849ec71034e9fc1019a9e0bbe91f84010d8a8088cd41a9
   languageName: node
   linkType: hard
 
@@ -4320,16 +4097,6 @@ __metadata:
     "@fast-csv/format": "npm:4.3.5"
     "@fast-csv/parse": "npm:4.3.6"
   checksum: 10c0/45118395a75dbb4fb3a074ee76f03abefe8414accbde6613ec3f326c3fef7098b8dc6297de65b6f15755f7520079aac58249cc939010033285161af8b1e007c9
-  languageName: node
-  linkType: hard
-
-"fast-csv@npm:^5.0.5":
-  version: 5.0.8
-  resolution: "fast-csv@npm:5.0.8"
-  dependencies:
-    "@fast-csv/format": "npm:5.0.8"
-    "@fast-csv/parse": "npm:5.0.8"
-  checksum: 10c0/adb8852bce1bd8136ab259aae235966ba2f7bc3a92de826757da6fad896c76a62c9dafab4f26e8ff56468fd1da62da4038f56331e793d4ff9646c373435b1dab
   languageName: node
   linkType: hard
 
@@ -4985,15 +4752,6 @@ __metadata:
   bin:
     is-docker: cli.js
   checksum: 10c0/d2c4f8e6d3e34df75a5defd44991b6068afad4835bb783b902fa12d13ebdb8f41b2a199dcb0b5ed2cb78bfee9e4c0bbdb69c2d9646f4106464674d3e697a5856
-  languageName: node
-  linkType: hard
-
-"is-docker@npm:^4.0.0":
-  version: 4.0.0
-  resolution: "is-docker@npm:4.0.0"
-  bin:
-    is-docker: cli.js
-  checksum: 10c0/4ee05c305b545422b172cab17f42900b940a5fa77820380d3244784fde69279d6881305f249b3b7fa2e261c2294804100548f5638880842e5b43df72cec29087
   languageName: node
   linkType: hard
 
@@ -5688,13 +5446,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mimic-fn@npm:^4.0.0":
-  version: 4.0.0
-  resolution: "mimic-fn@npm:4.0.0"
-  checksum: 10c0/de9cc32be9996fd941e512248338e43407f63f6d497abe8441fa33447d922e927de54d4cc3c1a3c6d652857acd770389d5a3823f311a744132760ce2be15ccbf
-  languageName: node
-  linkType: hard
-
 "mimic-function@npm:^5.0.0":
   version: 5.0.1
   resolution: "mimic-function@npm:5.0.1"
@@ -5826,13 +5577,6 @@ __metadata:
   bin:
     node-gyp: bin/node-gyp.js
   checksum: 10c0/c6693e52e0e111b21f5cd8ff303b41b51f40338adcc79ac5c6a02399eba7039d50dc816dcafcc485870291a641f7cb75db8887a9bdd0de537fe635a3a81cba5b
-  languageName: node
-  linkType: hard
-
-"node-machine-id@npm:^1.1.12":
-  version: 1.1.12
-  resolution: "node-machine-id@npm:1.1.12"
-  checksum: 10c0/ab2fea5f75a6f1ce3c76c5e0ae3903b631230e0a99b003d176568fff8ddbdf7b2943be96cd8d220c497ca0f6149411831f8a450601929f326781cb1b59bab7f8
   languageName: node
   linkType: hard
 
@@ -6987,7 +6731,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^7.3.5, semver@npm:^7.3.8, semver@npm:^7.7.2":
+"semver@npm:^7.3.5, semver@npm:^7.7.2":
   version: 7.8.6
   resolution: "semver@npm:7.8.6"
   bin:
@@ -7412,7 +7156,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tslib@npm:^2.0.0, tslib@npm:^2.1.0, tslib@npm:^2.4.0, tslib@npm:^2.4.1, tslib@npm:^2.8.1":
+"tslib@npm:^2.0.0, tslib@npm:^2.1.0, tslib@npm:^2.4.0, tslib@npm:^2.8.1":
   version: 2.9.1
   resolution: "tslib@npm:2.9.1"
   checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
@@ -7461,13 +7205,6 @@ __metadata:
   dependencies:
     prelude-ls: "npm:^1.2.1"
   checksum: 10c0/7b3fd0ed43891e2080bf0c5c504b418fbb3e5c7b9708d3d015037ba2e6323a28152ec163bcb65212741fa5d2022e3075ac3c76440dbd344c9035f818e8ecee58
-  languageName: node
-  linkType: hard
-
-"type-fest@npm:^2.11.2":
-  version: 2.19.0
-  resolution: "type-fest@npm:2.19.0"
-  checksum: 10c0/a5a7ecf2e654251613218c215c7493574594951c08e52ab9881c9df6a6da0aeca7528c213c622bc374b4e0cb5c443aa3ab758da4e3c959783ce884c3194e12cb
   languageName: node
   linkType: hard
 

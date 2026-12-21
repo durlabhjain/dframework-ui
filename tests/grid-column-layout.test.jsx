@@ -26,10 +26,6 @@ vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.reques
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 // A lookup column makes the columns prop rebuild once the first list response brings lookups in,
 // which is what used to wipe the restored column layout.
@@ -94,7 +90,6 @@ it('keeps a dragged column order across saving a preference and a form round tri
     await act(async () => { await new Promise(r => setTimeout(r, 60)); });
     act(() => {
         first.apiRef.current.setColumnIndex('name', 0);
-        first.apiRef.current.publishEvent('columnOrderChange', { column: first.apiRef.current.getColumn('name'), targetIndex: 0, oldIndex: 1 });
         first.apiRef.current.setColumnVisibility('statusId', false);
         first.apiRef.current.setColumnWidth('name', 320);
         first.apiRef.current.setPinnedColumns({ left: ['name'], right: [] });
@@ -161,7 +156,6 @@ it('keeps a resized column width across the rebuild', async () => {
     await act(async () => { await new Promise(r => setTimeout(r, 60)); });
     act(() => {
         apiRef.current.setColumnWidth('name', 320);
-        apiRef.current.publishEvent('columnWidthChange', { colDef: apiRef.current.getColumn('name'), width: 320 });
     });
     // A later fetch brings a new lookup key, rebuilding the column objects.
     mocks.getList.mockResolvedValue({ records: [], recordCount: 100, lookups: { Status: [], Kind: [] } });

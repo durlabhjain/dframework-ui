@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { StandaloneGrid } from './TanStackGrid';
+import { useMemo, useRef, useState } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -7,7 +8,6 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import AddIcon from '@mui/icons-material/Add';
 import { Box, Button, Checkbox, FormControlLabel, Grid, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Stack, TextField, Typography, Tooltip, ListItemIcon } from '@mui/material';
-import { DataGridPremium, GridActionsCellItem, useGridApiRef } from '@mui/x-data-grid-premium';
 import { useModelForm } from '../../hooks/useModelForm';
 import { z } from 'zod';
 import { useSnackbar } from '../SnackBar';
@@ -38,10 +38,10 @@ const paginationModel = { pageSize: 50, page: 0 };
 
 const pageSizeOptions = [5, 10, 20, 50, 100];
 
-const GridPreferences = ({ renderer: Renderer = DataGridPremium, gridRef, preferenceKey, preferences, reloadPreferences, onPreferenceChange, onResetToDefault, currentPreference, hasRestoredListState, t, tOpts }) => {
+const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, preferenceKey, preferences, reloadPreferences, onPreferenceChange, onResetToDefault, currentPreference, hasRestoredListState, t, tOpts }) => {
     const { getApiEndpoint } = useStateContext();
     const preferenceApi = getApiEndpoint("GridPreferenceManager");
-    const apiRef = useGridApiRef();
+    const apiRef = useRef(null);
     const snackbar = useSnackbar();
     const [dialogState, setDialogState] = useState(DIALOG_TYPES.NONE);
     const [menuAnchorEl, setMenuAnchorEl] = useState(null);
@@ -52,8 +52,8 @@ const GridPreferences = ({ renderer: Renderer = DataGridPremium, gridRef, prefer
         { field: "prefName", type: 'string', width: 300, headerName: t("Preference Name", tOpts), sortable: false, filterable: false },
         { field: "prefDesc", type: 'string', width: 300, headerName: t("Preference Description", tOpts), sortable: false, filterable: false },
         { field: "isDefault", type: "boolean", width: 100, headerName: t("Default", tOpts), sortable: false, filterable: false },
-        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [<GridActionsCellItem key={1} icon={<Tooltip title={actionTypes.Edit}><EditIcon /></Tooltip>} tabIndex={0} data-action={actionTypes.Edit} label={t("Edit", tOpts)} color="primary" />] },
-        { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [<GridActionsCellItem key={2} icon={<Tooltip title={actionTypes.Delete}><DeleteIcon /></Tooltip>} tabIndex={0} data-action={actionTypes.Delete} label={t("Delete", tOpts)} color="error" />] }
+        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, icon: <Tooltip title={actionTypes.Edit}><EditIcon /></Tooltip>, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
+        { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 2, icon: <Tooltip title={actionTypes.Delete}><DeleteIcon /></Tooltip>, 'data-action': actionTypes.Delete, label: t("Delete", tOpts) }] }
     ], [t, tOpts]);
 
     const validationSchema = useMemo(() =>
@@ -392,18 +392,6 @@ const GridPreferences = ({ renderer: Renderer = DataGridPremium, gridRef, prefer
                     <Grid container rowGap={2}>
                         <Grid size={12}>
                             <Renderer
-                                sx={{
-                                    "& .MuiTablePagination-selectLabel": {
-                                        marginTop: 2
-                                    },
-                                    "& .MuiTablePagination-displayedRows": {
-                                        marginTop: 2
-                                    },
-                                    "& .MuiDataGrid-columnHeader .MuiInputLabel-shrink": {
-                                        display: "none"
-                                    }
-                                }}
-                                className="pagination-fix"
                                 onCellClick={onCellClick}
                                 columns={gridColumns}
                                 pageSizeOptions={pageSizeOptions}

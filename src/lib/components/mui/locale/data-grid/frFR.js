@@ -1,6 +1,5 @@
 
 
-import * as locales from '@mui/x-data-grid-premium/locales';
 export const frFRGrid = {
     Jumptopage: 'Aller à la page',
     Go: 'Aller',
@@ -10,8 +9,4 @@ export const frFRGrid = {
         labelRowsPerPage: 'Lignes par page',
     }
 };
-const mergedLocalizationDatafrFR = {
-    ...locales['frFR'],
-    ...frFRGrid,
-};
-export default mergedLocalizationDatafrFR;
+export default frFRGrid;
