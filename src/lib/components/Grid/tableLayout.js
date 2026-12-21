@@ -14,7 +14,9 @@ export function layoutFrom(state = {}, previous = {}) {
     const { columns = {}, pinnedColumns } = state;
     const widths = { ...previous.columnSizing };
     for (const [field, dimension] of Object.entries(columns.dimensions ?? {})) {
-        if (dimension.width > 0) widths[field] = dimension.width;
+        // A column that still flexes keeps no fixed width, so it goes on filling the grid.
+        if (dimension.flex) delete widths[field];
+        else if (dimension.width > 0) widths[field] = dimension.width;
     }
     return {
         columnVisibility: columns.columnVisibilityModel ?? previous.columnVisibility ?? {},
@@ -25,17 +27,27 @@ export function layoutFrom(state = {}, previous = {}) {
 }
 
 export function columnState(table) {
-    const { columnVisibility, columnPinning } = table.getState();
+    const { columnVisibility, columnPinning, columnSizing } = table.getState();
     const columns = table.getAllLeafColumns();
     const lookup = Object.fromEntries(columns.map(column => [column.id, {
         ...column.columnDef.meta, width: column.getSize()
     }]));
-    const dimensions = Object.fromEntries(columns.map(column => [column.id, { width: column.getSize() }]));
+    const dimensions = Object.fromEntries(columns.map(column => [column.id, {
+        width: column.getSize(), flex: columnSizing[column.id] ? 0 : column.columnDef.meta.flex ?? 0
+    }]));
     return {
         columns: { columnVisibilityModel: columnVisibility, orderedFields: columns.map(column => column.id), dimensions },
         pinnedColumns: columnPinning,
         lookup
     };
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+// Default sort: empty values first, numbers, dates and booleans by value, text by natural order.
+export function compareValues(a, b) {
+    if (a == null || b == null) return (a != null) - (b != null);
+    if (typeof a === 'string' || typeof b === 'string') return collator.compare(String(a), String(b));
+    return (a > b) - (a < b);
 }
 
 export function cellValue(column, row, apiRef) {

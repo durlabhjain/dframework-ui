@@ -8,7 +8,7 @@ import { resolveFilterOperators as operatorsFor } from './filterOperators';
 import { ColumnControls, FilterPanel, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
 import useTableApi from './useTableApi';
-import { cellValue, filterRows, layoutFrom } from './tableLayout';
+import { cellValue, compareValues, filterRows, layoutFrom } from './tableLayout';
 
 const rowHeight = 38;
 const cellStyle = { padding: 'calc(var(--mantine-spacing-xs) * .75) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
@@ -89,7 +89,7 @@ function TableView(props) {
         enableHiding: column.hideable !== false && column.hidable !== false,
         enablePinning: column.pinnable !== false, enableResizing: column.resizable !== false,
         sortingFn: column.sortComparator ? (a, b, field) => column.sortComparator(a.getValue(field), b.getValue(field))
-            : column.type === 'number' ? 'basic' : 'alphanumeric'
+            : (a, b, field) => compareValues(a.getValue(field), b.getValue(field))
         }));
     }, [columns, apiRef, extraWidth, layout.columnSizing, layout.columnVisibility, viewportWidth]);
     // Place newly configured columns at their model position without losing saved ordering.
@@ -110,14 +110,14 @@ function TableView(props) {
         if (scroll.current) scroll.current.scrollTop = 0;
     };
     const firstPage = () => navigate({ page: 0, pageSize });
+    const sorting = useMemo(() => sortModel.map(item => ({ id: item.field, desc: item.sort === 'desc' })), [sortModel]);
     // oxlint-disable-next-line react/incompatible-library
     const table = useReactTable({
         data, columns: definitions, getRowId: row => String(getRowId(row)), getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(),
         manualSorting: sortingMode === 'server', manualPagination: server || !pagination, autoResetPageIndex: false,
         rowCount: server ? rowCount : data.length, sortDescFirst: false,
-        state: { ...layout, columnOrder, pagination: { pageIndex: page, pageSize },
-            sorting: sortModel.map(item => ({ id: item.field, desc: item.sort === 'desc' })) },
+        state: { ...layout, columnOrder, pagination: { pageIndex: page, pageSize }, sorting },
         onSortingChange: updater => {
             const next = functionalUpdate(updater, table.getState().sorting);
             onSortModelChange(next.map(item => ({ field: item.id, sort: item.desc ? 'desc' : 'asc' })));
@@ -167,8 +167,9 @@ function TableView(props) {
     const total = server ? (rowCount ?? 0) : roots.length;
     const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
     useEffect(() => {
-        if (pagination && !server && page > lastPage) onPaginationModelChange({ page: lastPage, pageSize });
-    }, [pagination, server, lastPage, page, pageSize, onPaginationModelChange]);
+        // Rows are still loading while the total is 0; keep a restored page until they arrive.
+        if (pagination && !server && !loading && total > 0 && page > lastPage) onPaginationModelChange({ page: lastPage, pageSize });
+    }, [pagination, server, loading, total, lastPage, page, pageSize, onPaginationModelChange]);
     const paramsFor = record => ({ rowNode: nodes.get(record.id), id: getRowId(record.original), row: record.original, columns, api });
     const selectable = record => !record.group && props.rowSelection !== false && isRowSelectable?.(paramsFor(record)) !== false;
     const select = (items, checked) => {
