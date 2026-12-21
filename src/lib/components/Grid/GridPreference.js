@@ -171,29 +171,16 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
         validateOnBlur: true
     });
 
-    // Memoize locale text used by the DataGrid to avoid recreating the object on every render
+    // Memoized so the grid does not get a new object on every render
     const localeText = useMemo(() => ({
         noRowsLabel: t("No rows", tOpts),
-        columnMenuManageColumns: t('Manage columns', tOpts),
-        columnMenuHideColumn: t('Hide column', tOpts),
-        pinToLeft: t('Pin to left', tOpts),
-        pinToRight: t('Pin to right', tOpts),
-        columnMenuLabel: t('Menu', tOpts),
-        filterPanelRemoveAll: t('Remove all', tOpts),
-        columnsPanelTextFieldLabel: t('Find column', tOpts),
-        columnsPanelTextFieldPlaceholder: t('Column title', tOpts),
-        columnsPanelShowAllButton: t('Show all', tOpts),
-        columnsPanelHideAllButton: t('Hide all', tOpts),
-        booleanCellTrueLabel: t('Yes', tOpts),
-        toolbarColumnsLabel: t('Select columns', tOpts),
-        toolbarExportLabel: t('Export', tOpts),
-        booleanCellFalseLabel: t('No', tOpts),
+        noColumnsOverlayLabel: t('No columns', tOpts),
         paginationRowsPerPage: t('Rows per page', tOpts),
-        paginationDisplayedRows: ({ from, to, count }) => `${from}–${to} ${t('of', tOpts)} ${count}`,
-        toolbarQuickFilterLabel: t('Search', tOpts),
-        columnsManagementSearchTitle: t('Search', tOpts),
-        columnsManagementNoColumns: t('No columns', tOpts)
+        paginationDisplayedRows: ({ from, to, count }) => `${from}–${to} ${t('of', tOpts)} ${count}`
     }), [t, tOpts]);
+    const dialogTitle = dialogState === DIALOG_TYPES.ADD ? t('Add Preference', tOpts)
+        : dialogState === DIALOG_TYPES.MANAGE ? t('Manage Preferences', tOpts)
+            : dialogState === DIALOG_TYPES.EDIT ? `${t('Edit', tOpts)} ${t('Preference', tOpts)}` : '';
 
     const isManageDialog = dialogState === DIALOG_TYPES.MANAGE;
     const isFormDialog = dialogState === DIALOG_TYPES.ADD || dialogState === DIALOG_TYPES.EDIT;
@@ -220,7 +207,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
                 </Button>
             } />
             <AppModal open={dialogState !== DIALOG_TYPES.NONE} onClose={handleDialogClose} withCloseButton={false}
-                title={dialogState + ' ' + t(isManageDialog ? 'Preferences' : 'Preference', tOpts)} size={isManageDialog ? 900 : 600}>
+                title={dialogTitle} size={isManageDialog ? 900 : 600}>
                 {isFormDialog && <form onSubmit={form.handleSubmit}>
                     <Stack>
                         <TextInput name="prefName" label={t('Preference Name', tOpts)} withAsterisk data-autofocus
@@ -237,7 +224,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
                 {isManageDialog && <>
                     <Renderer onCellClick={onCellClick} columns={gridColumns} rows={preferences} getRowId={row => row.prefId}
                         pageSizeOptions={pageSizeOptions} pagination apiRef={apiRef} disableRowSelectionOnClick
-                        initialState={{ pagination: { paginationModel } }} localeText={localeText} />
+                        initialState={{ pagination: { paginationModel } }} localeText={localeText} tTranslate={t} tOpts={tOpts} />
                     <Group justify="end" mt="md">
                         <Button variant="default" leftSection={<IconX size={16} />} onClick={handleDialogClose}>{t('Close', tOpts)}</Button>
                     </Group>

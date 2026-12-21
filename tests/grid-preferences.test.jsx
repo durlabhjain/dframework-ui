@@ -301,6 +301,25 @@ it('renaming the active preference updates its label without reapplying the defa
     expect(apiRef.current.getColumn('id').width).toBe(225);
 });
 
+it('translates the preference dialog titles and the pager of its grid', async () => {
+    const tTranslate = mocks.translation.tTranslate;
+    mocks.translation.tTranslate = text => `[${text}]`;
+    try {
+        mount();
+        await ready();
+        fireEvent.click(screen.getByRole('button', { name: /Preferences/ }));
+        fireEvent.click(await screen.findByText('[Manage Preferences]'));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.textContent).toContain('[Manage Preferences]');
+        expect(within(dialog).getByRole('button', { name: '[Go]' })).toBeTruthy();
+        expect(within(dialog).getByLabelText('[Rows per page]')).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole('button', { name: '[Edit]' }));
+        await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('[Edit] [Preference]'));
+    } finally {
+        mocks.translation.tTranslate = tTranslate;
+    }
+});
+
 it('deleting the active preference uses prefId and clears its label without changing the layout', async () => {
     const { apiRef } = mount();
     await ready();
@@ -438,16 +457,53 @@ it.each([['TanStack', TanStackGrid]])('coalesces refresh and preserves paging an
 it.each([
     ['static rows', {}, { staticData: [{ id: 1, name: 'Local' }] }],
     ['local sorting and filtering', { localSortAndFilter: true }, {}]
-])('omits browser downloads for %s even with export permissions', async (_mode, overrides, gridProps) => {
+])('offers only the browser CSV download for %s', async (_mode, overrides, gridProps) => {
     const { apiRef } = mount({
         overrides: { ...overrides, preferenceId: undefined, permissions: { ...model.permissions, export: true }, pivotApi: '/pivot' },
         gridProps
     });
     await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
-    expect(screen.queryByText(/^(CSV|Excel|Excel With Pivot|HTML|XML|JSON)$/)).toBeNull();
-    expect(apiRef.current).not.toHaveProperty('exportDataAsCsv');
+    expect(screen.getByText('CSV')).toBeTruthy();
+    expect(screen.queryByText(/^(Excel|Excel With Pivot|HTML|XML|JSON)$/)).toBeNull();
     expect(apiRef.current).not.toHaveProperty('exportDataAsExcel');
-    expect(apiRef.current.exportState().columns.orderedFields).toContain('name');
+});
+
+it('downloads the filtered and sorted rows and the visible columns of a static grid as CSV', async () => {
+    const blobs = [];
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { blobs.push(blob); return 'blob:grid'; });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => { });
+    const downloads = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { downloads.push(this.download); });
+    const { apiRef } = mount({
+        overrides: { preferenceId: undefined, permissions: { ...model.permissions, export: true },
+            columns: [{ field: 'id', type: 'number' }, { field: 'name', label: 'Name', type: 'string' },
+                { field: 'share', label: 'Share', type: 'percentage' }, { field: 'secret', type: 'string', exportable: false }] },
+        gridProps: { staticData: [
+            { id: 1, name: 'Pear, "ripe"', share: 12.34, secret: 'x' }, { id: 2, name: '=SUM(A1)', share: -5, secret: 'x' },
+            { id: 3, name: 'Apple', share: null, secret: 'x' }, { id: 4, name: 'Zucchini', share: 1, secret: 'x' }] }
+    });
+    await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
+    act(() => {
+        apiRef.current.setColumnVisibility('id', false);
+        apiRef.current.setSortModel([{ field: 'name', sort: 'asc' }]);
+        apiRef.current.setFilterModel({ items: [{ field: 'name', operator: 'doesNotContain', value: 'zucc' }] });
+    });
+    await waitFor(() => expect(apiRef.current.getSortedRowIds()).toEqual([2, 3, 1]));
+    fireEvent.click(screen.getByText('CSV'));
+    expect(mocks.getList).not.toHaveBeenCalled();
+    expect(downloads).toEqual(['Items.csv']);
+    const bytes = new Uint8Array(await new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsArrayBuffer(blobs[0]);
+    }));
+    expect(Array.from(bytes.subarray(0, 3))).toEqual([0xEF, 0xBB, 0xBF]);
+    expect(new TextDecoder().decode(bytes.slice(3))).toBe(
+        ['Name,Share', "'=SUM(A1),-5.0%", 'Apple,', '"Pear, ""ripe""",12.3%'].join('\r\n'));
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:grid'));
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+    click.mockRestore();
 });
 
 it('routes pivot exports to the server with template, configuration and active parameters', async () => {

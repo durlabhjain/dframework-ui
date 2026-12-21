@@ -1,4 +1,5 @@
 import { IconGridDots as GridOn, IconCode as Code, IconWorld as Language, IconTable as TableChart, IconBraces as DataObjectIcon } from '@tabler/icons-react';
+import { cellValue, displayValue } from './tableLayout';
 
 // Helper to convert default sort string to array
 export const convertDefaultSort = (defaultSort, constants, sortRegex) => {
@@ -50,6 +51,38 @@ export const CustomExportButton = ({ exportFormats, customExportOptions, renderM
 
     if (exportItems.length === 0) return null;
     return renderMenu(exportItems);
+};
+
+const csvCell = value => {
+    const text = value == null ? '' : String(value);
+    return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+// CSV of the given rows as the grid shows them: column titles, formatted values and option labels.
+// Starts with a byte order mark so spreadsheets read it as UTF-8. Text a spreadsheet would run as a
+// formula gets a leading apostrophe; numbers and dates are left alone.
+export const buildCsv = ({ columns, rows, apiRef }) => {
+    const lines = [columns.map(column => csvCell(column.headerName ?? column.field))];
+    for (const row of rows) {
+        lines.push(columns.map(column => {
+            const value = cellValue(column, row, apiRef);
+            const shown = displayValue(column, value, row, apiRef);
+            return csvCell(typeof value === 'string' && /^[=+\-@\t\r]/.test(shown) ? `'${shown}` : shown);
+        }));
+    }
+    return '\uFEFF' + lines.map(line => line.join(',')).join('\r\n');
+};
+
+export const downloadText = (fileName, text, type = 'text/csv;charset=utf-8') => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // The download reads the URL after the click returns.
+    setTimeout(() => URL.revokeObjectURL(url), 100);
 };
 
 // Get default operator based on column type

@@ -1,10 +1,8 @@
-import { toIntegerFilterValue } from './integerFilterValue';
-
+// Whole-number columns are narrowed once, by their filter inputs (withIntegerFilterValues).
 export function parseFilterValue(column, value) {
     if (Array.isArray(value)) return value.map(item => parseFilterValue(column, item)).filter(item => item != null);
     if (column.type !== 'number' || value == null) return value;
     if (typeof value === 'string' && !value.trim()) return undefined;
-    if (column.precision === 0) return toIntegerFilterValue(value);
     const number = Number(value);
     return Number.isFinite(number) ? number : undefined;
 }
@@ -53,6 +51,22 @@ export function compareValues(a, b) {
 export function cellValue(column, row, apiRef) {
     const raw = row[column.field];
     return column.valueGetter ? column.valueGetter(raw, row, column, apiRef) : raw;
+}
+
+export const optionKey = option => option?.value ?? option?.LookupId ?? option;
+export const optionLabel = option => option?.label ?? option?.DisplayValue ?? String(optionKey(option));
+export function columnOptions(column, params) {
+    const options = typeof column.valueOptions === 'function' ? column.valueOptions({ field: column.field, ...params }) : column.valueOptions;
+    return Array.isArray(options) ? options : [];
+}
+
+// Text shown for a value outside a cell: the column formatter, else the label of its option.
+export function displayValue(column, value, row, apiRef) {
+    if (value == null) return '';
+    if (column.valueFormatter) return column.valueFormatter(value, row, column, apiRef) ?? '';
+    const option = columnOptions(column, { row }).find(item => String(optionKey(item)) === String(value));
+    if (option !== undefined) return optionLabel(option);
+    return value instanceof Date ? value.toISOString() : value;
 }
 
 export function filterRows(props) {

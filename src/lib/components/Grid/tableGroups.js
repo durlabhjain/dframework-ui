@@ -28,6 +28,9 @@ export function aggregateValues(records, model, functions, columns) {
     return result;
 }
 
+// Equal dates and equal objects are one group: bucket on a primitive, never on object identity.
+const groupKey = value => value instanceof Date ? value.getTime() : typeof value === 'object' ? JSON.stringify(value) : value;
+
 function localGroups(records, options, path = []) {
     const field = options.fields[path.length];
     if (!field && !options.treePath) return records;
@@ -40,17 +43,18 @@ function localGroups(records, options, path = []) {
             ordered.push(record);
             continue;
         }
-        if (!buckets.has(value)) {
-            const group = { field, value, members: [] };
-            buckets.set(value, group);
+        const key = groupKey(value);
+        if (!buckets.has(key)) {
+            const group = { field, key, value, members: [] };
+            buckets.set(key, group);
             ordered.push(group);
         }
-        buckets.get(value).members.push(record);
+        buckets.get(key).members.push(record);
     }
     return ordered.map(entry => {
         if (!entry.members) return entry;
-        const { value, members } = entry;
-        const next = [...path, [field, value]];
+        const { key, value, members } = entry;
+        const next = [...path, [field, key]];
         return { id: JSON.stringify(next), group: true, depth: path.length, value, field,
             count: members.length, summary: aggregateValues(members, options.model, options.functions, options.columns),
             children: localGroups(members, options, next) };

@@ -21,7 +21,7 @@ import useGridPreferences, { parsePreferenceState } from './useGridPreferences';
 import utils from '../utils';
 import { getModelPermissions, getRecordAccess } from '../permissions';
 import { useModelTranslation } from '../../hooks/useModelTranslation';
-import { convertDefaultSort, areEqual, getDefaultOperator, clampSplitHeight } from './helper';
+import { convertDefaultSort, areEqual, getDefaultOperator, clampSplitHeight, buildCsv, downloadText } from './helper';
 import { ERROR_CODES, SERVER_LIMIT_CODES, resolveLimitMessage } from '../../errors';
 import RemoteSelectField from '../Form/fields/remoteSelectField.js';
 import { useChangedDeps } from '../../hooks/useChangedDeps';
@@ -79,7 +79,7 @@ const NUMERIC_COLUMN_TYPES = ['number', 'decimal', 'currency', 'percentage'];
 const CHILD_GRIDS_FILL_STYLE = Object.freeze({ height: '100%', overflowY: 'auto' });
 // Default assumes an ~88px app header at the viewport top; override via the childGridsContainerHeight prop or model option.
 const CHILD_GRIDS_CONTAINER_HEIGHT = 'calc(100vh - 88px)';
-// Floor for the child panel when the splitter is dragged all the way down: one MUI tab strip, so the
+// Floor for the child panel when the splitter is dragged all the way down: one tab strip, so the
 // relation tabs stay visible (and draggable back open) at every position.
 const CHILD_GRIDS_MIN_HEIGHT = 48;
 // Floor for the parent grid when the splitter is dragged all the way up - toolbar plus column headers.
@@ -101,8 +101,10 @@ const EMPTY_FILTER_MODEL = Object.freeze({
 // Stable pagination used when localSortAndFilter is enabled: always request page 0
 // with a large pageSize so the backend returns all rows in one call.
 const LOCAL_MODE_PAGINATION_MODEL = Object.freeze({ page: 0, pageSize: exportPageSize });
-// Stable empty default for model.customActions - a fresh [] every render would bust the gridColumns memo chain and reset MUI's column order on each re-render.
+// Stable empty default for model.customActions - a fresh [] every render would bust the gridColumns memo chain on each re-render.
 const EMPTY_ACTIONS = Object.freeze([]);
+// Module-level so the renderer's filtered rows are not recomputed whenever the toolbar props change.
+const resolveColumnFilterOperators = column => resolveFilterOperators({ column, overrides: column });
 
 
 const normalizeStaticData = (staticData) => {
@@ -234,7 +236,7 @@ const GridBase = memo(({
     const [data, setData] = useState(() => normalizedStaticData || { recordCount: 0, records: null, lookups: {} });
     const forAssignment = !!onAssignChange;
     const rowsSelected = showRowsSelected;
-    // rowSelectionModel uses object format with type ('include'/'exclude') and ids (Set)
+    // rowSelectionModel is { type: 'include', ids: Set }
     const [rowSelectionModel, setRowSelectionModel] = useState(() => listStateSnapshot?.rowSelectionModel
         ? { type: listStateSnapshot.rowSelectionModel.type, ids: new Set(listStateSnapshot.rowSelectionModel.ids) }
         : { type: 'include', ids: new Set() });
@@ -362,7 +364,7 @@ const GridBase = memo(({
     }, []);
 
     const showAddIcon = model.showAddIcon === true;
-    const { stateData, formatDate, getApiEndpoint, buildUrl, setPageTitle } = useStateContext();
+    const { stateData, formatDate, getApiEndpoint, buildUrl, setPageTitle, systemDateTimeFormat } = useStateContext();
     const [isLoading, setIsLoading] = useState(false);
     const effectivePermissions = useMemo(() => ({ ...constants.permissions, ...model.permissions, ...permissions }), [model.permissions, permissions]);
     const emptyIsAnyOfOperatorFilters = EMPTY_IS_ANY_OF_OPERATOR_FILTERS;
@@ -371,7 +373,7 @@ const GridBase = memo(({
     const modelPermissions = getModelPermissions({ userData, model, permissions, readOnly: isReadOnly });
     const { canAdd, canEdit, canDelete, canCopy } = modelPermissions;
     const { canOpen: canOpenRecord } = getRecordAccess({ permissions: modelPermissions });
-    const { addUrlParamKey, searchParamKey, hideBreadcrumb = false, tableName, showHistory = true, hideBreadcrumbInGrid = false, breadcrumbColor, disablePivoting = false, columnHeaderHeight = 70, disablePagination = false, showToolbar = true } = model;
+    const { addUrlParamKey, searchParamKey, hideBreadcrumb = false, tableName, showHistory = true, hideBreadcrumbInGrid = false, breadcrumbColor, columnHeaderHeight = 70, disablePagination = false, showToolbar = true } = model;
     const gridTitle = model.gridTitle || model.title;
     const preferenceApi = getApiEndpoint("GridPreferenceManager");
     const preferenceKey = preferenceApi ? (model.preferenceId || model.module?.preferenceId) : null;
@@ -589,7 +591,7 @@ const GridBase = memo(({
             type: "number",
             align: 'right',
             filterOperators: [...getGridNumericOperators()].filter(op => !['!='].includes(op.value)),
-            "valueFormatter": ({ value }) => {
+            "valueFormatter": (value) => {
                 if (value == null) return '';
                 const numericValue = Number(value);
                 return !isNaN(numericValue) ? `${numericValue.toFixed(1)}%` : '';
@@ -599,7 +601,7 @@ const GridBase = memo(({
             type: "number",
             align: 'right',
             filterOperators: [...getGridNumericOperators()].filter(op => !['!='].includes(op.value)),
-            "valueFormatter": ({ value }) => {
+            "valueFormatter": (value) => {
                 if (value == null) return '';
                 const symbol = currencySymbol || '';
                 return symbol ? `${symbol}${value}` : String(value);
@@ -751,9 +753,7 @@ const GridBase = memo(({
     // Derive a stable string from the loaded lookup names. Recomputes whenever the
     // set of lookup keys changes (e.g. after the first data fetch or when new lookups
     // are introduced), causing the gridColumns useMemo below to produce new column
-    // object references. TanStack Table's GridFilterInputSingleSelect then sees a new
-    // resolvedColumn and re-evaluates its memoized currentValueOptions with the fresh
-    // lookup data, ensuring header-filter selections are applied correctly.
+    // object references, so cells, filters and editors read the fresh lookup data.
     const lookupKeys = useMemo(() => {
         const lookups = data?.lookups || {};
         return Object.keys(lookups).sort().join(',');
@@ -869,18 +869,14 @@ const GridBase = memo(({
         // eslint-disable-next-line react-hooks/exhaustive-deps -- translate isn't read directly but its change must trigger recompute
     }, [columns, model, parent, dynamicColumns, translate, groupingModel, enableRowDetailPanel, gridActionConfig.length, clientRowGroupingEnabled, canOpenFromCell, getActions, gridColumnTypes, lookupOptions, tOpts, tTranslate]);
 
-    // Shallow-copy columns when lookups change so TanStack Table's GridFilterInputSingleSelect
-    // sees new column object references and re-evaluates its memoized currentValueOptions.
+    // Shallow-copy columns when lookups change so the renderer sees new column references and re-reads their options.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lookupKeys isn't read directly but its change must trigger new column references
     const gridColumns = useMemo(() => stableGridColumns.map(col => ({ ...col })), [stableGridColumns, lookupKeys]);
 
     const groupingColDef = useMemo(() => {
         if (!serverGroupField) return undefined;
         const groupedColumn = gridColumns.find(col => col.field === serverGroupField);
-        return {
-            headerName: groupedColumn?.headerName || serverGroupField,
-            valueGetter: (value, row) => (row.__isGroupRow ? row[serverGroupField] : ''),
-        };
+        return { headerName: groupedColumn?.headerName || serverGroupField };
     }, [serverGroupField, gridColumns]);
     // Stable slice of column properties that affect the API request only (what buildRequestData reads).
     // Isolates fetchData from render-only changes like headerName, renderCell, filterOperators, etc.
@@ -1336,31 +1332,10 @@ const GridBase = memo(({
         setFilterModel({ ...constants.gridFilterModel });
     }, [filterModel]);
 
-    /**
-     * Gets the selected row IDs from the grid based on the current selection state.
-     * Handles both 'include' (selected rows) and 'exclude' (all rows except excluded) selection types.
-     * @returns {Array} Array of selected row IDs
-     */
-    const getSelectedRowIds = useCallback((selectionModel) => {
-        const selection = selectionModel || apiRef.current?.state?.rowSelection || { type: 'include', ids: new Set() };
-        const allRowIds = apiRef.current ? apiRef.current.getAllRowIds() : [];
-        if (selection.type === 'include') {
-            return Array.from(selection.ids || []);
-        }
-        // exclude = all rows except excluded
-        return allRowIds.filter(id => !(selection.ids || new Set()).has(id));
-    }, [apiRef]);
-
     const handleRowSelectionModelChange = useCallback((selectionModel) => {
-        let normalizedModel = selectionModel;
-        if (selectionModel.type === 'exclude') {
-            const selectedIds = getSelectedRowIds(selectionModel);
-            normalizedModel = { type: 'include', ids: new Set(selectedIds) };
-        }
-        setRowSelectionModel(normalizedModel);
-        onRowSelectionModelChangeProp?.(normalizedModel);
-    }, [getSelectedRowIds, onRowSelectionModelChangeProp]);
-    
+        setRowSelectionModel(selectionModel);
+        onRowSelectionModelChangeProp?.(selectionModel);
+    }, [onRowSelectionModelChangeProp]);
 
     const updateAssignment = useCallback(({ unassign, assign }) => {
         const assignedValues = Array.isArray(selected) ? selected : (selected ? selected.split(',') : []);
@@ -1467,6 +1442,26 @@ const GridBase = memo(({
         });
     }, [data?.recordCount, data?.maxRecordsLengthForExport, model.maxExportRecords, translate, apiRef, gridColumns, snackbar, fetchData, tTranslate, tOpts]);
 
+    // Rows that live in the browser (static data, localSortAndFilter) have no server export:
+    // write the filtered and sorted rows and the visible columns to CSV here.
+    const handleLocalExport = useCallback(() => {
+        const api = apiRef.current;
+        const columns = api.getVisibleColumns().filter(col => col.exportable !== false && col.type !== constants.actions
+            && col.type !== 'selection' && !gridGroupByColumnName.includes(col.field));
+        if (columns.length === 0) {
+            snackbar.showMessage(tTranslate('You cannot export while all columns are hidden... please show at least 1 column before exporting', tOpts));
+            return;
+        }
+        const rows = api.getSortedRowIds().map(rowId => api.getRow(rowId));
+        const name = String(tTranslate(title || gridTitle || 'export', tOpts)).replace(/[\\/:*?"<>|]/g, '_');
+        downloadText(`${name}.csv`, buildCsv({ columns, rows, apiRef }));
+    }, [apiRef, snackbar, tTranslate, tOpts, title, gridTitle]);
+    const hasLocalRows = hasStaticData || localSortAndFilter;
+    const dateFormats = useMemo(() => ({
+        date: systemDateTimeFormat?.(true, false, stateData.dateTime),
+        dateTime: systemDateTimeFormat?.(false, false, stateData.dateTime)
+    }), [systemDateTimeFormat, stateData.dateTime]);
+
     useEffect(() => {
         fetchData();
     }, [fetchData, refreshKey]);
@@ -1556,8 +1551,8 @@ const GridBase = memo(({
                 }
                 return { ...item };
             }
-            // undefined, not null: MUI's number-column valueParser reads null as 0, which applies a
-            // live "= 0" filter and empties a client-filtered grid before any value is typed.
+            // undefined, not null: Number(null) is 0, which would apply a live "= 0" filter and
+            // empty a client-filtered grid before any value is typed.
             return { ...item, value: isNumber ? undefined : value };
         });
         const filteredItems = updatedItems.filter(item => !(item.operator === 'isAnyOf' && Array.isArray(item.value) && item.value.length === 0));
@@ -1603,59 +1598,30 @@ const GridBase = memo(({
         return null;
     }, [model, fetchData, tTranslate, tOpts]);
 
+    // Only the keys the renderer reads.
     const localeText =
         useMemo(() => ({
             filterValueTrue: tTranslate('Yes', tOpts),
             filterValueFalse: tTranslate('No', tOpts),
             noRowsLabel: tTranslate('No data', tOpts),
+            noColumnsOverlayLabel: tTranslate('No columns', tOpts),
             footerTotalRows: `${tTranslate('Total rows', tOpts)}:`,
-            pagination: {
-                labelRowsPerPage: tTranslate('Rows per page', tOpts),
-                labelDisplayedRows: ({ from, to, count }) => `${from}–${to} ${tTranslate('of', tOpts)} ${count}`,
+            footerRowSelected: (count) => {
+                const key = count === 1 ? 'item selected' : 'items selected';
+                return `${count.toLocaleString()} ${tTranslate(key, tOpts)}`;
             },
-            toolbarQuickFilterPlaceholder: tTranslate(model?.searchPlaceholder || 'Search...', tOpts),
-            toolbarColumns: tTranslate('Columns', tOpts),
-            toolbarFilters: tTranslate('Filters', tOpts),
+            paginationRowsPerPage: tTranslate('Rows per page', tOpts),
+            paginationDisplayedRows: ({ from, to, count }) => `${from}–${to} ${tTranslate('of', tOpts)} ${count}`,
             toolbarExport: tTranslate('Export', tOpts),
+            columnsPanelTextFieldLabel: tTranslate('Find column', tOpts),
+            columnsPanelHideAllButton: tTranslate('Hide all', tOpts),
+            columnsPanelShowAllButton: tTranslate('Show all', tOpts),
             filterPanelAddFilter: tTranslate('Add filter', tOpts),
-            filterPanelRemoveAll: tTranslate('Remove all', tOpts),
             filterPanelDeleteIconLabel: tTranslate('Delete', tOpts),
             filterPanelColumns: tTranslate('Columns', tOpts),
             filterPanelOperator: tTranslate('Operator', tOpts),
-            filterPanelValue: tTranslate('Value', tOpts),
-            filterPanelInputLabel: tTranslate('Value', tOpts),
-            filterPanelInputPlaceholder: tTranslate('Filter value', tOpts),
-            columnMenuLabel: tTranslate('Menu', tOpts),
-            columnMenuShowColumns: tTranslate('Show columns', tOpts),
-            columnMenuManageColumns: tTranslate('Manage columns', tOpts),
-            columnMenuFilter: tTranslate('Filter', tOpts),
-            columnMenuHideColumn: tTranslate('Hide column', tOpts),
-            columnMenuManagePivot: tTranslate('Manage pivot', tOpts),
-            toolbarColumnsLabel: tTranslate('Select columns', tOpts),
-            toolbarExportLabel: tTranslate('Export', tOpts),
-            pivotDragToColumns: tTranslate('Drag here to pivot by', tOpts),
-            pivotDragToRows: tTranslate('Drag here to group by', tOpts),
-            pivotDragToValues: tTranslate('Drag here to create values', tOpts),
-            pivotColumns: tTranslate('Pivot columns', tOpts),
-            pivotRows: tTranslate('Row groups', tOpts),
-            pivotValues: tTranslate('Values', tOpts),
-            pivotMenuRows: tTranslate('Rows', tOpts),
-            pivotMenuColumns: tTranslate('Columns', tOpts),
-            pivotMenuValues: tTranslate('Values', tOpts),
-            pivotToggleLabel: tTranslate('Pivot', tOpts),
-            pivotSearchControlPlaceholder: tTranslate('Search pivot columns', tOpts),
-            columnMenuUnsort: tTranslate('Unsort', tOpts),
-            columnMenuSortAsc: tTranslate('Sort by ascending', tOpts),
-            columnMenuSortDesc: tTranslate('Sort by descending', tOpts),
-            columnMenuUnpin: tTranslate('Unpin', tOpts),
-            columnsPanelTextFieldLabel: tTranslate('Find column', tOpts),
-            columnsPanelTextFieldPlaceholder: tTranslate('Column title', tOpts),
-            columnsPanelHideAllButton: tTranslate('Hide all', tOpts),
-            columnsPanelShowAllButton: tTranslate('Show all', tOpts),
-            pinToLeft: tTranslate('Pin to left', tOpts),
-            pinToRight: tTranslate('Pin to right', tOpts),
-            unpin: tTranslate('Unpin', tOpts),
-            filterValueAny: tTranslate('any', tOpts),
+            filterPanelOperatorAnd: tTranslate('And', tOpts),
+            filterPanelOperatorOr: tTranslate('Or', tOpts),
             filterOperatorIs: tTranslate('is', tOpts),
             filterOperatorNot: tTranslate('is not', tOpts),
             filterOperatorIsAnyOf: tTranslate('is any of', tOpts),
@@ -1671,70 +1637,23 @@ const GridBase = memo(({
             filterOperatorOnOrAfter: tTranslate('is on or after', tOpts),
             filterOperatorBefore: tTranslate('is before', tOpts),
             filterOperatorOnOrBefore: tTranslate('is on or before', tOpts),
-            toolbarFiltersTooltipHide: tTranslate('Hide filters', tOpts),
-            toolbarFiltersTooltipShow: tTranslate('Show filters', tOpts),
-
-            //filter textfield labels
-            headerFilterOperatorContains: tTranslate('contains', tOpts),
-            headerFilterOperatorEquals: tTranslate('equals', tOpts),
-            headerFilterOperatorStartsWith: tTranslate('starts with', tOpts),
-            headerFilterOperatorEndsWith: tTranslate('ends with', tOpts),
-            headerFilterOperatorIsEmpty: tTranslate('is empty', tOpts),
-            headerFilterOperatorIsNotEmpty: tTranslate('is not empty', tOpts),
-            headerFilterOperatorAfter: tTranslate('is after', tOpts),
-            headerFilterOperatorOnOrAfter: tTranslate('is on or after', tOpts),
-            headerFilterOperatorBefore: tTranslate('is before', tOpts),
-            headerFilterOperatorOnOrBefore: tTranslate('is on or before', tOpts),
-            headerFilterOperatorIs: tTranslate('is', tOpts),
-            'headerFilterOperator=': tTranslate('equals', tOpts),
-            'headerFilterOperator!=': tTranslate('does not equal', tOpts),
-            'headerFilterOperator>': tTranslate('greater than', tOpts),
-            'headerFilterOperator>=': tTranslate('greater than or equal to', tOpts),
-            'headerFilterOperator<': tTranslate('less than', tOpts),
-            'headerFilterOperator<=': tTranslate('less than or equal to', tOpts),
-            columnsManagementSearchTitle: tTranslate('Search', tOpts),
-            columnsManagementNoColumns: tTranslate('No columns', tOpts),
-            paginationRowsPerPage: tTranslate('Rows per page', tOpts),
-            paginationDisplayedRows: ({ from, to, count }) => `${from}–${to} ${tTranslate('of', tOpts)} ${count}`,
-            toolbarQuickFilterLabel: tTranslate('Search', tOpts),
-            toolbarFiltersTooltipActive: (count) => {
-                const key = count === 1 ? 'active filter' : 'active filters';
-                return `${count} ${tTranslate(key, tOpts)}`;
-            },
-            columnHeaderSortIconLabel: tTranslate('Sort', tOpts),
-            filterPanelOperatorAnd: tTranslate('And', tOpts),
-            filterPanelOperatorOr: tTranslate('Or', tOpts),
-            noResultsOverlayLabel: tTranslate('No results found', tOpts),
-            columnHeaderFiltersTooltipActive: (count) => {
-                const key = count === 1 ? 'active filter' : 'active filters';
-                return `${count} ${tTranslate(key, tOpts)}`;
-            },
             detailPanelToggle: tTranslate('Detail panel toggle', tOpts),
-            checkboxSelectionHeaderName: tTranslate('Checkbox selection', tOpts),
-            columnsManagementShowHideAllText: tTranslate('Show/Hide all', tOpts),
-            noColumnsOverlayLabel: tTranslate('No columns', tOpts),
-            noColumnsOverlayManageColumns: tTranslate('Manage columns', tOpts),
-            columnsManagementReset: tTranslate('Reset', tOpts),
             groupColumn: (name) => `${tTranslate('Group by', tOpts)} ${name}`,
             unGroupColumn: (name) => `${tTranslate('Ungroup', tOpts)} ${name}`,
-            footerRowSelected: (count) => {
-                const key = count === 1 ? 'item selected' : 'items selected';
-                return `${count.toLocaleString()} ${tTranslate(key, tOpts)}`;
-            },
             aggregationFunctionLabelSum: tTranslate("Sum", tOpts),
             aggregationFunctionLabelAvg: tTranslate("Avg", tOpts),
             aggregationFunctionLabelMin: tTranslate("Min", tOpts),
             aggregationFunctionLabelMax: tTranslate("Max", tOpts),
             aggregationFunctionLabelSize: tTranslate("Size", tOpts),
             aggregationMenuItemHeader: tTranslate("Aggregation", tOpts),
-        }), [tTranslate, tOpts, model?.searchPlaceholder]);
+        }), [tTranslate, tOpts]);
 
     const slotProps = useMemo(() => ({
-        headerFilterCell: { showClearIcon: true },
         toolbar: {
             canEdit,
             serverGroupField,
-            resolveFilterOperators: column => resolveFilterOperators({ column, overrides: column }),
+            resolveFilterOperators: resolveColumnFilterOperators,
+            dateFormats,
             model,
             data,
             currentPreference,
@@ -1756,7 +1675,9 @@ const GridBase = memo(({
             onUnassign,
             effectivePermissions,
             clearFilters,
-            handleExport: hasStaticData || localSortAndFilter || !backendApi ? undefined : handleExport,
+            // Exports run on the server; the browser writes CSV only where the rows never reach one.
+            handleExport: hasLocalRows ? handleLocalExport : backendApi ? handleExport : undefined,
+            localExport: hasLocalRows,
             preferenceKey,
             apiRef,
             gridColumns,
@@ -1770,28 +1691,8 @@ const GridBase = memo(({
             toolbarItems,
             headerActions: props.headerActions,
             customExportOptions
-        },
-        footer: {
-            pagination: disablePagination !== true,
-            apiRef,
-            tTranslate,
-            tOpts,
-            totalRowCount: data.recordCount
-        },
-        panel: {
-            placement: "bottom-end"
-        },
-        pagination: {
-            backIconButtonProps: {
-                title: tTranslate('Go to previous page', tOpts),
-                'aria-label': tTranslate('Go to previous page', tOpts),
-            },
-            nextIconButtonProps: {
-                title: tTranslate('Go to next page', tOpts),
-                'aria-label': tTranslate('Go to next page', tOpts),
-            },
-        },
-    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, backendApi, disablePagination]);
+        }
+    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({
@@ -1802,10 +1703,7 @@ const GridBase = memo(({
     }), [visibilityModel, pinnedColumns]);
 
 
-    const slots = useMemo(() => ({
-        headerFilterMenu: false,
-        toolbar: CustomToolbar,
-    }), []);
+    const slots = useMemo(() => ({ toolbar: CustomToolbar }), []);
 
     const outerBoxStyle = gridStyle || (hasChildGrids ? CHILD_GRIDS_FILL_STYLE : customStyle);
 
@@ -1836,7 +1734,6 @@ const GridBase = memo(({
                     sortingMode={sortAndFilterMode}
                     filterMode={sortAndFilterMode}
                     processRowUpdate={processRowUpdate}
-                    keepNonExistentRowsSelected
                     onSortModelChange={updateSort}
                     onFilterModelChange={updateFilters}
                     rowSelectionModel={rowSelectionModel}
@@ -1847,13 +1744,10 @@ const GridBase = memo(({
                     slots={slots}
                     slotProps={slotProps}
                     hideFooterSelectedRowCount={rowsSelected}
-                    density="compact"
-                    disableDensitySelector={true}
                     apiRef={apiRef}
                     disableAggregation={gridProps?.disableAggregation ?? model?.disableAggregation ?? true}
                     disableRowGrouping={!clientRowGroupingEnabled}
                     disableRowSelectionOnClick={disableRowSelectionOnClick}
-                    disablePivoting={disablePivoting}
                     filterDebounceMs={debounceTimeOut}
                     initialState={initialState}
                     {...(enableRowDetailPanel && {

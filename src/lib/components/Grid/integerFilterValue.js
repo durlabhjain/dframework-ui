@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { splitFilterValues } from './gridOperators';
 // undefined for anything that isn't a number at all, so it is left out instead of filtered on;
 // an isAnyOf list is coerced entry by entry
 export const toIntegerFilterValue = (value) => {
@@ -20,7 +21,7 @@ function NumberList({ item, applyValue, colDef }) {
     const [draft, setDraft] = useState('');
     const values = Array.isArray(item.value) ? item.value : [];
     const add = value => {
-        const entries = toIntegerFilterValue(value.split(/[,;\s]+/));
+        const entries = toIntegerFilterValue(splitFilterValues(value, true));
         if (entries.length) applyValue({ ...item, value: [...new Set([...values, ...entries])] });
         setDraft('');
     };

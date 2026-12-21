@@ -1,5 +1,10 @@
 import dayjs from 'dayjs';
 
+// One rule for typed and pasted multi-value filters: comma, semicolon, tab and line breaks.
+// Spaces separate numbers only, so text such as "New York" stays whole.
+export const splitFilterValues = (text, numeric = false) => String(text ?? '')
+    .split(numeric ? /[,;\s]+/ : /[,;\t\r\n]+/).map(value => value.trim()).filter(Boolean);
+
 const empty = value => value == null || value === '';
 const text = value => String(value).toLowerCase();
 const boolean = value => value === true || value === 1 || value === '1' || value === 'true';

@@ -1,6 +1,7 @@
 import GridStyles from './GridStyles';
 import ThemeBoundary from '../ThemeBoundary';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Progress } from '@mantine/core';
 import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { aggregateValues, columnBands, expandRows, groupRows } from './tableGroups';
@@ -8,12 +9,48 @@ import { resolveFilterOperators as operatorsFor } from './filterOperators';
 import { ColumnControls, FilterPanel, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
 import useTableApi from './useTableApi';
-import { cellValue, compareValues, filterRows, layoutFrom } from './tableLayout';
+import { cellValue, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
 
 const rowHeight = 38;
 const cellStyle = { padding: 'calc(var(--mantine-spacing-xs) * .75) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
     textOverflow: 'ellipsis', overflow: 'hidden', borderBottom: '1px solid var(--mantine-color-default-border, #ddd)' };
 const buttonStyle = { border: 0, background: 'transparent', font: 'inherit', color: 'inherit', cursor: 'pointer' };
+// columnHeaderHeight is the comfortable-density height; this grid is always compact.
+const compactFactor = 0.7;
+const noRows = [];
+const noOptions = {};
+
+// A row that is not laid out (hidden tab, jsdom) measures 0: keep the estimate so the window stays small.
+function measureRow(element, entry) {
+    const detail = element.nextElementSibling?.hasAttribute('data-grid-detail-row') ? element.nextElementSibling : null;
+    const height = (entry?.borderBoxSize?.[0]?.blockSize || element.getBoundingClientRect().height) +
+        (detail?.getBoundingClientRect().height ?? 0);
+    return Math.round(height) || rowHeight;
+}
+
+// Arrow keys move between rows and cells; only one row is a tab stop.
+function moveFocus(event) {
+    if (event.defaultPrevented || event.target.closest('button,input,select,textarea,a')) return;
+    const row = event.currentTarget;
+    const cell = event.target === row ? null : event.target.closest('td');
+    if (event.key === 'Enter' && !cell) row.click();
+    const sibling = step => {
+        let next = row[step];
+        while (next && !next.hasAttribute('data-grid-row')) next = next[step];
+        return next;
+    };
+    const sameColumn = target => cell && target
+        ? [...target.cells].find(item => item.dataset.field === cell.dataset.field) ?? target : target;
+    const next = {
+        ArrowDown: () => sameColumn(sibling('nextElementSibling')),
+        ArrowUp: () => sameColumn(sibling('previousElementSibling')),
+        ArrowRight: () => cell ? cell.nextElementSibling : row.querySelector('td[data-field][tabindex]'),
+        ArrowLeft: () => cell?.previousElementSibling ?? row
+    }[event.key]?.();
+    if (!next?.hasAttribute('tabindex')) return;
+    event.preventDefault();
+    next.focus();
+}
 
 function cellPosition(column) {
     const pinned = column.getIsPinned();
@@ -32,6 +69,7 @@ function TableView(props) {
         checkboxSelection, disableRowSelectionOnClick, getRowClassName, onRowClick, isRowSelectable, localeText } = props;
     const toolbar = slotProps.toolbar;
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
+    const [activeRow, setActiveRow] = useState(null);
     const [layout, setLayout] = useState(() => layoutFrom(initialState));
     const [filtersOpen, setFiltersOpen] = useState(false);
     const scroll = useRef(null);
@@ -110,14 +148,16 @@ function TableView(props) {
         if (scroll.current) scroll.current.scrollTop = 0;
     };
     const firstPage = () => navigate({ page: 0, pageSize });
+    // Stable state objects keep the sorted and paged row models from being rebuilt on every scroll tick.
     const sorting = useMemo(() => sortModel.map(item => ({ id: item.field, desc: item.sort === 'desc' })), [sortModel]);
+    const paging = useMemo(() => ({ pageIndex: page, pageSize }), [page, pageSize]);
     // oxlint-disable-next-line react/incompatible-library
     const table = useReactTable({
         data, columns: definitions, getRowId: row => String(getRowId(row)), getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(),
         manualSorting: sortingMode === 'server', manualPagination: server || !pagination, autoResetPageIndex: false,
         rowCount: server ? rowCount : data.length, sortDescFirst: false,
-        state: { ...layout, columnOrder, pagination: { pageIndex: page, pageSize }, sorting },
+        state: { ...layout, columnOrder, pagination: paging, sorting },
         onSortingChange: updater => {
             const next = functionalUpdate(updater, table.getState().sorting);
             onSortModelChange(next.map(item => ({ field: item.id, sort: item.desc ? 'desc' : 'asc' })));
@@ -136,8 +176,11 @@ function TableView(props) {
     const totalRows = props.aggregationRowsScope === "all" ? table.getCoreRowModel().rows : sorted;
     const totals = useMemo(() => !serverGroupField && Object.keys(model).length
         ? aggregateValues(totalRows, model, functions, columns) : null, [totalRows, model, functions, columns, serverGroupField]);
-    const pageRoots = !server && pagination ? roots.slice(page * pageSize, (page + 1) * pageSize) : roots;
-    const records = grouped ? expandRows(pageRoots, expansion, props.defaultGroupingExpansionDepth) : table.getRowModel().rows;
+    const pageRows = table.getRowModel().rows;
+    const depth = props.defaultGroupingExpansionDepth;
+    const records = useMemo(() => grouped
+        ? expandRows(!server && pagination ? roots.slice(page * pageSize, (page + 1) * pageSize) : roots, expansion, depth)
+        : pageRows, [grouped, server, pagination, roots, page, pageSize, expansion, depth, pageRows]);
     const nodes = useMemo(() => {
         const map = new Map();
         function visit(list, depth) {
@@ -152,18 +195,29 @@ function TableView(props) {
         visit(roots, 0);
         return map;
     }, [roots, expansion, getRowId]);
-    const view = { firstPage, fields, expansion, toggle, model, aggregate, update, rows: currentRows, nodes };
+    const view = { firstPage, fields, expansion, toggle, model, aggregate, update, rows: currentRows, nodes, scrollToIndex };
     const { api, notify } = useTableApi(table, props, setLayout, view);
     const rightDetail = detail && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
     const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detail));
     // oxlint-disable-next-line react/incompatible-library
+    const virtualized = records.length > 40 && !props.disableVirtualization && !props.getRowHeight;
     const virtual = useVirtualizer({
         count: records.length, getScrollElement: () => scroll.current, estimateSize: () => rowHeight, overscan: 6,
-        enabled: records.length > 40 && !props.disableVirtualization && !props.getRowHeight, initialRect: { width: 900, height: 480 }
+        measureElement: measureRow, enabled: virtualized, initialRect: { width: 900, height: 480 }
     });
     const window = virtual.getVirtualItems();
     const start = window[0]?.index ?? 0;
     const end = window.length ? window[window.length - 1].index + 1 : records.length;
+    // Rows are measured, so the spacers come from the measured offsets, not from a fixed row height.
+    const before = window[0]?.start ?? 0;
+    const after = window.length ? Math.max(0, virtual.getTotalSize() - window[window.length - 1].end) : 0;
+    const measure = virtualized ? virtual.measureElement : undefined;
+    function scrollToIndex(index) {
+        if (virtualized) virtual.scrollToIndex(index);
+        else scroll.current?.querySelector(`tbody > tr[data-index="${Number(index)}"]`)?.scrollIntoView?.({ block: 'nearest' });
+    }
+    const rendered = records.slice(start, end);
+    const tabStop = (rendered.find(record => !record.group && record.id === activeRow) ?? rendered.find(record => !record.group))?.id;
     const total = server ? (rowCount ?? 0) : roots.length;
     const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
     useEffect(() => {
@@ -181,8 +235,7 @@ function TableView(props) {
         }
         onRowSelectionModelChange({ type: 'include', ids });
     };
-    const spacer = length => length > 0 && <tr aria-hidden="true"><td colSpan={count}
-        style={{ height: length * rowHeight, padding: 0 }} /></tr>;
+    const spacer = height => height > 0 && <tr aria-hidden="true"><td colSpan={count} style={{ height, padding: 0 }} /></tr>;
     const headers = table.getFlatHeaders();
     const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view} toggleFilters={() => setFiltersOpen(value => !value)} />;
     const summaryCells = values => visible.map(column => {
@@ -196,6 +249,13 @@ function TableView(props) {
         return <td data-field="__detail_panel_toggle__" style={cellStyle}><button type="button" aria-expanded={expanded} aria-label={localeText.detailPanelToggle}
             onClick={() => props.onDetailPanelExpandedRowIdsChange(new Set(expanded ? [] : [params.id]))}>{expanded ? '−' : '+'}</button></td>;
     };
+    const groupLabel = record => {
+        const column = columns.find(col => col.field === record.field);
+        return String(column ? displayValue(column, record.value, record.summary ?? {}, apiRef) : record.value);
+    };
+    const headerHeight = props.columnHeaderHeight ? Math.round(props.columnHeaderHeight * compactFactor) : undefined;
+    const from = total ? page * pageSize + 1 : 0;
+    const to = Math.min(total, (page + 1) * pageSize);
     const groupHeader = props.groupingColDef?.headerName ?? fields.map(field => columns.find(col => col.field === field)?.headerName ?? field).join(' / ');
     return <ThemeBoundary><GridStyles /><div data-grid-engine="tanstack" className={props.className}
         style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', fontSize: 'var(--df-grid-font-size, var(--mantine-font-size-sm))',
@@ -203,12 +263,23 @@ function TableView(props) {
         {showToolbar && <slots.toolbar {...toolbar} preferenceRenderer={StandaloneGrid} renderGridControls={toolbarControls} />}
         {filtersOpen && <FilterPanel key={JSON.stringify(filterModel.items)} columns={columns} toolbar={toolbar} filters={filterModel} locale={localeText}
             change={next => { onFilterModelChange(next); firstPage(); setFiltersOpen(false); }} />}
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
+        {loading && <Progress value={100} animated size={3} radius={0} aria-label={label('Loading')}
+            style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 3 }} />}
         <div data-grid-scroll="" ref={scroll} style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
             <table aria-label={props['aria-label'] ?? toolbar.model.title} style={{ width: table.getTotalSize() + extraWidth,
                 minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }}>
+                {/* Fixed layout sizes columns from the first row, which may be a band row: state the widths here. */}
+                <colgroup>
+                    {grouped && <col style={{ width: groupWidth }} />}
+                    {detail && !rightDetail && <col style={{ width: 48 }} />}
+                    {checkboxSelection && <col style={{ width: 44 }} />}
+                    {visible.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
+                    {rightDetail && <col style={{ width: 48 }} />}
+                </colgroup>
                 <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--mantine-color-default-hover, #f4f6fa)' }}>
                     {columnBands(props.columnGroupingModel, visible).map(bands => <tr key={bands.map(band => band.node?.groupId).join('|')}>
-                        {checkboxSelection && <th />}{grouped && <th />}{detail && !rightDetail && <th />}
+                        {grouped && <th />}{detail && !rightDetail && <th />}{checkboxSelection && <th />}
                         {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
                             style={cellStyle}>{node?.headerName ?? node?.groupId}</th>)}
                         {rightDetail && <th />}
@@ -224,14 +295,19 @@ function TableView(props) {
                             const sorted = column.getIsSorted();
                             const resize = headers.find(header => header.id === column.id)?.getResizeHandler();
                             const title = def.headerName ?? column.id;
-                            return <th key={column.id} style={cellPosition(column)} data-field={column.id}
+                            return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top' }} data-field={column.id}
                                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
+                                {/* A column, so the filter sits below the title instead of being clipped beside it. */}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight, minWidth: 0 }}>
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
-                                    style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                    style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
+                                </div>
                                 {(headerFilters || filtersOpen) && !props.disableColumnFilter && toolbar.effectivePermissions.filter && def.filterable !== false && def.type !== 'actions' &&
                                     <HeaderFilter toolbar={toolbar} locale={localeText} key={column.id} column={def} delay={props.filterDebounceMs}
                                         model={filterModel} change={next => { onFilterModelChange(next); firstPage(); }} />}
+                                </div>
                                 {column.getCanResize() && <span role="separator" aria-orientation="vertical" aria-label={title}
                                     tabIndex={0} aria-valuenow={column.getSize()} aria-valuemin={def.minWidth ?? 50}
                                     aria-valuemax={def.maxWidth ?? Number.MAX_SAFE_INTEGER}
@@ -249,40 +325,31 @@ function TableView(props) {
                     </tr>
                 </thead>
                 <tbody>
-                    {spacer(start)}
-                    {records.slice(start, end).map(record => {
-                        if (record.group) return <tr key={'group:' + record.id} data-id={record.id}
+                    {spacer(before)}
+                    {rendered.map((record, offset) => {
+                        const index = start + offset;
+                        if (record.group) {
+                            const name = groupLabel(record);
+                            return <tr key={'group:' + record.id} data-id={record.id} data-index={index} ref={measure}
                             style={{ background: 'var(--mantine-color-default-hover, #eee)', height: rowHeight, fontWeight: 600 }}>
                             <td data-field="__tree_data_group__" style={{ ...cellStyle, paddingInlineStart: 10 + 14 * record.depth }}>
-                                <button type="button" style={buttonStyle} aria-expanded={record.expanded} aria-label={String(record.value)}
-                                    onClick={() => toggle(record.id, !record.expanded)}>{record.expanded ? '▾' : '▸'} {String(record.value)} ({record.count ?? record.children.length})</button>
+                                <button type="button" style={buttonStyle} aria-expanded={record.expanded} aria-label={name}
+                                    onClick={() => toggle(record.id, !record.expanded)}>{record.expanded ? '▾' : '▸'} {name} ({record.count ?? record.children.length})</button>
                             </td>
                             {detail && !rightDetail && <td />}{checkboxSelection && <td />}
                             {summaryCells(record.summary)}
                             {rightDetail && <td />}
                         </tr>;
+                        }
                         const params = paramsFor(record);
                         const selected = rowSelectionModel.ids.has(params.id);
                         const height = props.getRowHeight?.({ id: params.id, model: params.row, densityFactor: 1 }) ?? rowHeight;
                         const leafPath = treePath?.(record.original);
                         const leaf = leafPath?.[leafPath.length - 1];
-                        return <Fragment key={record.id}><tr tabIndex={0} data-id={params.id} aria-selected={selected} className={getRowClassName?.(params)}
+                        return <Fragment key={record.id}><tr tabIndex={record.id === tabStop ? 0 : -1} data-grid-row="" data-index={index} ref={measure}
+                            data-id={params.id} aria-selected={selected} className={getRowClassName?.(params)}
                             style={{ height, background: selected ? 'var(--mantine-primary-color-light, #e3efff)' : 'var(--mantine-color-body, white)' }}
-                            onKeyDown={event => {
-                                if (event.defaultPrevented || event.target.closest('button,input,select,textarea,a')) return;
-                                const row = event.currentTarget;
-                                const cell = event.target.closest('td');
-                                if (event.key === 'Enter' && !cell) row.click();
-                                const next = {
-                                    ArrowDown: row.nextElementSibling,
-                                    ArrowUp: row.previousElementSibling,
-                                    ArrowRight: cell ? cell.nextElementSibling : row.querySelector('td[data-field]'),
-                                    ArrowLeft: cell?.previousElementSibling ?? row
-                                }[event.key];
-                                if (!next?.hasAttribute('tabindex')) return;
-                                event.preventDefault();
-                                next.focus();
-                            }}
+                            onFocus={() => setActiveRow(record.id)} onKeyDown={moveFocus}
                             onClick={event => {
                                 if (event.target.closest('button,input,a,select,textarea,[role=combobox]')) return;
                                 if (props.rowSelection !== false && !disableRowSelectionOnClick && selectable(record)) {
@@ -300,26 +367,27 @@ function TableView(props) {
                                 props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
                             {rightDetail && panelButton(params)}
                         </tr>
-                        {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr><td colSpan={count}><div data-grid-detail="">
+                        {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr data-grid-detail-row=""><td colSpan={count}><div data-grid-detail="">
                             {props.getDetailPanelContent(params)}
                         </div></td></tr>}
                         </Fragment>;
                     })}
-                    {spacer(records.length - end)}
+                    {spacer(after)}
                 </tbody>
                 {totals && <tfoot style={{ position: 'sticky', bottom: 0, background: 'var(--mantine-color-body, white)', fontWeight: 600 }}>
                     <tr style={{ background: 'inherit' }}>{grouped && <td />}{detail && !rightDetail && <td />}{checkboxSelection && <td />}
                         {summaryCells(totals)}{rightDetail && <td />}</tr>
                 </tfoot>}
             </table>
-            {loading ? <progress /> : !visible.length ? <div role="status">{localeText.noColumnsOverlayLabel}</div>
-                : !records.length && <div role="status">{localeText?.noRowsLabel ?? label('No rows')}</div>}
+            {loading ? null : !visible.length ? <div role="status">{localeText.noColumnsOverlayLabel}</div>
+                : !records.length && <div role="status">{localeText.noRowsLabel ?? label('No rows')}</div>}
+        </div>
         </div>
         {!hideFooter && <div data-grid-footer="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'end', flexWrap: 'wrap', gap: 10, padding: 6 }}>
             {!props.hideFooterSelectedRowCount && rowSelectionModel.ids.size > 0 && <span>
                 {localeText.footerRowSelected?.(rowSelectionModel.ids.size) ?? rowSelectionModel.ids.size}
             </span>}
-            {!pagination ? <span>{total}</span> : <>
+            {!pagination ? <span>{localeText.footerTotalRows} {total}</span> : <>
             <form key={page} style={{ display: 'flex', gap: 4, marginInlineEnd: 'auto' }} onSubmit={event => {
                 event.preventDefault();
                 const next = Number(event.currentTarget.elements.page.value) - 1;
@@ -329,10 +397,10 @@ function TableView(props) {
                     aria-label={label('Jump to page')} disabled={!lastPage} />
                 <button type="submit" disabled={!lastPage}>{label('Go')}</button>
             </form>
-            <select aria-label={label('Rows per page')} value={pageSize} onChange={event => navigate({ page: 0, pageSize: Number(event.target.value) })}>
+            <select aria-label={localeText.paginationRowsPerPage ?? label('Rows per page')} value={pageSize} onChange={event => navigate({ page: 0, pageSize: Number(event.target.value) })}>
                 {[...new Set([...pageSizeOptions, pageSize])].map(size => <option key={size}>{size}</option>)}
             </select>
-            <span>{total ? page * pageSize + 1 : 0}–{Math.min(total, (page + 1) * pageSize)} / {total}</span>
+            <span>{localeText.paginationDisplayedRows?.({ from, to, count: total }) ?? `${from}–${to} / ${total}`}</span>
             <button type="button" aria-label={label('Go to previous page')} disabled={!page} onClick={() => navigate({ page: page - 1, pageSize })}>‹</button>
             <button type="button" aria-label={label('Go to next page')} disabled={(page + 1) * pageSize >= total}
                 onClick={() => navigate({ page: page + 1, pageSize })}>›</button>
@@ -341,8 +409,9 @@ function TableView(props) {
     </div></ThemeBoundary>;
 }
 
+// GridBase supplies the toolbar contract; without it this is a bare table and StandaloneGrid fills the defaults.
 export default function TanStackGrid(props) {
-    return <TableView {...props} />;
+    return props.slotProps?.toolbar ? <TableView {...props} /> : <StandaloneGrid {...props} />;
 }
 
 const byId = row => row.id;
@@ -351,15 +420,16 @@ const identity = label => label;
 
 // Bare tables (preference lists, pickers, route stops) have no UiModel or CRUD lifecycle.
 export function StandaloneGrid(props) {
-    const { initialState, localeText = {}, pagination = false, disableColumnFilter, rowSelection, columns } = props;
+    const { initialState, localeText = noOptions, pagination = false, disableColumnFilter, rowSelection, columns = noRows,
+        tTranslate = identity, tOpts = noOptions } = props;
     const internal = useRef(null);
     const [page, setPage] = useState(initialState?.pagination?.paginationModel ?? { page: 0, pageSize: 50 });
     const [sort, setSort] = useState(initialState?.sorting?.sortModel ?? []);
     const [filters, setFilters] = useState(initialState?.filter?.filterModel ?? { items: [] });
     const [selection, setSelection] = useState(() => ({ type: 'include', ids: new Set() }));
-    const toolbar = { canEdit: true, resolveFilterOperators: filterOperators, model: {}, tTranslate: identity, tOpts: {},
+    const toolbar = { canEdit: true, resolveFilterOperators: filterOperators, model: noOptions, tTranslate, tOpts,
         effectivePermissions: { filter: !disableColumnFilter } };
-    return <TableView {...props} columns={columns} apiRef={props.apiRef ?? internal} getRowId={props.getRowId ?? byId}
+    return <TableView {...props} columns={columns} rows={props.rows ?? noRows} apiRef={props.apiRef ?? internal} getRowId={props.getRowId ?? byId}
         showToolbar={false} slotProps={{ toolbar }} headerFilters={props.headerFilters ?? (!disableColumnFilter && !!props.slots?.toolbar)}
         disableRowSelectionOnClick={rowSelection === false || props.disableRowSelectionOnClick || props.disableSelectionOnClick}
         pagination={pagination} pageSizeOptions={props.pageSizeOptions ?? [5, 10, 20, 50, 100]}

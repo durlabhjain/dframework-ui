@@ -126,7 +126,8 @@ describe('a precision: 0 column', () => {
         await waitFor(() => expect(valueInput().value).toBe('2'));
         fireEvent.change(valueInput(), { target: { value: '2.9' } });
         await waitFor(() => expect(valueInput().value).toBe('2'));
-        expect(filterValue(apiRef)).toBe(2);
+        // The box shows the whole number at once; the filter follows after the debounce.
+        await waitFor(() => expect(filterValue(apiRef)).toBe(2));
     });
 
     it('truncates negative fractions in header filters', async () => {

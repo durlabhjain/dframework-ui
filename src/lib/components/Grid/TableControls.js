@@ -1,6 +1,10 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { parseFilterValue } from './tableLayout';
+import { columnOptions, optionKey, optionLabel, parseFilterValue } from './tableLayout';
+import { splitFilterValues } from './gridOperators';
 import { CustomExportButton } from './helper';
+
+// A browser-side export writes CSV only; the other formats need the server.
+const csvOnly = formats => ({ csv: formats?.csv, excel: false, xml: false, html: false, json: false });
 
 export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
     const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, model } = toolbar;
@@ -61,7 +65,9 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
             <button type="button" onClick={() => { clearFilters(); view.firstPage(); }}>{label('CLEAR FILTER')}</button>
         </>}
         {permissions.export && handleExport && <CustomExportButton
-            showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats ?? {}} customExportOptions={toolbar.customExportOptions}
+            showPivotExportBtn={!toolbar.localExport && model.pivotApi}
+            exportFormats={toolbar.localExport ? csvOnly(model.exportFormats) : model.exportFormats ?? {}}
+            customExportOptions={toolbar.localExport ? toolbar.customExportOptions?.filter(item => item.handleExport) : toolbar.customExportOptions}
             tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
             renderMenu={items => <details style={{ position: 'relative' }}>
                 <summary style={{ cursor: 'pointer' }}>{props.localeText.toolbarExport}</summary>
@@ -124,7 +130,11 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
     const operators = toolbar.resolveFilterOperators(column);
     const operator = operators.find(op => op.value === current?.operator) ?? operators[0];
     const value = current?.value ?? '';
-    const [draft, setDraft] = useState(null);
+    const multiple = operator?.value === 'isAnyOf';
+    // A header filter waits for the debounce; the filter panel has its own Apply button (index is set there).
+    const [pending, setPending] = useState(null);
+    // What was typed into a multi-value box, separators included, until the filter changes from elsewhere.
+    const [text, setText] = useState(null);
     const commit = next => {
         const items = [...model.items];
         const item = { ...current, id: current?.id ?? field, field, type, operator: operator.value, value: parseFilterValue(column, next) };
@@ -133,36 +143,53 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
         else items[position] = item;
         change({ ...model, items });
     };
-    const multiple = operator?.value === 'isAnyOf';
-    const applyValue = next => commit(multiple ? next.split(/[,;\n\t]+/).map(token => token.trim()).filter(Boolean) : next);
-    const applyDraft = useEffectEvent(next => {
-        setDraft(null);
-        applyValue(next);
-    });
+    const split = next => splitFilterValues(next, type === 'number');
+    const apply = next => index == null ? setPending({ value: next }) : commit(next);
+    const flush = () => {
+        if (!pending) return;
+        setPending(null);
+        commit(pending.value);
+    };
+    const onDelay = useEffectEvent(flush);
     useEffect(() => {
-        if (draft == null) return undefined;
-        const timer = setTimeout(() => applyDraft(draft), delay);
+        if (!pending) return undefined;
+        const timer = setTimeout(onDelay, delay);
         return () => clearTimeout(timer);
-    }, [draft, delay]);
+    }, [pending, delay]);
     if (!operator || operator.requiresFilterValue === false) return null;
+    const shown = pending ? pending.value : value;
     const Input = operator.InputComponent;
-    if (Input) return <Input {...operator.InputComponentProps} item={{ field, operator: operator.value, ...current }}
-        colDef={column} applyValue={item => commit(item.value)} />;
+    if (Input) return <Input {...operator.InputComponentProps} item={{ field, operator: operator.value, ...current, value: pending ? pending.value : current?.value }}
+        colDef={column} applyValue={item => apply(item.value)} />;
     if (type === 'boolean' || type === 'singleSelect') {
-        const options = type === 'boolean' ? [true, false] : typeof column.valueOptions === 'function'
-            ? column.valueOptions({ field }) : column.valueOptions ?? [];
-        const keyOf = item => item?.value ?? item?.LookupId ?? item;
+        const options = type === 'boolean' ? [true, false] : columnOptions(column);
         return <select multiple={multiple} aria-label={headerName ?? field} style={{ width: '100%' }}
-            value={multiple ? (Array.isArray(value) ? value.map(String) : []) : String(value)}
+            value={multiple ? (Array.isArray(shown) ? shown.map(String) : []) : String(shown)}
             onChange={event => commit(multiple
-                ? [...event.target.selectedOptions].map(option => keyOf(options[option.index]))
-                : event.target.selectedIndex ? keyOf(options[event.target.selectedIndex - 1]) : '')}>
+                ? [...event.target.selectedOptions].map(option => optionKey(options[option.index]))
+                : event.target.selectedIndex ? optionKey(options[event.target.selectedIndex - 1]) : '')}>
             {!multiple && <option value="" />}
-            {options.map(item => <option key={String(keyOf(item))} value={String(keyOf(item))}>
-                {type === 'boolean' ? (item ? locale.filterValueTrue : locale.filterValueFalse)
-                    : item?.label ?? item?.DisplayValue ?? String(keyOf(item))}</option>)}
+            {options.map(item => <option key={String(optionKey(item))} value={String(optionKey(item))}>
+                {type === 'boolean' ? (item ? locale.filterValueTrue : locale.filterValueFalse) : optionLabel(item)}</option>)}
         </select>;
     }
-    return <input type={type === 'number' && !multiple ? 'number' : 'search'} aria-label={headerName ?? field}
-        style={{ width: '100%' }} value={draft ?? (Array.isArray(value) ? value.join(', ') : value)} onChange={event => index == null ? setDraft(event.target.value) : applyValue(event.target.value)} />;
+    if (multiple) {
+        const joined = Array.isArray(value) ? value.join(', ') : value;
+        const typed = text != null && String(parseFilterValue(column, split(text))) === String(Array.isArray(value) ? value : []);
+        // Blur and Enter apply at once and show the list as it was understood.
+        const finish = () => {
+            flush();
+            setText(null);
+        };
+        return <input type="search" aria-label={headerName ?? field} style={{ width: '100%' }}
+            value={pending ? text ?? '' : typed ? text : joined} onBlur={finish}
+            onKeyDown={event => { if (event.key === 'Enter') finish(); }}
+            onChange={event => {
+                setText(event.target.value);
+                apply(split(event.target.value));
+            }} />;
+    }
+    return <input type={type === 'number' ? 'number' : 'search'} aria-label={headerName ?? field} style={{ width: '100%' }}
+        value={Array.isArray(shown) ? shown.join(', ') : shown} onBlur={flush} onKeyDown={event => { if (event.key === 'Enter') flush(); }}
+        onChange={event => apply(event.target.value)} />;
 }

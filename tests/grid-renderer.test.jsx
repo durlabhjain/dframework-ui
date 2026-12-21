@@ -1,0 +1,189 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
+import TanStackGrid, { StandaloneGrid } from '../src/lib/components/Grid/TanStackGrid';
+import { groupRows } from '../src/lib/components/Grid/tableGroups';
+import { splitFilterValues } from '../src/lib/components/Grid/gridOperators';
+
+afterEach(cleanup);
+
+const rows = [{ id: 0, product: 'Apple', units: 3, status: 1 }, { id: 1, product: 'Pear', units: 4, status: 2 },
+    { id: 2, product: 'Fig', units: 5, status: 1 }];
+const statuses = [{ value: 1, label: 'Open' }, { value: 2, label: 'Closed' }];
+const columns = [{ field: 'product', headerName: 'Product', width: 180 }, { field: 'units', headerName: 'Units', type: 'number', width: 90 },
+    { field: 'status', headerName: 'Status', type: 'singleSelect', valueOptions: statuses, editable: true, width: 120 }];
+const widths = container => [...container.querySelectorAll('colgroup col')].map(col => col.style.width);
+
+it('renders bare, without the toolbar contract', () => {
+    render(<TanStackGrid rows={rows} columns={columns} />);
+    expect(screen.getByText('Apple')).toBeTruthy();
+});
+
+it('states every column width in a colgroup, so a band row cannot even them out', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} checkboxSelection
+        columnGroupingModel={[{ groupId: 'Stock', children: [{ field: 'units' }, { field: 'status' }] }]} />);
+    expect(screen.getByText('Stock').colSpan).toBe(2);
+    expect(widths(container)).toEqual(['44px', '180px', '90px', '120px']);
+});
+
+it('shows option labels and edits them in a select that saves the option value in its own type', async () => {
+    const save = vi.fn(async next => next);
+    render(<StandaloneGrid rows={rows} columns={columns} processRowUpdate={save} />);
+    fireEvent.doubleClick(screen.getAllByText('Open')[0]);
+    const select = screen.getByRole('combobox', { name: 'Status' });
+    expect([...select.options].map(option => option.textContent)).toEqual(['Open', 'Closed']);
+    fireEvent.change(select, { target: { value: '1' } });
+    fireEvent.blur(select);
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ ...rows[0], status: 2 }, rows[0], { rowId: 0 }));
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull());
+    expect(screen.getAllByText('Closed')).toHaveLength(2);
+});
+
+it('closes an untouched editor on blur without saving', () => {
+    const save = vi.fn();
+    render(<StandaloneGrid rows={rows} columns={columns} processRowUpdate={save} />);
+    fireEvent.doubleClick(screen.getAllByText('Open')[0]);
+    fireEvent.blur(screen.getByRole('combobox', { name: 'Status' }));
+    expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+});
+
+it('honours renderEditCell and blocks a value that preProcessEditCellProps rejects', async () => {
+    const save = vi.fn(async next => next);
+    const custom = [{ field: 'product', headerName: 'Product', editable: true,
+        preProcessEditCellProps: ({ props }) => ({ ...props, error: props.value ? false : 'Required' }),
+        renderEditCell: ({ id, field, value, api }) => <input aria-label="Custom product" value={value}
+            onChange={event => api.setEditCellValue({ id, field, value: event.target.value })} /> }];
+    render(<StandaloneGrid rows={rows} columns={custom} processRowUpdate={save} />);
+    fireEvent.doubleClick(screen.getByText('Apple'));
+    const input = screen.getByLabelText('Custom product');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect((await screen.findByRole('alert')).textContent).toBe('Required');
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'Plum' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ ...rows[0], product: 'Plum' }, rows[0], { rowId: 0 }));
+    expect(await screen.findByText('Plum')).toBeTruthy();
+});
+
+it('edits a date in the calendar field and keeps the row format', async () => {
+    const save = vi.fn(async next => next);
+    const dated = [{ id: 0, due: '2026-12-20' }];
+    render(<StandaloneGrid rows={dated} columns={[{ field: 'due', headerName: 'Due', type: 'date', editable: true }]} processRowUpdate={save} />);
+    fireEvent.doubleClick(screen.getByText('2026-12-20'));
+    const input = screen.getByLabelText('Due', { selector: 'input' });
+    fireEvent.change(input, { target: { value: 'December 24, 2026' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ id: 0, due: '2026-12-24' }, dated[0], { rowId: 0 }));
+});
+
+it('debounces a custom filter input like the plain one', async () => {
+    const changed = vi.fn();
+    const Input = ({ item, applyValue }) => <input aria-label="Custom filter" value={item.value ?? ''}
+        onChange={event => applyValue({ ...item, value: event.target.value })} />;
+    const operators = [{ value: 'contains', InputComponent: Input,
+        getApplyFilterFn: item => item.value ? value => String(value).toLowerCase().includes(item.value) : null }];
+    render(<StandaloneGrid rows={rows} headerFilters filterDebounceMs={40} onFilterModelChange={changed}
+        columns={[{ field: 'product', headerName: 'Product', filterOperators: operators }]} />);
+    const input = screen.getByLabelText('Custom filter');
+    for (const value of ['p', 'pe', 'pea']) fireEvent.change(input, { target: { value } });
+    expect(input.value).toBe('pea');
+    expect(changed).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText('Apple')).toBeNull());
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed.mock.calls[0][0].items[0].value).toBe('pea');
+});
+
+it('lets a list of numbers be typed with its separators and splits it one way everywhere', async () => {
+    expect(splitFilterValues('New York, LA;\tBoston\r\nRome')).toEqual(['New York', 'LA', 'Boston', 'Rome']);
+    expect(splitFilterValues('1 2,3', true)).toEqual(['1', '2', '3']);
+    render(<StandaloneGrid rows={rows} columns={columns} headerFilters filterDebounceMs={0}
+        initialState={{ filter: { filterModel: { items: [{ field: 'units', operator: 'isAnyOf', value: [] }] } } }} />);
+    const input = screen.getByRole('searchbox', { name: 'Units' });
+    fireEvent.change(input, { target: { value: '3,' } });
+    await waitFor(() => expect(screen.queryByText('Pear')).toBeNull());
+    expect(input.value).toBe('3,');
+    fireEvent.change(input, { target: { value: '3, 5' } });
+    await screen.findByText('Fig');
+    expect(input.value).toBe('3, 5');
+    expect(screen.queryByText('Pear')).toBeNull();
+    fireEvent.blur(input);
+    expect(input.value).toBe('3, 5');
+});
+
+it('groups equal dates together and labels groups through the column', () => {
+    const day = () => new Date(2026, 11, 20);
+    const dated = [{ id: 0, on: day(), status: 1 }, { id: 1, on: day(), status: 2 }, { id: 2, on: new Date(2026, 11, 21), status: 1 }];
+    const records = dated.map(row => ({ original: row, getValue: field => row[field] }));
+    const roots = groupRows(records, { fields: ['on'], columns: [{ field: 'on' }], model: {} });
+    expect(roots.map(group => group.count)).toEqual([2, 1]);
+    expect(new Set(roots.map(group => group.id)).size).toBe(2);
+    const grouped = [{ field: 'on', headerName: 'On', valueFormatter: value => 'Day ' + value.getDate() },
+        { field: 'status', headerName: 'Status', type: 'singleSelect', valueOptions: statuses }];
+    const { rerender } = render(<StandaloneGrid rows={dated} columns={grouped} rowGroupingModel={['on']} />);
+    expect(screen.getByRole('button', { name: 'Day 20' }).textContent).toContain('(2)');
+    rerender(<StandaloneGrid rows={dated} columns={grouped} rowGroupingModel={['status']} />);
+    expect(screen.getByRole('button', { name: 'Open' }).textContent).toContain('(2)');
+});
+
+it('keeps one row in the tab order and moves focus with the arrow keys, past a detail panel', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} getDetailPanelContent={() => 'Detail'}
+        detailPanelExpandedRowIds={new Set([0])} onDetailPanelExpandedRowIdsChange={() => { }} localeText={{ detailPanelToggle: 'Toggle' }} />);
+    const stops = () => [...container.querySelectorAll('tbody tr[tabindex="0"]')].map(row => row.dataset.id);
+    expect(stops()).toEqual(['0']);
+    const cell = container.querySelector('tr[data-id="0"] td[data-field="units"]');
+    act(() => cell.focus());
+    fireEvent.keyDown(cell, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(container.querySelector('tr[data-id="1"] td[data-field="units"]'));
+    expect(stops()).toEqual(['1']);
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(cell);
+});
+
+it('shows loading above the rows and virtualizes long lists by measured rows', () => {
+    const many = Array.from({ length: 200 }, (_, id) => ({ id, product: 'Item ' + id, units: id, status: 1 }));
+    const apiRef = { current: null };
+    // jsdom lays nothing out: give the scroll area a height, and leave rows unmeasured (0) so the estimate applies.
+    const height = vi.spyOn(Element.prototype, 'clientHeight', 'get')
+        .mockImplementation(function () { return this.hasAttribute('data-grid-scroll') ? 480 : 0; });
+    const { container, rerender } = render(<StandaloneGrid rows={many} columns={columns} apiRef={apiRef} loading />);
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(container.querySelector('[data-grid-scroll] progress')).toBeNull();
+    const rendered = container.querySelectorAll('tbody tr[data-index]');
+    expect(rendered.length).toBeGreaterThan(0);
+    expect(rendered.length).toBeLessThan(200);
+    expect(rendered[0].dataset.index).toBe('0');
+    expect(() => apiRef.current.scrollToIndexes({ rowIndex: 150 })).not.toThrow();
+    rerender(<StandaloneGrid rows={many} columns={columns} apiRef={apiRef} />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    height.mockRestore();
+});
+
+it('keeps the api and its methods stable and offers the sorted ids and row selection', () => {
+    const apiRef = { current: null };
+    const selected = vi.fn();
+    const { rerender } = render(<StandaloneGrid rows={rows} columns={columns} apiRef={apiRef} onRowSelectionModelChange={selected}
+        initialState={{ sorting: { sortModel: [{ field: 'product', sort: 'asc' }] } }} />);
+    const api = apiRef.current;
+    const { getRow, getSortedRowIds } = api;
+    expect(getSortedRowIds()).toEqual([0, 2, 1]);
+    const next = [...rows, { id: 3, product: 'Banana', units: 1, status: 2 }];
+    rerender(<StandaloneGrid rows={next} columns={columns} apiRef={apiRef} onRowSelectionModelChange={selected} />);
+    expect(apiRef.current).toBe(api);
+    expect(api.getRow).toBe(getRow);
+    expect(getRow(3)).toBe(next[3]);
+    expect(getSortedRowIds()).toEqual([0, 3, 2, 1]);
+    act(() => api.selectRow(2));
+    expect(selected).toHaveBeenLastCalledWith({ type: 'include', ids: new Set([2]) });
+    act(() => api.selectRow(2, false));
+    expect(selected).toHaveBeenLastCalledWith({ type: 'include', ids: new Set() });
+});
+
+it('translates the footer through the translator and the locale text it is given', () => {
+    render(<StandaloneGrid rows={rows} columns={columns} pagination tTranslate={key => `[${key}]`}
+        localeText={{ paginationRowsPerPage: 'Par page', paginationDisplayedRows: ({ from, to, count }) => `${from} a ${to} de ${count}` }} />);
+    expect(screen.getByRole('button', { name: '[Go]' })).toBeTruthy();
+    expect(screen.getByLabelText('[Jump to page]')).toBeTruthy();
+    expect(screen.getByLabelText('Par page')).toBeTruthy();
+    expect(screen.getByText('1 a 3 de 3')).toBeTruthy();
+});
