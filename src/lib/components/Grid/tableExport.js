@@ -35,7 +35,11 @@ export async function downloadRows(table, props, excel) {
     } else {
         blob = new Blob(['\ufeff', csvText(rows)], { type: 'text/csv;charset=utf-8' });
     }
-    link.href = URL.createObjectURL(blob);
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    const url = URL.createObjectURL(blob);
+    try {
+        link.href = url;
+        link.click();
+    } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 }

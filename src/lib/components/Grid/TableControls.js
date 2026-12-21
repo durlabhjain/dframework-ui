@@ -8,6 +8,7 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const movable = table.getAllLeafColumns();
+    const grouped = new Set(view.fields);
     const move = (index, delta) => {
         const order = movable.map(col => col.id);
         order.splice(index + delta, 0, ...order.splice(index, 1));
@@ -31,9 +32,9 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
                     <label style={{ flex: 1 }}><input type="checkbox" disabled={!col.getCanHide()} checked={col.getIsVisible()}
                         onChange={col.getToggleVisibilityHandler()} />{col.columnDef.meta.headerName ?? col.id}</label>
                     {!props.disableRowGrouping && col.columnDef.meta.groupable && <button type="button"
-                        onClick={() => props.onRowGroupingModelChange(view.fields.includes(col.id)
+                        onClick={() => props.onRowGroupingModelChange(grouped.has(col.id)
                             ? view.fields.filter(field => field !== col.id) : [...view.fields, col.id])}>
-                        {view.fields.includes(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
+                        {grouped.has(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
                     </button>}
                     {!props.disableAggregation && col.columnDef.meta.aggregable !== false && !props.aggregationModel &&
                         <select aria-label={props.localeText.aggregationMenuItemHeader + ' ' + col.id}

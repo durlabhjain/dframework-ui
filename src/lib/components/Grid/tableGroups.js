@@ -1,8 +1,9 @@
 // Build summaries from the filtered rows, before paging. Never average server summaries again.
 export function aggregateValues(records, model, functions, columns) {
     const result = {};
+    const byField = columns instanceof Map ? columns : new Map(columns.map(column => [column.field, column]));
     for (const [field, name] of Object.entries(model)) {
-        const column = columns.find(item => item.field === field);
+        const column = byField.get(field);
         if (!column) continue;
         const fn = functions?.[name];
         const values = records.map(record => fn?.getCellValue
@@ -82,7 +83,9 @@ function serverGroups(records, field) {
 
 export function groupRows(records, options) {
     if (!options.fields.length && !options.treePath) return records;
-    return options.serverField ? serverGroups(records, options.serverField) : localGroups(records, options);
+    if (options.serverField) return serverGroups(records, options.serverField);
+    const columns = new Map(options.columns.map(column => [column.field, column]));
+    return localGroups(records, { ...options, columns });
 }
 
 export function expandRows(roots, expansion, defaultDepth = 0) {
