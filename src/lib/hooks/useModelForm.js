@@ -43,7 +43,8 @@ export function useModelForm({ initialValues, validationSchema, validateOnBlur, 
 
     function setFieldValue(name, value, validate = true) {
         api.setFieldValue(name, value);
-        if (validate && (touched[name] || errors[name])) return validateForm();
+        // Validate on every change so a field shows its error as soon as it is touched.
+        if (validate) return validateForm();
     }
 
     function setFieldTouched(name, value = true) {

@@ -29,7 +29,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
                 event.target.value !== date?.format(format) && !dayjs(event.target.value, format, true).isValid()) change(null);
             onBlur?.({ target: { name } });
         }, size: field?.size === 'small' ? 'xs' : 'sm', style: field?.style,
-        error: error || field?.error || issue ? field?.helperText || helperText || true : helperText,
+        error: error || field?.error || issue ? field?.helperText || helperText || true : field?.helperText || helperText,
         clearable: !readOnly && !required
     };
     const change = next => {

@@ -10,8 +10,9 @@ export function LookupSelect({ multiple, options = [], selected = [], value, onC
         if (!rows.has(String(row.value))) rows.set(String(row.value), row);
     }
     const original = id => rows.get(id)?.value ?? id;
+    // Picking the current option again keeps it; the clear button empties the field.
     return <Control searchable clearable comboboxProps={{ zIndex: 1600 }} maxDropdownHeight={280}
-        {...props} disabled={disabled}
+        {...(multiple ? {} : { allowDeselect: false })} {...props} disabled={disabled}
         data={Array.from(rows, ([id, row]) => ({ value: id, label: String(row.label ?? ''), disabled: optionDisabled?.(row) }))}
         value={multiple ? (value ?? []).map(String) : value == null || value === emptyValue ? null : String(value)}
         onInput={event => onSearch?.(event.target.value)}

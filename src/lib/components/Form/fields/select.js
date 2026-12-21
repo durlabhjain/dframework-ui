@@ -51,7 +51,7 @@ const SelectField = React.memo(({ column, field, form, lookups, dependsOn = [], 
         data={data} disabled={column.disabled || fieldConfigs.disabled}
         value={column.multiSelect ? inputValue.map(String) : inputValue == null ? null : String(inputValue)}
         onChange={handleChange} onBlur={() => form.setFieldTouched(field)}
-        comboboxProps={{ zIndex: 1600 }} clearable={!isReadOnly}
+        comboboxProps={{ zIndex: 1600 }} clearable={!isReadOnly} {...(column.multiSelect ? {} : { allowDeselect: false })}
         clearButtonProps={{ 'aria-label': tTranslate('Clear selection', tOpts) }}
         error={form.touched[field] && form.errors[field]} />;
 });

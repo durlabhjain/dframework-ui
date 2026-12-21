@@ -46,6 +46,7 @@ function collect(input, theme, groups, layout, selector = '&', query = '') {
         const value = typeof raw === 'function' ? raw(theme) : raw;
         if (value == null || typeof value === 'boolean') continue;
         if (key.startsWith('@media')) collect(value, theme, groups, layout, selector, key.slice(6));
+        else if (key.startsWith('@container')) collect(value, theme, groups, layout, selector, key);
         else if (typeof value === 'object') {
             if (Object.keys(value).some(bp => steps.includes(bp))) {
                 steps.forEach((bp, index) => {
@@ -83,10 +84,15 @@ export function surface(Component, defaults, omit = []) {
             && !Object.values(base.get('')).some(value => String(value).includes('!important'))) {
             return <Component {...props} className={className} style={{ ...base.get(''), ...props.style }} />;
         }
-        const sheets = Array.from(groups, ([selector, group]) => ({
-            selector, styles: group.get(''),
-            media: Array.from(group, ([query, styles]) => ({ query, styles })).filter(item => item.query)
-        }));
+        const sheets = Array.from(groups, ([selector, group]) => {
+            const queries = Array.from(group, ([query, styles]) => ({ query, styles })).filter(item => item.query);
+            return {
+                selector, styles: group.get(''),
+                media: queries.filter(item => !item.query.startsWith('@container')),
+                container: queries.filter(item => item.query.startsWith('@container'))
+                    .map(item => ({ ...item, query: item.query.slice(10).trim() }))
+            };
+        });
         const name = sheets.length ? hashStyleProps({ rules: JSON.stringify(sheets) }) : '';
         return <>
             {sheets.map(({ selector, ...sheet }) => <InlineStyles key={selector} deduplicate
