@@ -160,6 +160,7 @@ const CustomToolbar = function (props) {
                     {preferenceKey &&
                         <GridPreferences
                             key={preferenceKey}
+                            renderer={props.preferenceRenderer}
                             gridRef={apiRef}
                             preferenceKey={preferenceKey}
                             onPreferenceChange={onPreferenceChange}

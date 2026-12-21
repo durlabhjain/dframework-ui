@@ -1,5 +1,16 @@
+import { toIntegerFilterValue } from './integerFilterValue';
+
+export function parseFilterValue(column, value) {
+    if (Array.isArray(value)) return value.map(item => parseFilterValue(column, item)).filter(item => item != null);
+    if (column.type !== 'number' || value == null) return value;
+    if (typeof value === 'string' && !value.trim()) return undefined;
+    if (column.precision === 0) return toIntegerFilterValue(value);
+    const number = Number(value);
+    return Number.isFinite(number) ? number : undefined;
+}
+
 // GridBase owns server state. Only uncontrolled column layout belongs to the renderer.
-export function layoutFrom(state, previous = {}) {
+export function layoutFrom(state = {}, previous = {}) {
     const { columns = {}, pinnedColumns } = state;
     const widths = { ...previous.columnSizing };
     for (const [field, dimension] of Object.entries(columns.dimensions ?? {})) {
@@ -40,7 +51,11 @@ export function filterRows(props) {
         if (!column) return [];
         const operators = props.resolveFilterOperators(column);
         const operator = operators.find(op => op.value === item.operator);
-        const apply = operator?.getApplyFilterFn?.(item, column);
+        const value = parseFilterValue(column, item.value);
+        const parsed = column.valueParser && value != null
+            ? (Array.isArray(value) ? value.map(entry => column.valueParser(entry, null, column, apiRef))
+                : column.valueParser(value, null, column, apiRef)) : value;
+        const apply = operator?.getApplyFilterFn?.({ ...item, value: parsed }, column);
         if (!apply) return [];
         return [row => apply(cellValue(column, row, apiRef), row, column, apiRef)];
     });

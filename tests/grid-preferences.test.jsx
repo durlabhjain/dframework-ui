@@ -512,11 +512,23 @@ it('uses the configured date operator input and keeps prohibited actions out of 
     expect(apiRef.current.exportState().columns.columnVisibilityModel.created).toBe(false);
 });
 
-it('marks inline editing as a Premium fallback instead of reporting it as migrated', async () => {
-    const { container } = mount({
-        overrides: { preferenceId: null, columns: [{ field: 'id', editable: true }] },
-        gridProps: { gridRenderer: TanStackGrid }
+it('groups filtered client rows and computes independent subtotals and a custom grand total', async () => {
+    const { container, apiRef } = mount({
+        overrides: { preferenceId: null, disableRowGrouping: false,
+            columns: [...model.columns, { field: 'qty', type: 'number' }] },
+        gridProps: { gridRenderer: TanStackGrid, rowGroupingField: ['name'],
+            gridProps: { disableAggregation: false, aggregationModel: { id: 'caption', qty: 'avg' },
+                aggregationFunctions: { caption: { apply: () => 'Total' } } },
+            staticData: [{ id: 1, name: 'East', qty: 2 }, { id: 2, name: 'East', qty: 4 }, { id: 3, name: 'West', qty: 9 }] }
     });
-    await ready();
-    expect(container.querySelector('[data-grid-fallback="editing"] .MuiDataGrid-root')).toBeTruthy();
+    const east = await screen.findByRole('button', { name: 'East' });
+    expect(east.textContent).toContain('(2)');
+    expect(east.closest('tr').querySelector('[data-field="qty"]').textContent).toBe('3');
+    expect(container.querySelector('tfoot [data-field="qty"]').textContent).toBe('5');
+    expect(container.querySelector('tfoot [data-field="id"]').textContent).toBe('Total');
+    fireEvent.click(east);
+    expect(container.querySelector('tr[data-id="1"]')).toBeTruthy();
+    act(() => apiRef.current.setFilterModel({ items: [{ field: 'qty', operator: '>', value: 3 }] }));
+    await waitFor(() => expect(container.querySelector('tfoot [data-field="qty"]').textContent).toBe('6.5'));
+    expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']);
 });

@@ -166,7 +166,7 @@ const DEFAULT_FILTER_OPERATORS_BY_TYPE = {
 // Column types whose values are numeric, and so can carry a precision
 const NUMERIC_COLUMN_TYPES = ['number', 'decimal', 'currency', 'percentage'];
 // Operators a column ends up with before any further narrowing: its own, else the default list for its type
-const resolveFilterOperators = ({ overrides, column }) => overrides.filterOperators
+export const resolveFilterOperators = ({ overrides, column }) => overrides.filterOperators
     ?? DEFAULT_FILTER_OPERATORS_BY_TYPE[overrides.type ?? column.type ?? 'string']?.()
     ?? getStringOperatorsStartsWithFirst();
 
@@ -1430,10 +1430,11 @@ const GridBase = memo(({
 
     const processRowUpdate = useCallback((updatedRow) => {
         if (typeof processRowUpdateProp === "function") {
-            processRowUpdateProp(updatedRow, data);
+            const pending = processRowUpdateProp(updatedRow, data);
+            if (Renderer !== DataGridPremium && pending?.then) return pending.then(() => updatedRow);
         }
         return updatedRow;
-    }, [processRowUpdateProp, data]);
+    }, [processRowUpdateProp, data, Renderer]);
 
     const onCellDoubleClick = useCallback((event) => {
         const { row: record } = event;
@@ -1937,6 +1938,8 @@ const GridBase = memo(({
     const slotProps = useMemo(() => ({
         headerFilterCell: { showClearIcon: true },
         toolbar: {
+            canEdit,
+            serverGroupField,
             resolveFilterOperators: column => resolveFilterOperators({ column, overrides: column }),
             model,
             data,
@@ -1998,7 +2001,7 @@ const GridBase = memo(({
         columnsManagement: {
             getTogglableColumns
         }
-    }), [model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, disablePagination, getTogglableColumns]);
+    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasStaticData, localSortAndFilter, disablePagination, getTogglableColumns]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({

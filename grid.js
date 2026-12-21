@@ -1,1 +1,1 @@
-export { default as TanStackGrid } from './src/lib/components/Grid/TanStackGrid';
+export { default as TanStackGrid, StandaloneGrid } from './src/lib/components/Grid/TanStackGrid';

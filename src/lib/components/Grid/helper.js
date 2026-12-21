@@ -30,7 +30,7 @@ const ExportMenuItem = ({ tTranslate, tOpts, handleExport, contentType, type, is
 );
 
 // Custom export button component
-export const CustomExportButton = ({ exportFormats, customExportOptions, isStaticDataMode = false, ...props }) => {
+export const CustomExportButton = ({ exportFormats, customExportOptions, isStaticDataMode = false, renderMenu, ...props }) => {
     const exportItems = [
         exportFormats.csv !== false && <ExportMenuItem key="csv" {...props} icon={<GridOn fontSize="small" />} type="CSV" contentType="text/csv" exportKey="csvExport" />,
         exportFormats.excel !== false && <ExportMenuItem key="excel" {...props} icon={<TableChart fontSize="small" />} type="Excel" contentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" exportKey="excelExport" />,
@@ -52,6 +52,7 @@ export const CustomExportButton = ({ exportFormats, customExportOptions, isStati
     ].flat().filter(Boolean);
 
     if (exportItems.length === 0) return null;
+    if (renderMenu) return renderMenu(exportItems);
 
     return (
         <GridToolbarExportContainer {...props}>

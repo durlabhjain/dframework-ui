@@ -38,7 +38,7 @@ const paginationModel = { pageSize: 50, page: 0 };
 
 const pageSizeOptions = [5, 10, 20, 50, 100];
 
-const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreferences, onPreferenceChange, onResetToDefault, currentPreference, hasRestoredListState, t, tOpts }) => {
+const GridPreferences = ({ renderer: Renderer = DataGridPremium, gridRef, preferenceKey, preferences, reloadPreferences, onPreferenceChange, onResetToDefault, currentPreference, hasRestoredListState, t, tOpts }) => {
     const { getApiEndpoint } = useStateContext();
     const preferenceApi = getApiEndpoint("GridPreferenceManager");
     const apiRef = useGridApiRef();
@@ -391,7 +391,7 @@ const GridPreferences = ({ gridRef, preferenceKey, preferences, reloadPreference
                 {isManageDialog && (
                     <Grid container rowGap={2}>
                         <Grid size={12}>
-                            <DataGridPremium
+                            <Renderer
                                 sx={{
                                     "& .MuiTablePagination-selectLabel": {
                                         marginTop: 2
