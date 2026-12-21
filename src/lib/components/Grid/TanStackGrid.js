@@ -1,4 +1,5 @@
-import Box from '@mui/material/Box';
+import GridStyles from './GridStyles';
+import ThemeBoundary from '../ThemeBoundary';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -10,7 +11,7 @@ import useTableApi from './useTableApi';
 import { cellValue, filterRows, layoutFrom } from './tableLayout';
 
 const rowHeight = 38;
-const cellStyle = { padding: '6px 10px', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
+const cellStyle = { padding: 'calc(var(--mantine-spacing-xs) * .75) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
     textOverflow: 'ellipsis', overflow: 'hidden', borderBottom: '1px solid var(--mantine-color-default-border, #ddd)' };
 const buttonStyle = { border: 0, background: 'transparent', font: 'inherit', color: 'inherit', cursor: 'pointer' };
 
@@ -195,11 +196,9 @@ function TableView(props) {
             onClick={() => props.onDetailPanelExpandedRowIdsChange(new Set(expanded ? [] : [params.id]))}>{expanded ? '−' : '+'}</button></td>;
     };
     const groupHeader = props.groupingColDef?.headerName ?? fields.map(field => columns.find(col => col.field === field)?.headerName ?? field).join(' / ');
-    return <Box data-grid-engine="tanstack" className={props.className}
-        sx={[theme => ({ fontSize: theme.gridFontSize, '& button, & input, & select': { fontSize: 'inherit' } }),
-            ...(Array.isArray(props.sx) ? props.sx : [props.sx])]}
-        style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: props.sx?.height ?? '100%',
-        background: 'var(--mantine-color-body, white)', border: '1px solid var(--mantine-color-default-border, #ddd)' }}>
+    return <ThemeBoundary><GridStyles /><div data-grid-engine="tanstack" className={props.className}
+        style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', fontSize: 'var(--df-grid-font-size, var(--mantine-font-size-sm))',
+            background: 'var(--mantine-color-body, white)', border: '1px solid var(--mantine-color-default-border, #ddd)', ...props.style }}>
         {showToolbar && <slots.toolbar {...toolbar} preferenceRenderer={StandaloneGrid} renderGridControls={toolbarControls} />}
         {filtersOpen && <FilterPanel key={JSON.stringify(filterModel.items)} columns={columns} toolbar={toolbar} filters={filterModel} locale={localeText}
             change={next => { onFilterModelChange(next); firstPage(); setFiltersOpen(false); }} />}
@@ -338,7 +337,7 @@ function TableView(props) {
                 onClick={() => navigate({ page: page + 1, pageSize })}>›</button>
             </>}
         </div>}
-    </Box>;
+    </div></ThemeBoundary>;
 }
 
 export default function TanStackGrid(props) {

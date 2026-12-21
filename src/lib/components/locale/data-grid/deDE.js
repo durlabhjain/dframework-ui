@@ -3,7 +3,7 @@ export const deDEGrid = {
     Go: 'Gehen',
     InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess: 'In diesem Bereich werden wir Ihnen in Kürze ein Dashboard mit den wichtigsten Übersichts-KPIs für einen einfachen Zugriff bereitstellen',
     Pages: 'Seiten',
-    MuiTablePagination: {
+    pagination: {
         labelRowsPerPage: 'Zeilen pro Seite',
     }
 };

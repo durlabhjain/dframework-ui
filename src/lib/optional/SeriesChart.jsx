@@ -5,7 +5,7 @@ import { scalePoint } from '@tanstack/charts/scales/point';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
 
-export function SeriesChart({ kind = 'bar', categories, values, label, xLabel, yLabel, color = '#1976d2', height = 260 }) {
+export function SeriesChart({ kind = 'bar', categories, values, label, xLabel, yLabel, color = 'var(--mantine-primary-color-filled, currentColor)', height = 260 }) {
     // Use the position as the domain key so repeated translated labels stay distinct.
     const points = categories.map((category, index) => ({ index, category, value: values[index] }));
     const line = kind === 'line';

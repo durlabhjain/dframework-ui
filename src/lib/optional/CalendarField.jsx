@@ -28,7 +28,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
             if (kind === 'date' && !views && !readOnly && !disabled && format && event.target.value &&
                 event.target.value !== date?.format(format) && !dayjs(event.target.value, format, true).isValid()) change(null);
             onBlur?.({ target: { name } });
-        }, size: field?.size === 'small' ? 'xs' : 'sm', w: field?.sx?.width,
+        }, size: field?.size === 'small' ? 'xs' : 'sm', style: field?.style,
         error: error || field?.error || issue ? field?.helperText || helperText || true : helperText,
         clearable: !readOnly && !required
     };

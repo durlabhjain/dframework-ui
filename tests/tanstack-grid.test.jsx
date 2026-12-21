@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { StandaloneGrid } from '../grid';
 import { columnBands, expandRows, groupRows } from '../src/lib/components/Grid/tableGroups';
 
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 afterEach(cleanup);
 
 it('normalizes numeric input before applying equality and restores all rows on clear', async () => {

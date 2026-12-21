@@ -44,7 +44,7 @@ const Form = ({
   permissions = DEFAULT_PERMISSIONS,
   Layout = FormLayout,
   baseSaveData = DEFAULT_BASE_SAVE_DATA,
-  sx,
+  style,
   readOnly,
   beforeSubmit,
   deletePromptText,
@@ -356,7 +356,7 @@ const Form = ({
         />
       )}
       <ActiveStepContext.Provider value={activeStepContextValue}>
-        <Paper p={16} shadow="xs" style={sx}>
+        <Paper p={16} shadow="xs" style={style}>
           {isLoading ? (
             <Center py={32}>
               <Loader />

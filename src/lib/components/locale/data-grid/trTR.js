@@ -4,7 +4,7 @@ export const trTRGrid = {
   Go: 'Gitmek',
   InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess: 'Bu alanda yakında size kolay erişim için ana genel bakış KPI larının bir kontrol panelini sunacağız',
   Pages: 'Sayfalar',
-  MuiTablePagination: {
+  pagination: {
     labelRowsPerPage: 'Sayfa başına satır',
   },
 };

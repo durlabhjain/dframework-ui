@@ -1,6 +1,4 @@
-import MenuItem from '@mui/material/MenuItem';
-import Box from '@mui/material/Box';
-import { GridOn, Code, Language, TableChart, DataObject as DataObjectIcon } from '@mui/icons-material';
+import { IconGridDots as GridOn, IconCode as Code, IconWorld as Language, IconTable as TableChart, IconBraces as DataObjectIcon } from '@tabler/icons-react';
 
 // Helper to convert default sort string to array
 export const convertDefaultSort = (defaultSort, constants, sortRegex) => {
@@ -16,32 +14,32 @@ export const convertDefaultSort = (defaultSort, constants, sortRegex) => {
 
 // Export menu item component (internal use only — used by CustomExportButton below)
 const ExportMenuItem = ({ tTranslate, tOpts, handleExport, contentType, type, isPivotExport = false, exportKey, icon }) => (
-    <MenuItem
+    <li role="none"><button type="button" role="menuitem" className="df-grid-export"
         onClick={handleExport}
         data-type={type}
         data-content-type={contentType}
         data-is-pivot-export={isPivotExport}
         data-export-key={exportKey}
     >
-        <Box className="grid-icons" sx={{ pointerEvents: 'none', marginTop: 1 }}>{icon}</Box>
+        {icon}
         {tTranslate(type, tOpts)}
-    </MenuItem>
+    </button></li>
 );
 
 // Custom export button component
 export const CustomExportButton = ({ exportFormats, customExportOptions, renderMenu, ...props }) => {
     const exportItems = [
-        exportFormats.csv !== false && <ExportMenuItem key="csv" {...props} icon={<GridOn fontSize="small" />} type="CSV" contentType="text/csv" exportKey="csvExport" />,
-        exportFormats.excel !== false && <ExportMenuItem key="excel" {...props} icon={<TableChart fontSize="small" />} type="Excel" contentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" exportKey="excelExport" />,
-        props.showPivotExportBtn && <ExportMenuItem key="pivot" {...props} icon={<TableChart fontSize="small" />} type="Excel With Pivot" contentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" isPivotExport={true} exportKey="pivotExport" />,
-        exportFormats.xml !== false && <ExportMenuItem key="xml" {...props} icon={<Code fontSize="small" />} type="XML" contentType="text/xml" exportKey="xmlExport" />,
-        exportFormats.html !== false && <ExportMenuItem key="html" {...props} icon={<Language fontSize="small" />} type="HTML" contentType="text/html" exportKey="htmlExport" />,
-        exportFormats.json !== false && <ExportMenuItem key="json" {...props} icon={<DataObjectIcon fontSize="small" />} type="JSON" contentType="application/json" exportKey="jsonExport" />,
+        exportFormats.csv !== false && <ExportMenuItem key="csv" {...props} icon={<GridOn size={16} />} type="CSV" contentType="text/csv" exportKey="csvExport" />,
+        exportFormats.excel !== false && <ExportMenuItem key="excel" {...props} icon={<TableChart size={16} />} type="Excel" contentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" exportKey="excelExport" />,
+        props.showPivotExportBtn && <ExportMenuItem key="pivot" {...props} icon={<TableChart size={16} />} type="Excel With Pivot" contentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" isPivotExport={true} exportKey="pivotExport" />,
+        exportFormats.xml !== false && <ExportMenuItem key="xml" {...props} icon={<Code size={16} />} type="XML" contentType="text/xml" exportKey="xmlExport" />,
+        exportFormats.html !== false && <ExportMenuItem key="html" {...props} icon={<Language size={16} />} type="HTML" contentType="text/html" exportKey="htmlExport" />,
+        exportFormats.json !== false && <ExportMenuItem key="json" {...props} icon={<DataObjectIcon size={16} />} type="JSON" contentType="application/json" exportKey="jsonExport" />,
         Array.isArray(customExportOptions) && customExportOptions.map((item) => (
             <ExportMenuItem
                 key={item.key || item.label || item.contentType}
                 {...props}
-                icon={item.icon || <TableChart fontSize="small" />}
+                icon={item.icon || <TableChart size={16} />}
                 type={item.label || 'Excel'}
                 exportKey={item.key}
                 contentType={item.contentType || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}

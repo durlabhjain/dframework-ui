@@ -1,5 +1,5 @@
 import { createContext, use, useRef, useState, useCallback, useMemo } from 'react';
-import { locales } from '../mui/locale/localization';
+import { locales } from '../locale/localization';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';

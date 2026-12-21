@@ -4,7 +4,7 @@ export const itITGrid = {
     Go: 'Andare',
     InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess: 'In questo spazio presto ti forniremo una dashboard con i principali KPI generali per un facile accesso',
     Pages: 'Pagine',
-    MuiTablePagination: {
+    pagination: {
         labelRowsPerPage: 'Righe per pagina',
     }
 };

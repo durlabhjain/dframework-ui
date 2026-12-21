@@ -1,20 +1,16 @@
 import { StandaloneGrid } from './TanStackGrid';
 import { useMemo, useRef, useState } from 'react';
-import CloseIcon from '@mui/icons-material/Close';
-import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
-import SaveIcon from '@mui/icons-material/Save';
-import SettingsIcon from '@mui/icons-material/Settings';
-import RefreshIcon from '@mui/icons-material/Refresh';
-import AddIcon from '@mui/icons-material/Add';
-import { Box, Button, Checkbox, FormControlLabel, Grid, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Stack, TextField, Typography, Tooltip, ListItemIcon } from '@mui/material';
+import { Button, Checkbox, Group, Stack, Textarea, TextInput } from '@mantine/core';
+import { IconX, IconTrash, IconEdit, IconDeviceFloppy, IconSettings, IconRefresh, IconPlus } from '@tabler/icons-react';
+import ActionMenu from '../ActionMenu';
+import AppModal from '../AppModal';
 import { useModelForm } from '../../hooks/useModelForm';
 import { z } from 'zod';
 import { useSnackbar } from '../SnackBar';
 import request, { DATA_PARSERS } from './httpRequest';
 import { parsePreferenceState } from './useGridPreferences';
 import { useStateContext } from '../useRouter/StateProvider';
-import { DialogComponent } from './GridDialog';
+import { DialogComponent } from '../Dialog';
 
 const actionTypes = {
     Edit: "Edit",
@@ -44,7 +40,6 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
     const apiRef = useRef(null);
     const snackbar = useSnackbar();
     const [dialogState, setDialogState] = useState(DIALOG_TYPES.NONE);
-    const [menuAnchorEl, setMenuAnchorEl] = useState(null);
     const [openPreferenceExistsModal, setOpenPreferenceExistsModal] = useState(false);
     const [openConfirmDeleteDialog, setOpenConfirmDeleteDialog] = useState({});
 
@@ -52,8 +47,8 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
         { field: "prefName", type: 'string', width: 300, headerName: t("Preference Name", tOpts), sortable: false, filterable: false },
         { field: "prefDesc", type: 'string', width: 300, headerName: t("Preference Description", tOpts), sortable: false, filterable: false },
         { field: "isDefault", type: "boolean", width: 100, headerName: t("Default", tOpts), sortable: false, filterable: false },
-        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, icon: <Tooltip title={actionTypes.Edit}><EditIcon /></Tooltip>, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
-        { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 2, icon: <Tooltip title={actionTypes.Delete}><DeleteIcon /></Tooltip>, 'data-action': actionTypes.Delete, label: t("Delete", tOpts) }] }
+        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, icon: <IconEdit size={16} />, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
+        { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 2, icon: <IconTrash size={16} />, 'data-action': actionTypes.Delete, label: t("Delete", tOpts) }] }
     ], [t, tOpts]);
 
     const validationSchema = useMemo(() =>
@@ -62,16 +57,12 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
             prefDesc: z.string().max(100, t('Maximum Length is ', tOpts) + '100').nullish()
         }), [t, tOpts]);
 
-    const handleOpen = (event) => setMenuAnchorEl(event?.currentTarget);
-    const handleClose = () => setMenuAnchorEl(null);
     const handleDialogClose = () => {
         setDialogState(DIALOG_TYPES.NONE);
-        handleClose();
     };
 
     const resetToDefault = () => {
         onResetToDefault();
-        handleClose();
     };
 
     const applyPreference = (preference) => {
@@ -87,7 +78,6 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
             return false;
         }
 
-        handleClose();
         return true;
     };
 
@@ -169,7 +159,6 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
 
     const openDialog = (type) => {
         setDialogState(type);
-        handleClose();
         if (type === DIALOG_TYPES.ADD) {
             form.resetForm({ values: initialValues });
         }
@@ -211,229 +200,49 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
     // There is nothing to reset on a plain first load - the grid is already showing model defaults - so the entry only appears once a preference is applied or a restored snapshot is in effect.
     const canResetToDefault = !!currentPreference || hasRestoredListState;
 
+    const options = [
+        { key: 'add', icon: <IconPlus size={16} />, label: t('Add Preference', tOpts), onClick: () => openDialog(DIALOG_TYPES.ADD) },
+        { key: 'manage', icon: <IconSettings size={16} />, label: t('Manage Preferences', tOpts), onClick: () => openDialog(DIALOG_TYPES.MANAGE) },
+        canResetToDefault && { key: 'reset', icon: <IconRefresh size={16} />, label: t('Reset to Default', tOpts), onClick: resetToDefault },
+        ...(preferences ?? []).map(item => ({
+            key: 'pref-' + item.prefId,
+            label: <span title={t(item.prefDesc, tOpts)} style={{ fontWeight: currentPreference === item.prefName ? 700 : 400 }}>{item.prefName}</span>,
+            onClick: () => applyPreference(item)
+        }))
+    ];
+
     return (
-        <Box>
-            <Button
-                id="grid-preferences-btn"
-                aria-controls={menuAnchorEl ? 'basic-menu' : undefined}
-                aria-haspopup="true"
-                aria-expanded={menuAnchorEl ? 'true' : undefined}
-                onClick={handleOpen}
-                disabled={preferences === null}
-                title={t('Preference', tOpts)}
-                startIcon={<SettingsIcon />}
-                size="small"
-                variant="text"
-            >
-                {t('Preferences', tOpts)} {currentPreference && `(${currentPreference})`}
-            </Button>
-            <Menu
-                id={`grid-preference-menu`}
-                anchorEl={menuAnchorEl}
-                open={!!menuAnchorEl}
-                onClose={handleClose}
-                component={List}
-                dense
-                MenuListProps={{
-                    'aria-labelledby': 'grid-preferences-btn'
-                }}
-                sx={{
-                    '& .MuiMenu-paper': { minWidth: 240, maxHeight: 320 },
-                    '& .MuiListItemSecondaryAction-root': {
-                        display: 'flex'
-                    },
-                    '& .Mui-selected': {
-                        color: 'text.primary',
-                        '&:hover': {
-                            backgroundColor: 'success.main'
-                        }
-                    }
-                }}
-            >
-                <MenuItem component={ListItemButton} dense onClick={() => openDialog(DIALOG_TYPES.ADD)}>
-                    <ListItemIcon>
-                        <AddIcon />
-                    </ListItemIcon>
-                    {t('Add Preference', tOpts)}
-                </MenuItem>
-                <MenuItem component={ListItemButton} dense divider={!canResetToDefault && preferences?.length > 0} onClick={() => openDialog(DIALOG_TYPES.MANAGE)}>
-                    <ListItemIcon>
-                        <SettingsIcon />
-                    </ListItemIcon>
-                    {t('Manage Preferences', tOpts)}
-                </MenuItem>
-                {canResetToDefault && (
-                    <MenuItem component={ListItemButton} dense divider={preferences?.length > 0} onClick={resetToDefault}>
-                        <ListItemIcon>
-                            <RefreshIcon />
-                        </ListItemIcon>
-                        {t('Reset to Default', tOpts)}
-                    </MenuItem>
-                )}
-
-                {preferences?.length > 0 && preferences?.map((ele) => {
-                    const { prefName, prefDesc, prefId } = ele;
-                    return (
-                        <MenuItem
-                            onClick={() => applyPreference(ele)}
-                            component={ListItem}
-                            selected={currentPreference === prefName}
-                            key={`pref-item-${prefId}`}
-                            title={t(prefDesc, tOpts)}
-                            dense
-                        >
-                            <ListItemText primary={prefName} />
-                        </MenuItem>
-                    );
-                })}
-            </Menu>
-            <DialogComponent
-                open={dialogState !== DIALOG_TYPES.NONE}
-                disableRestoreFocus
-                title={
-                    <Typography variant="h5" component="span">
-                        {dialogState} {t(isManageDialog ? 'Preferences' : 'Preference', tOpts)}
-                    </Typography>
-                }
-                maxWidth={isManageDialog ? 'md' : 'sm'}
-                fullWidth
-            >
-                {isFormDialog && (
-                    <Grid
-                        component={'form'}
-                        onSubmit={form.handleSubmit}
-                        rowGap={2}
-                        container
-                        sx={{
-                            '& .MuiFormLabel-root:not(.MuiTypography-root)': {
-                                fontWeight: 400,
-                                display: 'table',
-                                whiteSpace: 'pre-wrap' /* css-3 */,
-                                wordWrap: 'break-word' /* Internet Explorer 5.5+ */
-                            }
-                        }}
-                    >
-                        <Grid size={12}>
-                            <TextField
-                                value={form.values.prefName}
-                                variant="outlined"
-                                size="small"
-                                margin="dense"
-                                label={
-                                    <span>
-                                        {t('Preference Name', tOpts)} <span style={{ color: 'red' }}>*</span>
-                                    </span>
-                                }
-                                autoFocus
-                                name="prefName"
-                                onChange={form.handleChange}
-                                error={!!form.errors.prefName}
-                                helperText={form.errors.prefName}
-                                fullWidth
-                            />
-                        </Grid>
-                        <Grid size={12}>
-                            <TextField
-                                value={form.values.prefDesc}
-                                variant="outlined"
-                                multiline
-                                rows={2}
-                                size="small"
-                                margin="dense"
-                                label={t('Preference Description', tOpts)}
-                                name="prefDesc"
-                                onChange={form.handleChange}
-                                error={!!form.errors.prefDesc}
-                                helperText={form.errors.prefDesc}
-                                fullWidth
-                            />
-                        </Grid>
-                        <Grid size={12}>
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={form.values.isDefault}
-                                        name="isDefault"
-                                        onChange={form.handleChange}
-                                    />
-                                }
-                                label={t('Default', tOpts)}
-                            />
-                        </Grid>
-                        <Grid size={12}>
-                            <Stack direction="row" columnGap={1} style={{ justifyContent: 'end' }}>
-                                <Button
-                                    type="submit"
-                                    size="small"
-                                    startIcon={<SaveIcon />}
-                                    color="primary"
-                                    variant="contained"
-                                    disableElevation
-                                >
-                                    {t('Save', tOpts)}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    startIcon={<CloseIcon />}
-                                    color="error"
-                                    variant="contained"
-                                    size="small"
-                                    onClick={handleDialogClose}
-                                    disableElevation
-                                >
-                                    {t('Close', tOpts)}
-                                </Button>
-                            </Stack>
-                        </Grid>
-                    </Grid>
-                )}
-
-                {isManageDialog && (
-                    <Grid container rowGap={2}>
-                        <Grid size={12}>
-                            <Renderer
-                                onCellClick={onCellClick}
-                                columns={gridColumns}
-                                pageSizeOptions={pageSizeOptions}
-                                pagination
-                                rowCount={preferences.length}
-                                rows={preferences}
-                                getRowId={(row) => row.prefId}
-                                slots={{
-                                    headerFilterMenu: false
-                                }}
-                                density="compact"
-                                disableDensitySelector={true}
-                                apiRef={apiRef}
-                                disableAggregation={true}
-                                disableRowGrouping={true}
-                                disableRowSelectionOnClick={true}
-                                initialState={{
-                                    pagination: {
-                                        paginationModel
-                                    }
-                                }}
-                                localeText={localeText}
-                            />
-                        </Grid>
-                        <Grid size={12}>
-                            <Stack direction="row" columnGap={1} style={{ justifyContent: 'end' }}>
-                                <Button
-                                    type="button"
-                                    startIcon={<CloseIcon />}
-                                    color="error"
-                                    variant="contained"
-                                    size="small"
-                                    onClick={handleDialogClose}
-                                    disableElevation
-                                >
-                                    {t('Close', tOpts)}
-                                </Button>
-                            </Stack>
-                        </Grid>
-                    </Grid>
-                )}
-            </DialogComponent>
+        <>
+            <ActionMenu options={options} trigger={
+                <Button disabled={preferences === null} title={t('Preference', tOpts)} variant="subtle" size="xs"
+                    leftSection={<IconSettings size={16} />}>
+                    {t('Preferences', tOpts)} {currentPreference && '(' + currentPreference + ')'}
+                </Button>
+            } />
+            <AppModal open={dialogState !== DIALOG_TYPES.NONE} onClose={handleDialogClose} withCloseButton={false}
+                title={dialogState + ' ' + t(isManageDialog ? 'Preferences' : 'Preference', tOpts)} size={isManageDialog ? 900 : 600}>
+                {isFormDialog && <form onSubmit={form.handleSubmit}>
+                    <Stack>
+                        <TextInput name="prefName" label={t('Preference Name', tOpts)} withAsterisk data-autofocus
+                            value={form.values.prefName} onChange={form.handleChange} error={form.errors.prefName} />
+                        <Textarea name="prefDesc" label={t('Preference Description', tOpts)} rows={2}
+                            value={form.values.prefDesc ?? ''} onChange={form.handleChange} error={form.errors.prefDesc} />
+                        <Checkbox name="isDefault" checked={form.values.isDefault} label={t('Default', tOpts)} onChange={form.handleChange} />
+                        <Group justify="end">
+                            <Button type="submit" leftSection={<IconDeviceFloppy size={16} />}>{t('Save', tOpts)}</Button>
+                            <Button variant="default" onClick={handleDialogClose}>{t('Cancel', tOpts)}</Button>
+                        </Group>
+                    </Stack>
+                </form>}
+                {isManageDialog && <>
+                    <Renderer onCellClick={onCellClick} columns={gridColumns} rows={preferences} getRowId={row => row.prefId}
+                        pageSizeOptions={pageSizeOptions} pagination apiRef={apiRef} disableRowSelectionOnClick
+                        initialState={{ pagination: { paginationModel } }} localeText={localeText} />
+                    <Group justify="end" mt="md">
+                        <Button variant="default" leftSection={<IconX size={16} />} onClick={handleDialogClose}>{t('Close', tOpts)}</Button>
+                    </Group>
+                </>}
+            </AppModal>
             <DialogComponent
                 open={openPreferenceExistsModal}
                 onConfirm={() => setOpenPreferenceExistsModal(false)}
@@ -452,7 +261,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
             >
                 {t('Are you sure you wish to delete', tOpts)} "{openConfirmDeleteDialog.preferenceName}"?
             </DialogComponent>
-        </Box>
+        </>
     );
 };
 

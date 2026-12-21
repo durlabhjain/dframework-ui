@@ -1,19 +1,16 @@
+import { Tooltip } from '@mantine/core';
+import { IconTrash as DeleteIcon, IconCopy as CopyIcon, IconArticle as ArticleIcon, IconEdit as EditIcon,
+    IconCheck as CheckIcon, IconX as CloseIcon, IconHistory as HistoryIcon, IconDownload as FileDownloadIcon } from '@tabler/icons-react';
+import ThemeBoundary from '../ThemeBoundary';
 import TanStackGrid from './TanStackGrid';
 import { resolveFilterOperators, withMultiValueTagInput } from './filterOperators';
 import { getGridSingleSelectOperators, getGridNumericOperators } from './gridOperators';
-import DeleteIcon from '@mui/icons-material/Delete';
-import CopyIcon from '@mui/icons-material/FileCopy';
-import ArticleIcon from '@mui/icons-material/Article';
-import EditIcon from '@mui/icons-material/Edit';
 import { createContext, useContext, useMemo, useEffect, memo, useRef, useState, useCallback, useLayoutEffect } from 'react';
 import { useSnackbar } from '../SnackBar/index';
 import { DialogComponent } from '../Dialog/index';
 import { getList, getRecord, deleteRecord, saveRecord } from './crud-helper';
 import { LIST_STATE_PARAM, currentSearchParams, generateId, readListState, writeListState, clearListState, stripListStateFromUrl } from './listState';
 import template from './template';
-import { Tooltip, Box } from "@mui/material";
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
 import PageTitle from '../PageTitle';
 import { useStateContext, useRouter } from '../useRouter/StateProvider';
 import LocalizedDatePicker from './LocalizedDatePicker';
@@ -23,11 +20,8 @@ import SplitResizer, { SPLIT_RESIZER_HEIGHT } from './SplitResizer';
 import useGridPreferences, { parsePreferenceState } from './useGridPreferences';
 import utils from '../utils';
 import { getModelPermissions, getRecordAccess } from '../permissions';
-import HistoryIcon from '@mui/icons-material/History';
-import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { useModelTranslation } from '../../hooks/useModelTranslation';
 import { convertDefaultSort, areEqual, getDefaultOperator, clampSplitHeight } from './helper';
-import { styled } from '@mui/material/styles';
 import { ERROR_CODES, SERVER_LIMIT_CODES, resolveLimitMessage } from '../../errors';
 import RemoteSelectField from '../Form/fields/remoteSelectField.js';
 import { useChangedDeps } from '../../hooks/useChangedDeps';
@@ -47,12 +41,12 @@ const actionTypes = {
     Download: "Download"
 };
 const iconMapper = {
-    'article': <ArticleIcon />,
-    'edit': <EditIcon />,
-    'copy': <CopyIcon />,
-    'delete': <DeleteIcon />,
-    'history': <HistoryIcon />,
-    'download': <FileDownloadIcon />,
+    'article': <ArticleIcon size={18} />,
+    'edit': <EditIcon size={18} />,
+    'copy': <CopyIcon size={18} />,
+    'delete': <DeleteIcon size={18} />,
+    'history': <HistoryIcon size={18} />,
+    'download': <FileDownloadIcon size={18} />,
 };
 
 const constants = {
@@ -151,20 +145,20 @@ const auditColumnMappings = [
 ];
 const booleanIconRenderer = (params) => {
     if (params.value) {
-        return <CheckIcon style={{ color: 'green' }} />;
+        return <CheckIcon size={18} style={{ color: 'var(--df-success)' }} />;
     } else {
-        return <CloseIcon style={{ color: 'gray' }} />;
+        return <CloseIcon size={18} style={{ color: 'var(--mantine-color-dimmed)' }} />;
     }
 };
 
 const gridGroupByColumnName = ['__row_group_by_columns_group__', '__detail_panel_toggle__', TREE_DATA_GROUPING_FIELD];
 
-const DeleteContentText = styled('span')({
+const DeleteContentText = ({ children }) => <span style={{
     width: '100%',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis'
-});
+}}>{children}</span>;
 
 export const GridRendererContext = createContext(null);
 
@@ -204,7 +198,7 @@ const GridBase = memo(({
     apiRef: propsApiRef,
     baseFilters,
     customExportOptions,
-    sx: propsSx,
+    className, childGridClassName, style,
     gridProps,
     childGridsContainerHeight: propsChildGridsContainerHeight,
     preserveListState: preserveListStateProp,
@@ -667,7 +661,7 @@ const GridBase = memo(({
     const createAction = useCallback(
         ({ key, title, icon, color = "primary", disabled, otherProps }) => (
             {
-                key, icon: <Tooltip title={tTranslate(title, tOpts)}>{iconMapper[icon] || icon || tTranslate(title, tOpts)}</Tooltip>,
+                key, icon: <Tooltip label={tTranslate(title, tOpts)}><span>{iconMapper[icon] || icon || tTranslate(title, tOpts)}</span></Tooltip>,
                 'data-action': key, label: tTranslate(title, tOpts), color, disabled, ...otherProps
             }
         ),
@@ -809,7 +803,7 @@ const GridBase = memo(({
             // Record links must match the click handler; explicit destinations remain independent.
             const opensRecordForm = column.field === model.linkColumn && !column.linkTo;
             if (column.linkTo || (column.link && (!opensRecordForm || canOpenFromCell))) {
-                overrides.cellClassName = 'mui-grid-linkColumn';
+                overrides.cellClassName = 'df-grid-link';
             }
 
             if (column.hyperlinkURL && !column.renderCell) {
@@ -1615,7 +1609,7 @@ const GridBase = memo(({
             filterValueFalse: tTranslate('No', tOpts),
             noRowsLabel: tTranslate('No data', tOpts),
             footerTotalRows: `${tTranslate('Total rows', tOpts)}:`,
-            MuiTablePagination: {
+            pagination: {
                 labelRowsPerPage: tTranslate('Rows per page', tOpts),
                 labelDisplayedRows: ({ from, to, count }) => `${from}–${to} ${tTranslate('of', tOpts)} ${count}`,
             },
@@ -1813,29 +1807,21 @@ const GridBase = memo(({
         toolbar: CustomToolbar,
     }), []);
 
-    const gridSxProps = useMemo(() => [
-        ...(Array.isArray(propsSx) ? propsSx : propsSx ? [propsSx] : []),
-        ...(hasChildGrids ? [{
-            '& .child-grid-selected-row': { backgroundColor: 'action.selected' },
-            '& .child-grid-selected-row:hover': { backgroundColor: 'action.selected' }
-        }] : [])
-    ], [propsSx, hasChildGrids]);
     const outerBoxStyle = gridStyle || (hasChildGrids ? CHILD_GRIDS_FILL_STYLE : customStyle);
 
     const mainGridElement = (
-        <Box style={outerBoxStyle}>
+        <div style={outerBoxStyle}>
             {/* height: '100%' only takes effect when outerBoxStyle gives this a definite-height parent (e.g. a flex:1, minHeight:0 wrapper); otherwise the 80vh cap behaves as before. */}
             {/* With child grids the surrounding container already bounds the height, and the cap would
                 stop the grid from claiming the space freed by collapsing them. */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: hasChildGrids ? 'none' : '80vh' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: hasChildGrids ? 'none' : '80vh' }}>
                 <Renderer
                     {...gridProps}
-                    sx={gridSxProps}
+                    style={style}
                     headerFilters={showHeaderFilters}
-                    unstable_headerFilters={showHeaderFilters} //for older versions of mui
                     checkboxSelection={forAssignment || !!model.checkboxSelection}
                     loading={!data.records || isLoading}
-                    className="pagination-fix"
+                    className={className}
                     onCellClick={onCellClickHandler}
                     onCellDoubleClick={onCellDoubleClick}
                     columns={gridColumns}
@@ -1890,15 +1876,15 @@ const GridBase = memo(({
                     getRowClassName={getRowClassNameWithChildSelection}
                     columnGroupingModel={columnGroupingModel}
                 />
-            </Box>
+            </div>
             {errorMessage && (<DialogComponent open={!!errorMessage} onConfirm={clearError} onCancel={clearError} title="Info" hideCancelButton={true} > {errorMessage}</DialogComponent>)
             }
             {isDeleting && !errorMessage && (
                 <DialogComponent open={isDeleting} onConfirm={handleDelete} onCancel={() => setIsDeleting(false)} title={tTranslate("Confirm Delete", tOpts)} okText={tTranslate("Ok", tOpts)} cancelText={tTranslate("Cancel", tOpts)}>
                     <DeleteContentText>
-                        {tTranslate("Are you sure you want to delete", tOpts)} {record.name && <Tooltip style={{ display: "inline" }} title={record.name} arrow>
+                        {tTranslate("Are you sure you want to delete", tOpts)} {record.name && <Tooltip label={record.name} withArrow><span>
                             {record.name.length > 30 ? `${record.name.slice(0, 30)}...` : record.name}
-                        </Tooltip>} ?
+                        </span></Tooltip>} ?
                     </DeleteContentText>
                 </DialogComponent>)}
             {showAddConfirmation && (
@@ -1915,23 +1901,23 @@ const GridBase = memo(({
                     </DeleteContentText>
                 </DialogComponent>
             )}
-        </Box>
+        </div>
     );
 
     return (
-        <>
+        <ThemeBoundary>
             {showPageTitle !== false && <PageTitle navigate={navigate} showBreadcrumbs={!hideBreadcrumb && !hideBreadcrumbInGrid}
                 breadcrumbs={breadCrumbs} enableBackButton={navigateBack} breadcrumbColor={breadcrumbColor} model={model} />}
             {hasChildGrids ? (
-                <Box
+                <div
                     ref={splitContainerRef}
                     // overflow hidden so a rounding error in the split can never spill out of the
                     // fixed height and put a scrollbar on the whole page - each grid scrolls itself.
-                    sx={{ display: 'flex', flexDirection: 'column', height: childGridsContainerHeight, overflow: 'hidden', ...(isResizingSplit && { userSelect: 'none' }) }}
+                    style={{ display: 'flex', flexDirection: 'column', height: childGridsContainerHeight, overflow: 'hidden', ...(isResizingSplit && { userSelect: 'none' }) }}
                 >
-                    <Box sx={{ flex: 1, minHeight: PARENT_GRID_MIN_HEIGHT, display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ flex: 1, minHeight: PARENT_GRID_MIN_HEIGHT, display: 'flex', flexDirection: 'column' }}>
                         {mainGridElement}
-                    </Box>
+                    </div>
                     <SplitResizer
                         onResizeStart={handleSplitResizeStart}
                         onResize={handleSplitResize}
@@ -1940,9 +1926,9 @@ const GridBase = memo(({
                     />
                     {/* maxHeight keeps the parent grid's floor (and the handle's own height) intact when
                         the window resizes, without re-clamping the dragged height on every resize. */}
-                    <Box
+                    <div
                         ref={childPanelRef}
-                        sx={{
+                        style={{
                             flex: '0 0 auto',
                             height: childPanelHeight ?? CHILD_GRIDS_DEFAULT_HEIGHT,
                             minHeight: CHILD_GRIDS_MIN_HEIGHT,
@@ -1950,7 +1936,7 @@ const GridBase = memo(({
                             display: 'flex',
                             flexDirection: 'column',
                             overflow: 'hidden',
-                            bgcolor: 'background.paper'
+                            backgroundColor: 'var(--mantine-color-body)'
                         }}
                     >
                         <model.ChildGrids
@@ -1963,13 +1949,13 @@ const GridBase = memo(({
                             emptyMessage={tTranslate('Please select a record to see its details', tOpts)}
                             tTranslate={tTranslate}
                             tOpts={tOpts}
-                            sx={propsSx}
+                            childGridClassName={childGridClassName ?? className}
                             {...props.childGridProps}
                         />
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             ) : mainGridElement}
-        </>
+        </ThemeBoundary>
     );
 }, areEqual);
 

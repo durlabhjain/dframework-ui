@@ -4,7 +4,8 @@ import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { pie } from '@tanstack/charts/polar';
 
-const palette = ['#1976d2', '#00897b', '#ec7c25', '#9239a8', '#ca4141', '#567481'];
+const palette = ['var(--mantine-primary-color-filled, currentColor)', 'var(--mantine-color-teal-7, teal)',
+    'var(--df-warning, orange)', 'var(--mantine-color-grape-7, purple)', 'var(--df-danger, red)', 'var(--df-muted, gray)'];
 const colorAt = index => palette[index % palette.length];
 
 function interaction(handler, item, label) {
@@ -167,7 +168,7 @@ export function LayeredChart({ kind = 'bar', series, height, layout, xAxis = [{}
                         fill="transparent" onMouseEnter={() => onHighlightedAxisChange([{ axisId: category.id, dataIndex }])} />)}
             </g>
         </svg>
-        {legend && <div style={{ textAlign: 'center', fontSize: 12 }}>
+        {legend && <div style={{ textAlign: 'center', fontSize: 'var(--mantine-font-size-xs)' }}>
             {rows.map(row => <span key={row.index} style={{ marginInline: 6 }}><span style={{ color: row.color }}>■ </span>{row.item.label}</span>)}
         </div>}
     </div>;

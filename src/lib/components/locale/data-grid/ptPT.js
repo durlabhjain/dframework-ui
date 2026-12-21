@@ -178,7 +178,7 @@ export default {
   Go: 'Ir',
   InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess:'Neste espaço em breve traremos para você um dashboard com os principais KPIs de visão geral para fácil acesso',
   Pages:'Páginas',
-  MuiTablePagination: {
+  pagination: {
     labelRowsPerPage: 'Linhas por página',
   }
 };

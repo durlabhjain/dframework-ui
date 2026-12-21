@@ -1,15 +1,7 @@
-import Button from '@mui/material/Button';
-import AddIcon from '@mui/icons-material/Add';
-import RemoveIcon from '@mui/icons-material/Remove';
-import Typography from '@mui/material/Typography';
-import { Box } from "@mui/material";
-import { styled } from '@mui/material/styles';
+import { Button, Text } from '@mantine/core';
+import { IconPlus as AddIcon, IconMinus as RemoveIcon } from '@tabler/icons-react';
 import GridPreferences from './GridPreference';
 import ToolbarFilter from './ToolbarFilter';
-
-const ButtonWithMargin = styled(Button)({
-    margin: '6px'
-});
 
 const CustomToolbar = function (props) {
     const {
@@ -61,25 +53,25 @@ const CustomToolbar = function (props) {
                 }}
             >
                 <div>
-                    {model.gridSubTitle && <Typography variant="h6" component="h3" textAlign="center" sx={{ ml: 1 }}> {tTranslate(model.gridSubTitle, tOpts)}</Typography>}
-                    {currentPreference && model.showPreferenceInHeader && <Typography className="preference-name-text" variant="h6" component="h6" textAlign="center" sx={{ ml: 1 }} >{tTranslate('Applied Preference', tOpts)}: {currentPreference}</Typography>}
-                    {(isReadOnly || (!canAdd && !forAssignment)) && <Typography variant="h6" component="h3" textAlign="center" sx={{ ml: 1 }} > {!canAdd || isReadOnly ? "" : model.title}</Typography>}
-                    {!forAssignment && canAdd && !isReadOnly && <ButtonWithMargin startIcon={!showAddIcon ? null : <AddIcon />} onClick={onAdd} size="medium" variant="contained" >{tTranslate(addText, tOpts)}</ButtonWithMargin>}
+                    {model.gridSubTitle && <Text fw={600} component="h3" ta="center" ml={8}> {tTranslate(model.gridSubTitle, tOpts)}</Text>}
+                    {currentPreference && model.showPreferenceInHeader && <Text className="preference-name-text" fw={600} component="h6" ta="center" ml={8} >{tTranslate('Applied Preference', tOpts)}: {currentPreference}</Text>}
+                    {(isReadOnly || (!canAdd && !forAssignment)) && <Text fw={600} component="h3" ta="center" ml={8} > {!canAdd || isReadOnly ? "" : model.title}</Text>}
+                    {!forAssignment && canAdd && !isReadOnly && <Button m={6} leftSection={!showAddIcon ? null : <AddIcon size={16} />} onClick={onAdd} size="sm" variant="filled" >{tTranslate(addText, tOpts)}</Button>}
                     {Boolean(props.headerActions) && props.headerActions}
                     {(selectionApi.length && records.length) ? (
-                        <ButtonWithMargin
+                        <Button m={6}
                             onClick={selectAll}
-                            size="medium"
-                            variant="contained"
+                            size="sm"
+                            variant="filled"
                         >
                             {rowSelectionModel.ids.size === records.length ? tTranslate("Deselect All", tOpts) : tTranslate("Select All", tOpts)}
-                        </ButtonWithMargin>) :
+                        </Button>) :
                         <></>
                     }
-                    {available && <ButtonWithMargin disabled={!canAdd || isReadOnly} startIcon={!showAddIcon ? null : <AddIcon />} onClick={onAssign} size="medium" variant="contained"  >{tTranslate("Assign", tOpts)}</ButtonWithMargin>}
-                    {assigned && <ButtonWithMargin disabled={!canDelete || isReadOnly} startIcon={!showAddIcon ? null : <RemoveIcon />} onClick={onUnassign} size="medium" variant="contained"  >{tTranslate("Remove", tOpts)}</ButtonWithMargin>}
+                    {available && <Button m={6} disabled={!canAdd || isReadOnly} leftSection={!showAddIcon ? null : <AddIcon size={16} />} onClick={onAssign} size="sm" variant="filled"  >{tTranslate("Assign", tOpts)}</Button>}
+                    {assigned && <Button m={6} disabled={!canDelete || isReadOnly} leftSection={!showAddIcon ? null : <RemoveIcon size={16} />} onClick={onUnassign} size="sm" variant="filled"  >{tTranslate("Remove", tOpts)}</Button>}
                 </div>
-                <Box data-grid-toolbar="" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                <div data-grid-toolbar="" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                     {props.renderGridControls()}
                     {toolbarItems}
                     {preferenceKey &&
@@ -98,9 +90,9 @@ const CustomToolbar = function (props) {
                             tOpts={tOpts}
                         />
                     }
-                </Box>
+                </div>
             </div >
-            <Box data-grid-toolbar="" sx={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
+            <div data-grid-toolbar="" style={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
                 {toolbarFilterColumns.length > 0 && (
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         {toolbarFilterColumns.map((column) => (
@@ -116,7 +108,7 @@ const CustomToolbar = function (props) {
                         ))}
                     </div>
                 )}
-            </Box>
+            </div>
           </>  
     );
 };

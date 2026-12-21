@@ -5,7 +5,7 @@ export const frFRGrid = {
     Go: 'Aller',
     InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess: 'Dans cet espace, nous vous proposerons bientôt un tableau de bord des principaux KPI pour un accès facile.',
     Pages: 'Pages',
-    MuiTablePagination: {
+    pagination: {
         labelRowsPerPage: 'Lignes par page',
     }
 };

@@ -3,7 +3,7 @@ export const elGRGrid = {
     Go: 'Πηγαίνω',
     InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess: 'Σε αυτόν τον χώρο θα σας φέρουμε σύντομα έναν πίνακα ελέγχου βασικών επισκόπησης KPI για εύκολη πρόσβαση',
     Pages: 'Σελίδες',
-    MuiTablePagination: {
+    pagination: {
         labelRowsPerPage: 'Σειρές ανά σελίδα',
     }
 };

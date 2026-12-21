@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef } from "react";
-import Box from "@mui/material/Box";
 
 /**
  * Horizontal drag handle sitting between a parent grid and its child grid panel.
@@ -70,7 +69,7 @@ const SplitResizer = React.memo(({ onResizeStart, onResize, onResizeEnd, keyboar
   }, [keyboardStep, onResize, onResizeEnd, onResizeStart]);
 
   return (
-    <Box
+    <div className="df-grid-resizer"
       role="separator"
       aria-orientation="horizontal"
       aria-label={label}
@@ -80,7 +79,7 @@ const SplitResizer = React.memo(({ onResizeStart, onResize, onResizeEnd, keyboar
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onKeyDown={handleKeyDown}
-      sx={{
+      style={{
         flex: '0 0 auto',
         height: `${RESIZER_BAR_HEIGHT}px`,
         marginTop: `${RESIZER_MARGIN}px`,
@@ -92,13 +91,11 @@ const SplitResizer = React.memo(({ onResizeStart, onResize, onResizeEnd, keyboar
         // Without this the browser claims vertical drags for scrolling on touch devices.
         touchAction: 'none',
         userSelect: 'none',
-        borderRadius: 1,
-        '&:hover .split-resizer-grip, &:focus-visible .split-resizer-grip': { bgcolor: 'primary.main' },
-        '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 }
+        borderRadius: 4
       }}
     >
-      <Box className="split-resizer-grip" sx={{ width: 48, height: 4, borderRadius: 2, bgcolor: 'divider', transition: 'background-color 150ms' }} />
-    </Box>
+      <div className="split-resizer-grip" />
+    </div>
   );
 });
 

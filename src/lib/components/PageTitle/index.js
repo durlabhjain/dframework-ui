@@ -3,7 +3,7 @@ import ThemeBoundary from '../ThemeBoundary';
 import { useEffect, useMemo } from "react";
 
 import { withTranslation } from "react-i18next";
-import MuiTypography from "../Typography";
+import Typography from "../Typography";
 import useMobile from "../useMobile";
 import HelpModal from "../HelpModal";
 import { useTranslation } from "react-i18next";
@@ -45,7 +45,7 @@ function PageTitle({
 
   return (
     <ThemeBoundary>
-      <MuiTypography className="print-only" text={tTranslate(titleHeading, tOpts)} />
+      <Typography className="print-only" text={tTranslate(titleHeading, tOpts)} />
       {needToShowBreadcrumbs && (<>
         <Paper mb={24} shadow="xs">
           <Box p={16} style={{ backgroundColor: breadcrumbColor || '#fff' }}>
@@ -54,7 +54,7 @@ function PageTitle({
               <Flex style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
                 <Breadcrumbs aria-label="breadcrumb" separator=">" className={`${titleClass} breadcrumbs-text-title text-max-width`}>
                   {breadcrumbs.map((breadcrumb, index) => index < breadcrumbsLasIndex ? (
-                    <Anchor component="button" type="button" onClick={handleBack} key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`} style={{ textDecoration: 'none', color: '#1976d2' }}>
+                    <Anchor component="button" type="button" onClick={handleBack} key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`} style={{ textDecoration: 'none', color: 'var(--mantine-primary-color-filled)' }}>
                       {breadcrumb.text}
                     </Anchor>
                   ) : <Text key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`}>
@@ -76,7 +76,7 @@ function PageTitle({
               <div>
                 <div style={{ display: isMobile ? 'block' : "flex", alignItems: "center" }}>
                   <div style={{ flex: "1 0 auto" }}>
-                    <MuiTypography
+                    <Typography
                       className={`${titleClass} page-text-title`}
                       variant="p"
                       text={tTranslate(titleHeading, tOpts)}

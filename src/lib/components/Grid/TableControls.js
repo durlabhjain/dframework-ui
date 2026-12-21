@@ -19,7 +19,7 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{label('COLUMNS')}</button>
             {open && <div onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
                 style={{ position: 'fixed', insetInline: '5vw', top: '15vh', zIndex: 1800, background: 'var(--mantine-color-body, white)',
-                    padding: 14, maxHeight: '70vh', overflow: 'auto', boxShadow: '0 3px 12px #0003' }}>
+                    padding: 14, maxHeight: '70vh', overflow: 'auto', boxShadow: 'var(--mantine-shadow-md)' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                     <input type="search" aria-label={props.localeText.columnsPanelTextFieldLabel}
                         placeholder={props.localeText.columnsPanelTextFieldLabel} value={search} onChange={e => setSearch(e.target.value)} />
@@ -66,7 +66,7 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
             renderMenu={items => <details style={{ position: 'relative' }}>
                 <summary style={{ cursor: 'pointer' }}>{props.localeText.toolbarExport}</summary>
                 <ul style={{ position: 'absolute', right: 0, background: 'var(--mantine-color-body, white)',
-                    padding: 4, zIndex: 20, boxShadow: '0 3px 12px #0003' }}>{items}</ul>
+                    padding: 4, zIndex: 20, boxShadow: 'var(--mantine-shadow-md)' }}>{items}</ul>
             </details>} />}
     </>;
 }

@@ -1,8 +1,11 @@
+import { FrameworkProvider } from '../src/lib/theme';
 import TanStackGrid from '../src/lib/components/Grid/TanStackGrid.js';
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import Grid from '../src/lib/components/Grid/index.js';
+
+const TestTheme = ({ children }) => <FrameworkProvider env="test">{children}</FrameworkProvider>;
 
 const mocks = vi.hoisted(() => ({
     request: vi.fn(),
@@ -27,7 +30,6 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 // Avoid loading the entire icon catalog through the export menu's barrel import.
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
 
 const model = {
@@ -70,7 +72,7 @@ function mount({ saved, overrides, strict = false, gridProps = {} } = {}) {
     }
     const apiRef = { current: null };
     const element = <Grid model={{ ...model, ...overrides }} apiRef={apiRef} preserveListState {...gridProps} />;
-    const view = render(strict ? <StrictMode>{element}</StrictMode> : element);
+    const view = render(strict ? <StrictMode>{element}</StrictMode> : element, { wrapper: TestTheme });
     return { ...view, apiRef };
 }
 
@@ -87,7 +89,7 @@ it.each([['TanStack', TanStackGrid]])('applies the default and resets layout and
     expect(apiRef.current.exportState().columns.columnVisibilityModel.name).toBe(false);
     expect(apiRef.current.getSortModel()).toMatchObject([{ field: 'id', sort: 'desc' }]);
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.getSortModel()).toEqual([]));
     expect(apiRef.current.exportState().columns.columnVisibilityModel).toEqual({});
     expect(mocks.request).toHaveBeenCalledTimes(1);
@@ -158,7 +160,7 @@ it('does not revive a restored preference label after reset and a toolbar remoun
     const { apiRef, rerender } = mount({ saved: snapshot });
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     rerender(<Grid model={{ ...model, showToolbar: false }} apiRef={apiRef} preserveListState />);
     rerender(<Grid model={model} apiRef={apiRef} preserveListState />);
     await waitFor(() => expect(screen.getByRole('button', { name: /^Preferences/ }).disabled).toBe(false));
@@ -181,7 +183,7 @@ it('applying a partial preference resets controlled models omitted from it', asy
     const { apiRef } = mount();
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Other'));
+    fireEvent.click(await screen.findByText('Other'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Preferences (Other)' })).toBeTruthy());
     expect(apiRef.current.getSortModel()).toEqual([]);
 });
@@ -201,7 +203,7 @@ it('keeps a pristine reset baseline across Strict Mode effects and snapshot rest
     const { apiRef } = mount({ saved: snapshot, strict: true });
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.getColumn('name').width).toBe(150));
     expect(apiRef.current.getSortModel()).toEqual([]);
     expect(apiRef.current.exportState().pagination.paginationModel).toEqual({ page: 0, pageSize: 50 });
@@ -226,7 +228,7 @@ it('offers reset for a restored snapshot without a saved preference and restores
     const originalWidth = apiRef.current.getColumn('id').width;
     act(() => apiRef.current.setColumnWidth('id', 250));
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.getColumn('id').width).toBe(originalWidth));
 });
 
@@ -238,7 +240,7 @@ it('applying another preference clears widths left over from the previous one', 
     await ready();
     expect(apiRef.current.getColumn('id').width).toBe(260);
     openPreferences();
-    fireEvent.click(screen.getByText('Other'));
+    fireEvent.click(await screen.findByText('Other'));
     await waitFor(() => expect(apiRef.current.getColumn('id').width).toBe(100));
     expect(screen.getByRole('button', { name: 'Preferences (Other)' })).toBeTruthy();
 });
@@ -273,8 +275,8 @@ it('saving a new default refreshes the menu without applying it', async () => {
     act(() => apiRef.current.setColumnWidth('id', 225));
     mocks.request.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ preferences: [preference, { prefId: 2, prefName: 'New', isDefault: true }] });
     openPreferences();
-    fireEvent.click(screen.getByText('Add Preference'));
-    fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'New' } });
+    fireEvent.click(await screen.findByText('Add Preference'));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Preference Name/ }), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Default' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
@@ -290,9 +292,9 @@ it('renaming the active preference updates its label without reapplying the defa
     act(() => apiRef.current.setColumnWidth('id', 225));
     mocks.request.mockResolvedValueOnce(true).mockResolvedValueOnce({ preferences: [{ ...preference, prefName: 'Renamed' }] });
     openPreferences();
-    fireEvent.click(screen.getByText('Manage Preferences'));
+    fireEvent.click(await screen.findByText('Manage Preferences'));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Renamed' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Preferences (Renamed)' })).toBeTruthy());
     expect(mocks.request.mock.calls[1][0].params).toMatchObject({ action: 'save', prefId: 1, prefName: 'Renamed' });
@@ -304,7 +306,7 @@ it('deleting the active preference uses prefId and clears its label without chan
     await ready();
     mocks.request.mockResolvedValueOnce(true).mockResolvedValueOnce({ preferences: [] });
     openPreferences();
-    fireEvent.click(screen.getByText('Manage Preferences'));
+    fireEvent.click(await screen.findByText('Manage Preferences'));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     const dialog = (await screen.findByText('Confirm delete')).closest('[role="dialog"]');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Yes' }));
@@ -333,7 +335,7 @@ it('resets restored aggregation to the empty model baseline', async () => {
     });
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.exportState().aggregation).toBeUndefined());
 });
 
@@ -483,7 +485,7 @@ it('reset reads the latest defaults after a rerender', async () => {
     defaultName = 'after';
     rerender(<Grid model={{ ...model, defaultFilters }} apiRef={apiRef} preserveListState />);
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.exportState().filter.filterModel.items).toMatchObject([
         { field: 'name', operator: 'contains', value: 'after' }
     ]));

@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { mapLookupItem, getSelectionSchema } from '../../optional/selection';
 import GridBase from './index';
 import { z } from 'zod';
-import { Divider } from '@mui/material';
+import { Divider } from '@mantine/core';
 import Form from '../Form/Form';
 import ChildGridTabs from './ChildGridTabs';
 import utils from '../utils';
@@ -317,7 +317,7 @@ class UiModel {
 	ChildGrid = (props) => {
 		return <>
 			<GridBase model={this} {...props} customStyle={customStyle} showRowsSelected={showRowsSelected} />
-			<Divider orientation='horizontal' sx={{ mt: 2 }} />
+			<Divider mt="md" />
 		</>;
 	};
 

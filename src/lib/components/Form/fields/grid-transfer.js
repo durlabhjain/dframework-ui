@@ -1,11 +1,6 @@
 import { useCallback } from "react";
-import styled from "@emotion/styled";
+import { Text } from '@mantine/core';
 
-const DivSpacing = styled('div')({
-    marginTop: '10px',
-    marginBottom: '10px',
-    fontSize: '20px'
-});
 const TransferField = ({ component, name, form, field, column, tTranslate = (key) => key, tOpts }) => {
     const value = form.values[name || field];
     const { setFieldValue } = form;
@@ -16,9 +11,9 @@ const TransferField = ({ component, name, form, field, column, tTranslate = (key
     }, [column.readOnly, setFieldValue, name, field]);
     return (
         <div>
-            <DivSpacing>{`${tTranslate("Available", tOpts)} ${tTranslate(column.label, tOpts)}`}</DivSpacing>
+            <Text my={10} fz={20}>{`${tTranslate("Available", tOpts)} ${tTranslate(column.label, tOpts)}`}</Text>
             <Component selected={value} available={true} onAssignChange={onAssignChange} disableCellRedirect={column.disableCellRedirect} readOnly={column.readOnly} showPageTitle={false} />
-            <DivSpacing>{`${tTranslate("Assigned", tOpts)} ${tTranslate(column.label, tOpts)}`}</DivSpacing>
+            <Text my={10} fz={20}>{`${tTranslate("Assigned", tOpts)} ${tTranslate(column.label, tOpts)}`}</Text>
             <Component selected={value} assigned={true} onAssignChange={onAssignChange} disableCellRedirect={column.disableCellRedirect} readOnly={column.readOnly} showPageTitle={false} />
         </div>
     );

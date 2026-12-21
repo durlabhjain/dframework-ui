@@ -1,6 +1,5 @@
 import { LookupSelect } from '../../../optional/LookupSelect';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import GridLookupFilter from '../../Grid/GridLookupFilter';
 import useCascadingLookup from '../../../hooks/useCascadingLookup';
 import useDebounce from '../../../hooks/useDebounce';
 
@@ -50,7 +49,6 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     const [open, setOpen] = useState(false);
     // Tracks DOM focus (distinct from `open`) so renderTags can mirror MUI's own limitTags rule:
     // collapse to column.limitTags while blurred, show every chip in a scrollable box once focused.
-    const [isFocused, setIsFocused] = useState(false);
     const [hasMore, setHasMore] = useState(true);
     const [searchInput, setSearchInput] = useState('');
     const searchTerm = useDebounce(searchInput, SEARCH_DEBOUNCE_MS);
@@ -157,18 +155,11 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
     const handleOpen = useCallback(() => setOpen(true), []);
     // Search text isn't cleared here - it stays in sync with what's still visibly typed (see handleInputChange), so a later reload keeps filtering by it instead of silently going unfiltered.
     const handleClose = useCallback(() => { setOpen(false); setIsChunkLoading(false); }, []);
-    const handleFocus = useCallback(() => setIsFocused(true), []);
-    const handleBlur = useCallback(() => setIsFocused(false), []);
-    // 'blur' syncs a real blur-away revert; 'reset' is excluded since MUI also fires it on every async labelMap-driven value reference change, which would wipe an in-progress keystroke.
-    const handleInputChange = useCallback((e, value, reason) => {
-        if (reason === 'input' || reason === 'clear' || reason === 'blur') setSearchInput(value);
-    }, []);
-
     // Clear search on an actual pick/unpick (content change), not on every `value` reference change Autocomplete resets internally in multi-select.
     // Covers single-select too: picking a value closes the dropdown without clearing searchInput, so a stale search term would otherwise
     // survive (handleClose intentionally preserves it) and filter the list down on the next reopen.
     const selectionSignature = isMultiSelect ? currentValue.map(String).join(',') : String(currentValue);
-    // Can't be a plain derived value: searchInput is also directly user-typed via handleInputChange
+    // Can't be a plain derived value: searchInput is also directly user-typed through LookupSelect
     // between selection changes, so it must stay independent state that only resets on a pick/unpick.
     // react-doctor-disable-next-line no-derived-state-effect -- see rationale above
     useEffect(() => {
@@ -186,10 +177,6 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
         }
     }, [filterMode, onFilterChange, form, field, column, tTranslate, tOpts]);
 
-    const handleChange = useCallback((e, newValue) => {
-        applyValue(isMultiSelect ? newValue.map(o => o.value) : (newValue ? newValue.value : ''));
-    }, [isMultiSelect, applyValue]);
-
     // Mirrors select.js: an option carrying isDisabled is unselectable. A column can also derive it
     // from the lookup row (e.g. an inactive record) - skipped in filterMode, where filtering by an
     // existing-but-inactive value is still valid.
@@ -201,31 +188,22 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
 
     // Per-option styling derived from the lookup row, for a distinction that must not block
     // selection (e.g. greying an inactive record that existing records still point at).
-    const getOptionSx = useCallback((option) => {
-        if (typeof column.getOptionSx !== 'function') return undefined;
-        return column.getOptionSx(option);
+    const getOptionStyle = useCallback((option) => {
+        if (typeof column.getOptionStyle !== 'function') return undefined;
+        return column.getOptionStyle(option);
     }, [column]);
 
-    if (!filterMode) {
-        return <LookupSelect multiple={isMultiSelect} options={options} value={currentValue}
+    return <LookupSelect multiple={isMultiSelect} options={options} value={currentValue}
             selected={isMultiSelect ? selectedValue : selectedValue ? [selectedValue] : EMPTY_ARRAY}
             onChange={applyValue} onSearch={setSearchInput} loading={isChunkLoading}
-            disabled={isReadOnly} aria-label={column.accessibleLabel}
-            optionDisabled={isOptionDisabled} optionStyle={getOptionSx}
+            disabled={isReadOnly} aria-label={column.accessibleLabel ?? column.headerName ?? column.label ?? field}
+            optionDisabled={isOptionDisabled} optionStyle={getOptionStyle}
             onDropdownOpen={handleOpen} onDropdownClose={handleClose}
             scrollAreaProps={{ viewportRef: setListboxNode, onScrollPositionChange: () => {
                 if (listboxNode) handleScroll({ currentTarget: listboxNode });
             } }}
             nothingFoundMessage={isChunkLoading ? tTranslate('Loading', tOpts) : tTranslate('No options available', tOpts)}
             error={form?.touched[field] && form?.errors[field]} />;
-    }
-
-    return <GridLookupFilter {...{
-        isMultiSelect, isReadOnly, options, isOptionDisabled, isChunkLoading,
-        tTranslate, tOpts, searchInput, selectedValue, handleChange,
-        handleOpen, handleClose, handleFocus, handleBlur, handleInputChange,
-        setListboxNode, handleScroll, column, isFocused, getOptionSx
-    }} />;
 });
 
 export default RemoteSelectField;

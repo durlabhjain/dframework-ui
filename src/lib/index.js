@@ -6,16 +6,16 @@ import { UiModel } from './components/Grid/ui-models';
 import Relations from './components/Form/relations';
 import HelpModal from './components/HelpModal';
 import PageTitle from './components/PageTitle';
-import MuiTypography from './components/Typography';
-import { locales } from './components/mui/locale/localization';
-import { daDKGrid } from './components/mui/locale/data-grid/daDK';
-import { deDEGrid } from './components/mui/locale/data-grid/deDE';
-import { elGRGrid } from './components/mui/locale/data-grid/elGR';
-import { esESGrid } from './components/mui/locale/data-grid/esES';
-import { frFRGrid } from './components/mui/locale/data-grid/frFR';
-import { itITGrid } from './components/mui/locale/data-grid/itIT';
-import ptPT from './components/mui/locale/data-grid/ptPT';
-import { trTRGrid } from './components/mui/locale/data-grid/trTR';
+import Typography from './components/Typography';
+import { locales } from './components/locale/localization';
+import { daDKGrid } from './components/locale/data-grid/daDK';
+import { deDEGrid } from './components/locale/data-grid/deDE';
+import { elGRGrid } from './components/locale/data-grid/elGR';
+import { esESGrid } from './components/locale/data-grid/esES';
+import { frFRGrid } from './components/locale/data-grid/frFR';
+import { itITGrid } from './components/locale/data-grid/itIT';
+import ptPT from './components/locale/data-grid/ptPT';
+import { trTRGrid } from './components/locale/data-grid/trTR';
 import { StateProvider, useStateContext, useRouter, RouterProvider } from './components/useRouter/StateProvider';
 import useMobile from './components/useMobile';
 import httpRequest from './components/Grid/httpRequest';
@@ -34,7 +34,8 @@ export {
   renderers,
   withMultiValueTagInput,
   RouterProvider,
-  MuiTypography,
+  Typography,
+  Typography as MuiTypography,
   PageTitle,
   locales,
   daDKGrid,
@@ -73,3 +74,7 @@ export { default as ChoiceGroup } from './components/ChoiceGroup';
 export { default as ActionMenu } from './components/ActionMenu';
 export { default as TaskDialog } from './components/TaskDialog';
 export { default as AppModal } from './components/AppModal';
+
+export { FrameworkProvider, frameworkTheme, designColors } from './theme';
+
+export { surface, Panel, ColumnLayout, colorFor, textSize, tint } from './components/layout';

@@ -27,11 +27,11 @@ const EMPTY_WHERE = [];
  * @param {Object} [props.childGridStyle] - Style applied to every child grid container; also enables fill-height tab panels
  * @param {boolean} [props.showChildHeaderFilters] - Overrides showHeaderFilters on every child grid
  * @param {Object} [props.extraParams] - Extra request parameters merged into every child grid's list/export calls
- * @param {Object} [props.sx] - MUI sx prop forwarded to every child grid
+ * @param {Object} [props.childGridClassName] - CSS class forwarded to every child grid
  * @param {Function} [props.tTranslate] - Translation function used for tab labels
  * @param {Object} [props.tOpts] - Options passed to tTranslate
  */
-const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE, models, relationFilters, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, tTranslate = (key) => key, tOpts = {} }) => {
+const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE, models, relationFilters, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, childGridClassName, tTranslate = (key) => key, tOpts = {} }) => {
   const [tabIndex, setTabIndex] = useState(0);
 
 
@@ -69,7 +69,7 @@ const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE, models, 
             gridStyle={childGridStyle}
             showHeaderFilters={showChildHeaderFilters}
             extraParams={extraParams}
-            sx={sx}
+            childGridClassName={childGridClassName}
           />
         </CustomTabPanel>
       ))}

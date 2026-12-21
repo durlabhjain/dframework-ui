@@ -14,7 +14,6 @@ import RadioField from './fields/radio';
 import AutocompleteField from './fields/autocomplete';
 import DaySelection from './fields/dayRadio';
 import { ActiveStepContext } from './context';
-import styled from '@emotion/styled';
 import ChipInput from './fields/chipInput';
 import TreeCheckbox from './fields/treeCheckBox';
 import FileUpload from './fields/fileUpload';
@@ -62,9 +61,7 @@ const stepLabelFontSize = { compact: '14px', default: '20px' };
 // Approximate rendered height of one label-and-input row, measured on a long grouped form.
 const rowHeight = 65;
 
-const ImportantSpan = styled('span')({
-  color: 'red !important',
-});
+const ImportantSpan = ({ children }) => <span style={{ color: "var(--mantine-color-red-7)" }}>{children}</span>;
 
 const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
     const [skipped, setSkipped] = React.useState(new Set());
@@ -182,7 +179,7 @@ const RenderGroups = ({ tabColumns, model, form, data, onChange, combos, lookups
                             position: 'absolute',
                             top: '-0.75em',
                             left: 16,
-                            fontSize: '18px',
+                            fontSize: 'var(--mantine-font-size-lg)',
                             fontWeight: 'bold',
                             lineHeight: 1.5,
                             backgroundColor: 'var(--mantine-color-body)',
@@ -228,7 +225,7 @@ const RenderColumns = ({ formElements, model, form, data, onChange, combos, look
                         <Grid gap={16} key={key} style={{ marginTop: "1rem", marginBottom: "1rem" }} align={isGridComponent ? "flex-start" : "center"}>
                             {column?.showLabel !== false ?
                                 <Grid.Col span={{ base: 12, xs: 3 }} style={gridContainerStyle}>
-                                    <Text style={{ fontSize: "16px", fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Text>
+                                    <Text style={{ fontSize: 'var(--mantine-font-size-md)', fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Text>
                                 </Grid.Col>
                                 : null
                             }

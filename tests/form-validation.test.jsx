@@ -1,6 +1,4 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import Form from '../src/lib/components/Form/Form.js';
@@ -36,7 +34,7 @@ const model = {
 };
 const stepped = (...tabbedColumns) => ({ ...model, formConfig: { showTabbed: true }, tabs: { first: 'First', second: 'Second' }, columns: tabbedColumns });
 
-const renderForm = (override) => render(<LocalizationProvider dateAdapter={AdapterDayjs}><Form model={override || model} /></LocalizationProvider>);
+const renderForm = (override) => render(<Form model={override || model} />);
 const findInput = (field) => waitFor(() => { const input = document.querySelector(`input[name="${field}"]`); expect(input).toBeTruthy(); return input; });
 const shownFields = () => [...document.querySelectorAll('input')].map(input => input.name);
 const click = async (label) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: label })); }); };

@@ -1,6 +1,9 @@
+import { FrameworkProvider } from '../src/lib/theme';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import Grid from '../src/lib/components/Grid/index.js';
+
+const TestTheme = ({ children }) => <FrameworkProvider env="test">{children}</FrameworkProvider>;
 
 const mocks = vi.hoisted(() => ({
     request: vi.fn(),
@@ -24,7 +27,6 @@ vi.mock('../src/lib/components/SnackBar', () => ({ useSnackbar: () => mocks.snac
 vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: () => mocks.translation }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
 
 // A lookup column makes the columns prop rebuild once the first list response brings lookups in,
@@ -58,7 +60,7 @@ function mount({ saved } = {}) {
         window.history.replaceState({}, '', '/items?ls=saved');
     }
     const apiRef = { current: null };
-    const view = render(<Grid model={model} apiRef={apiRef} preserveListState />);
+    const view = render(<Grid model={model} apiRef={apiRef} preserveListState />, { wrapper: TestTheme });
     return { ...view, apiRef };
 }
 const ready = () => waitFor(() => expect(mocks.getList).toHaveBeenCalled());
@@ -104,8 +106,8 @@ it('keeps a dragged column order across saving a preference and a form round tri
     // save a preference, as the user does
     mocks.request.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ preferences: [{ prefId: 2, prefName: 'Mine', isDefault: true, prefValue: JSON.stringify(stored.gridState) }] });
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
-    fireEvent.click(screen.getByText('Add Preference'));
-    fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Mine' } });
+    fireEvent.click(await screen.findByText('Add Preference'));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Mine' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
     const preferenceState = JSON.parse(mocks.request.mock.calls[1][0].params.prefValue);
@@ -176,7 +178,7 @@ it('does not re-assert a snapshot layout after Reset to Default', async () => {
     await act(async () => { await new Promise(r => setTimeout(r, 120)); });
     expect(fields(apiRef)).toEqual(['name', 'statusId', 'id']);
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(fields(apiRef)).toEqual(['id', 'name', 'statusId']));
     mocks.getList.mockResolvedValue({ records: [], recordCount: 100, lookups: { Status: [], Kind: [] } });
     act(() => apiRef.current.setPaginationModel({ page: 1, pageSize: 50 }));

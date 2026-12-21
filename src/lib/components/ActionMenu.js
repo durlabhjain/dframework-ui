@@ -8,7 +8,7 @@ export default function ActionMenu({ trigger, options, onSelect, position = 'bot
     return <ThemeBoundary>
         <Menu position={position} withinPortal={withinPortal} zIndex={1600} returnFocus>
             <Menu.Target>{trigger}</Menu.Target>
-            <Menu.Dropdown>
+            <Menu.Dropdown style={{ maxHeight: "min(22rem, 70vh)", overflowY: "auto" }}>
                 {visible.map(item => (
                     <Menu.Item key={item.key ?? (typeof item.value + ':' + item.value)} disabled={item.disabled} leftSection={item.icon}
                         color={item.color} onClick={event => {

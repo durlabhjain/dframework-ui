@@ -18,3 +18,9 @@ GridBase still owns the model, permissions, request cancellation, server paramet
 ## Validation
 
 Run yarn test with tests/grid-server-grouping.test.jsx, tests/grid-preferences.test.jsx and tests/tanstack-grid.test.jsx. The shared cases cover the server total across pages. For Playbook, follow frontend/docs/grid-parity.md on the matching branch. Verify authenticated actions, cross-page preferences, localized filters, backend exports and representative large records before release. The adapter targets the application contracts exercised here. Third-party grid slots, styling selectors and the full Premium imperative API are outside the compatibility guarantee.
+
+## Styling in 2.0
+
+Mount FrameworkProvider above the app and load Mantine core and dates styles once. Pass Mantine theme overrides and locale there. Configure semantic palette names through theme.other (secondary, success, danger, warning, info). Use designColors for drawing APIs that require resolved colors. Use Mantine font, spacing, radius and color variables in CSS, including portaled controls.
+
+Replace sx with style for CSS properties and className for scoped selectors. GridBase uses gridStyle for the outer layout and childGridClassName for nested views. Set --df-grid-font-size on the document root to include lookup popups. Grid headers wrap automatically. Use df-grid-link and df-grid-wrap on cells. Remote field getOptionStyle returns React CSS properties. Panel and ColumnLayout accept shared layout rules for responsive model configuration. Keep selectors in trusted application code and pass live values through React style.
