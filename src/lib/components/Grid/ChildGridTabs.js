@@ -52,7 +52,7 @@ const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, 
 
   return (
     <div style={{ width: '100%', minWidth: 0, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
-      <ViewTabs aria-label="child grid tabs" value={collapsed ? null : tabIndex} onChange={handleChange}
+      <ViewTabs aria-label="child grid tabs" compact value={collapsed ? null : tabIndex} onChange={handleChange}
         options={relations.map((relation, idx) => {
           const child = models.find(({ name }) => name === relation);
           const attributes = a11yProps(idx);

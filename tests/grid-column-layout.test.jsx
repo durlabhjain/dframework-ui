@@ -203,3 +203,45 @@ it('leaves a newly added column in its natural position', async () => {
     expect(apiRef.current.exportState().columns.orderedFields.indexOf('extra'))
         .toBeLessThan(apiRef.current.exportState().columns.orderedFields.indexOf('id'));
 });
+
+// The panel lists columns down the page, so it reorders with up/down and by dragging. Pinning is a
+// column's own setting and lives on its header menu, not here as a second copy.
+it('reorders columns from the column panel and leaves pinning to the column menu', async () => {
+    const { apiRef } = mount();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    const panel = await waitFor(() => {
+        const found = document.querySelector('.df-grid-columns');
+        if (!found) throw new Error('column panel did not open');
+        return found;
+    });
+    const titles = [...panel.querySelectorAll('.df-grid-columns-row button')].map(button => button.title);
+    expect(titles).toContain('Move up');
+    expect(titles).toContain('Move down');
+    expect(titles).not.toContain('Move left');
+    expect(titles).not.toContain('Move right');
+    expect(titles).not.toContain('Pin to left');
+    expect(titles).not.toContain('Pin to right');
+
+    expect(fields(apiRef)).toEqual(['id', 'name', 'statusId']);
+    const rows = [...panel.querySelectorAll('.df-grid-columns-row')];
+    fireEvent.click([...rows[0].querySelectorAll('button')].find(button => button.title === 'Move down'));
+    await waitFor(() => expect(fields(apiRef)).toEqual(['name', 'id', 'statusId']));
+});
+
+it('reorders columns by dropping one row onto another', async () => {
+    const { apiRef } = mount();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    const panel = await waitFor(() => {
+        const found = document.querySelector('.df-grid-columns');
+        if (!found) throw new Error('column panel did not open');
+        return found;
+    });
+    const rows = [...panel.querySelectorAll('.df-grid-columns-row')];
+    const dataTransfer = { effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart(rows[2], { dataTransfer });
+    fireEvent.dragOver(rows[0], { dataTransfer });
+    fireEvent.drop(rows[0], { dataTransfer });
+    await waitFor(() => expect(fields(apiRef)).toEqual(['statusId', 'id', 'name']));
+});

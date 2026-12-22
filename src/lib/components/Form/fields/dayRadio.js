@@ -24,14 +24,15 @@ export default function DaySelection({ name, field, form, expired, column, tTran
         form.setFieldValue(key, next);
         setPresetSelected(preset);
     };
-    return <>
+    // Presets and the day buttons read as one control, so they share a row and wrap together.
+    return <Group gap="md" align="center">
         <Radio.Group name={key} value={!value ? '' : presets[value] ? value : 'Custom'}
             error={form.touched[field] && form.errors[field]}
             onChange={next => update(next === 'Custom' ? empty : next, next !== 'Custom')}>
             <Group>{Object.entries(presets).map(([id, label]) =>
                 <Radio key={id} value={id} label={tTranslate(label, tOpts)} disabled={disabled} />)}</Group>
         </Radio.Group>
-        <Group gap={4} mt="xs">
+        <Group gap={4}>
             {days.map(day => {
                 const selected = value?.[day.value] === '1';
                 return <Button key={day.value} size="compact-sm" radius="xl" aria-label={tTranslate(day.label, tOpts)}
@@ -43,5 +44,5 @@ export default function DaySelection({ name, field, form, expired, column, tTran
                     }}>{day.display}</Button>;
             })}
         </Group>
-    </>;
+    </Group>;
 }

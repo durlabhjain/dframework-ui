@@ -2,13 +2,20 @@ import { createTheme, DEFAULT_THEME, MantineProvider, mergeThemeOverrides } from
 import { DatesProvider } from '@mantine/dates';
 import { useMemo } from 'react';
 import { layers } from './layers';
+import FrameworkStyles from './styles';
 
 // Keep the host's application colors and locale separate from component configuration.
 export const frameworkTheme = createTheme({
     primaryColor: 'blue',
     primaryShade: 6,
     colors: {
-        blue: ['#e7f3ff', '#cfe7ff', '#a4d1ff', '#72b6fa', '#469bf1', '#2886e4', '#1976d2', '#1464b5', '#10559c', '#094583']
+        blue: ['#e7f3ff', '#cfe7ff', '#a4d1ff', '#72b6fa', '#469bf1', '#2886e4', '#1976d2', '#1464b5', '#10559c', '#094583'],
+        // Shade 6 is what filled controls and the --df-* roles resolve to; shade 8 is the darker
+        // destructive tone the delete actions use.
+        green: ['#e8f5e9', '#c8e6c9', '#a5d6a7', '#81c784', '#66bb6a', '#43a047', '#2e7d32', '#27702b', '#216526', '#1b5e20'],
+        red: ['#ffebee', '#ffcdd2', '#ef9a9a', '#e57373', '#ef5350', '#e53935', '#d32f2f', '#c62828', '#b32828', '#b71c1c'],
+        cyan: ['#e1f5fe', '#b3e5fc', '#81d4fa', '#4fc3f7', '#29b6f6', '#039be5', '#0288d1', '#0277bd', '#01619b', '#01579b'],
+        orange: ['#fff3e0', '#ffe0b2', '#ffcc80', '#ffb74d', '#ffa726', '#fb8c00', '#ed6c02', '#e65100', '#d84315', '#bf360c']
     },
     fontFamily: 'Roboto, "Helvetica Neue", Arial, sans-serif',
     fontSizes: { xs: '0.75rem', sm: '0.875rem', md: '1rem', lg: '1.125rem', xl: '1.25rem' },
@@ -21,6 +28,10 @@ export const frameworkTheme = createTheme({
     spacing: { xs: '0.5rem', sm: '0.75rem', md: '1rem', lg: '1.5rem', xl: '2rem' },
     components: {
         Button: { defaultProps: { size: 'sm' } },
+        // The chosen option is tinted (see FrameworkStyles), so it needs no tick as well.
+        Select: { defaultProps: { withCheckIcon: false } },
+        MultiSelect: { defaultProps: { withCheckIcon: false } },
+        Autocomplete: { defaultProps: { withCheckIcon: false } },
         Tooltip: { defaultProps: { zIndex: layers.tooltip } },
         Menu: { defaultProps: { zIndex: layers.popover } }
     },
@@ -56,6 +67,7 @@ function cssVariablesResolver(theme) {
 export function FrameworkProvider({ children, theme, locale = 'en', ...props }) {
     const resolved = useMemo(() => theme ? mergeThemeOverrides(frameworkTheme, theme) : frameworkTheme, [theme]);
     return <MantineProvider theme={resolved} cssVariablesResolver={cssVariablesResolver} {...props}>
+        <FrameworkStyles />
         <DatesProvider settings={{ locale }}>{children}</DatesProvider>
     </MantineProvider>;
 }

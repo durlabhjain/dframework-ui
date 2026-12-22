@@ -1,5 +1,5 @@
 import { DateInput, YearPickerInput, DateTimePicker as DateTime, TimePicker as Time, useDatesContext } from '@mantine/dates';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 import { layers } from '../layers';
@@ -9,8 +9,15 @@ dayjs.extend(customParseFormat);
 
 function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxDate, minDateTime, maxDateTime,
     disableFuture, disablePast, shouldDisableDate, disabled, readOnly, label, name, format, required, onBlur,
-    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id, rightSection }) {
-    const date = value ? dayjs(value) : null;
+    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id, rightSection, commitOnAccept }) {
+    const committed = value ? dayjs(value) : null;
+    // A date and a time are picked in several clicks. Where every change costs a query, the calendar
+    // holds the draft and reports it once, when the check button or closing the dropdown says so.
+    const [draft, setDraft] = useState();
+    // The check button and the dropdown's own close both report a submit, so the draft is read
+    // through a ref and taken away as it is committed; a second report then has nothing to send.
+    const draftRef = useRef();
+    const date = commitOnAccept && draft !== undefined ? draft : committed;
     const locale = useDatesContext().getLocale();
     const min = minDateTime || minDate;
     const max = maxDateTime || maxDate;
@@ -38,9 +45,12 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
     };
     const change = next => {
         if (disabled || readOnly) return;
+        draftRef.current = undefined;
+        setDraft(undefined);
         onChange?.(next);
         onAccept?.(next);
     };
+    const commitDraft = () => { if (draftRef.current !== undefined) change(draftRef.current); };
     if (kind === 'time') return <Time {...props} value={date?.format('HH:mm:ss') ?? ''}
         onChange={next => change(next ? dayjs((date ?? dayjs()).format('YYYY-MM-DD') + 'T' + next) : null)} />;
     const Component = kind === 'datetime' ? DateTime : views?.length === 1 && views[0] === 'year' ? YearPickerInput : DateInput;
@@ -53,12 +63,19 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
         const parsed = dayjs(text, [format, format.replace(/\bDD\b/, 'D').replace(/\bMM\b/, 'M')], locale, true);
         return parsed.isValid() ? parsed.format(pattern) : null;
     } : undefined;
+    // Clearing is one click and empties the filter, so it is never held back.
+    const pick = next => {
+        if (!commitOnAccept || !next) return change(next ? dayjs(next) : null);
+        draftRef.current = dayjs(next);
+        setDraft(draftRef.current);
+    };
     return <Component {...props} valueFormat={format} dateParser={typed} popoverProps={{ zIndex: layers.popover }}
+        {...(commitOnAccept && { submitButtonProps: { onClick: commitDraft }, onDropdownClose: commitDraft })}
         value={date?.isValid() ? date.format(pattern) : null}
         minDate={lower ? dayjs(lower).format(pattern) : undefined}
         maxDate={upper ? dayjs(upper).format(pattern) : undefined}
         excludeDate={shouldDisableDate ? next => shouldDisableDate(dayjs(next)) : undefined}
-        onChange={next => change(next ? dayjs(next) : null)} />;
+        onChange={pick} />;
 }
 
 export const DatePicker = props => <CalendarField {...props} kind="date" />;

@@ -40,7 +40,8 @@ const Relations = React.memo(({ relations, parent, where = EMPTY_WHERE, models, 
 
   return (
     <ThemeBoundary>
-    <div style={{ width: '100%', minWidth: 0, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
+    {/* Clears the form's own action row above, which otherwise sits flush against the tab strip. */}
+    <div style={{ width: '100%', minWidth: 0, marginTop: 16, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
       <Tabs value={String(tabIndex)} onChange={next => setTabIndex(Number(next))}>
         <Tabs.List aria-label="relations tabs" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {relations.map((relation, idx) => {

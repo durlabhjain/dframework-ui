@@ -1,7 +1,7 @@
 import ThemeBoundary from '../ThemeBoundary';
 import { Button, Paper, Group, Center, Loader, Tooltip, Divider } from '@mantine/core';
 import { useModelForm } from '../../hooks/useModelForm';
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   getRecord,
   saveRecord,
@@ -32,6 +32,8 @@ const consts = {
   copy: "Copy",
   edit: "Edit",
   number: "number",
+  save: "save",
+  saveAndClose: "saveAndClose",
   loadIdIndex: 1,
   editIdIndex: 0
 };
@@ -72,6 +74,10 @@ const Form = ({
   const [data, setData] = useState({});
   const [lookups, setLookups] = useState({});
   const [isDeleting, setIsDeleting] = useState(false);
+  // Carries the clicked button's intent into the submit handler, which takes no arguments.
+  const closeAfterSave = useRef(false);
+  // Which save button is in flight, so only that one spins while the rest simply wait.
+  const [submittingAction, setSubmittingAction] = useState(null);
   const snackbar = useSnackbar();
   const [activeStep, setActiveStep] = useState(0);
   const activeStepContextValue = useMemo(() => ({ activeStep, setActiveStep }), [activeStep, setActiveStep]);
@@ -93,6 +99,9 @@ const Form = ({
   });
   const { hideBreadcrumb = false, navigateBack, actions: actionsMode = 'grid' } = model;
   const showFormActions = actionsMode === 'form' || actionsMode === 'both';
+  // A detail panel has no list route of its own and navigateBack false keeps the form
+  // open by design, so neither can offer "Save & Close".
+  const canClose = navigateBack !== false && !detailPanelId;
 
   const handleNavigation = useCallback(() => {
     let navigatePath;
@@ -117,6 +126,26 @@ const Form = ({
     }
     navigate(navigatePath);
   }, [navigateBack, navigate, params, data, pathname]);
+
+  // Moves the route from the add URL onto the saved record so its tabs and child grids,
+  // which need a real id, open without leaving the form.
+  const navigateToRecord = useCallback((recordId) => {
+    const basePath = pathname.substring(0, pathname.lastIndexOf("/") + 1);
+    const listStateId = currentSearchParams().get(LIST_STATE_PARAM);
+    const listState = listStateId ? `?${LIST_STATE_PARAM}=${encodeURIComponent(listStateId)}` : "";
+    navigate(`${basePath}${recordId}${listState}`);
+  }, [pathname, navigate]);
+
+  // Id of the record a save created. Models whose API answers differently override it
+  // with getSavedRecordId(response).
+  const savedRecordId = useCallback((response) => {
+    if (typeof model.getSavedRecordId === consts.function) {
+      return model.getSavedRecordId(response);
+    }
+    const record = response?.data || response?.record || response;
+    if (!record || typeof record !== consts.object) return null;
+    return record[model.idProperty] ?? record.Id ?? record.id ?? null;
+  }, [model]);
 
   const initialValues = useMemo(() => isNew
     ? { ...model.initialValues, ...data, ...baseSaveData }
@@ -195,15 +224,18 @@ const Form = ({
           }
           const message = success.info ? success.info : `Record ${id === 0 ? "Added" : "Updated"} Successfully.`;
           snackbar.showMessage(tTranslate(message, tOpts));
-          /**
-          * Handle navigation after form operations
-          * By default, the form navigates back to the grid after save/cancel operations.
-          * This behavior can be controlled by setting navigateBack "false" / false in model config which disables navigation completely.
-          */
-          if (navigateBack !== false) {
+          // Only "Save & Close" returns to the list; navigateBack false (or a detail panel)
+          // keeps the form open for every save.
+          if (closeAfterSave.current && canClose) {
             handleNavigation();
-          } else {
-            resetForm({ values });
+            return;
+          }
+          resetForm({ values });
+          // Without pointing the add route at the saved id the record stays "new": its
+          // tabs remain hidden and the next save would insert a second record.
+          if (isNew && canClose) {
+            const recordId = savedRecordId(success);
+            if (recordId) navigateToRecord(recordId);
           }
         })
         .catch((err) => {
@@ -309,9 +341,11 @@ const Form = ({
     setData({ ...data, [name]: value });
   }, [data]);
 
-  const handleSubmit = useCallback(async (e) => {
+  const handleSubmit = useCallback(async (e, { close = false } = {}) => {
     if (e) e.preventDefault();
     if (!access.canSave) return;
+    closeAfterSave.current = close;
+    setSubmittingAction(close ? consts.saveAndClose : consts.save);
     form.setSubmitting(true);
     try {
       if (typeof beforeSubmit === consts.function) {
@@ -339,6 +373,7 @@ const Form = ({
       }
     } finally {
       form.setSubmitting(false);
+      setSubmittingAction(null);
     }
   }, [access.canSave, beforeSubmit, form, model, snackbar, setActiveStep]);
 
@@ -371,7 +406,7 @@ const Form = ({
               <Loader />
             </Center>
           ) : (
-          <form onSubmit={handleSubmit} noValidate inert={form.isSubmitting} aria-busy={form.isSubmitting}>
+          <form className="df-form" onSubmit={handleSubmit} noValidate inert={form.isSubmitting} aria-busy={form.isSubmitting}>
             <Group justify="flex-end" mb={8}>
               {showCopyButton && (
                 <Button
@@ -394,12 +429,24 @@ const Form = ({
               )}
               {access.canSave && (
                 <Button
-                  variant="filled"
+                  // One green, two endings: Save & Close carries the fill, so Save is the
+                  // lower-emphasis outline - unless it is the only save button on the form.
+                  variant={canClose ? "outline" : "filled"}
                   type="submit"
                   color="green"
                   disabled={form.isSubmitting}
-                  loading={form.isSubmitting}
+                  loading={submittingAction === consts.save}
                 >{tTranslate("Save", tOpts)}</Button>
+              )}
+              {access.canSave && canClose && (
+                <Button
+                  variant="filled"
+                  type="button"
+                  color="green"
+                  disabled={form.isSubmitting}
+                  loading={submittingAction === consts.saveAndClose}
+                  onClick={(event) => handleSubmit(event, { close: true })}
+                >{tTranslate("Save & Close", tOpts)}</Button>
               )}
               <Button
                 variant="filled"

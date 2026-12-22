@@ -151,7 +151,11 @@ export function DataCell({ column, record, props, style, api }) {
         }} /></td>;
     const actions = getActions?.(params);
     const className = typeof definition.cellClassName === 'function' ? definition.cellClassName(params) : definition.cellClassName;
-    return <td tabIndex={-1} data-editable={editable || undefined} className={className} style={{ ...style, textAlign: definition.align ?? style.textAlign }} data-field={field}
+    // Action icons are not text: an action column is sized per icon, so the text truncation the other
+    // cells use would spend its width on an ellipsis and clip the icon it belongs to.
+    const cellStyle = { ...style, textAlign: definition.align ?? style.textAlign,
+        ...(actions ? { textOverflow: 'clip', paddingInline: 'calc(var(--mantine-spacing-xs) * .5)' } : null) };
+    return <td tabIndex={-1} data-editable={editable || undefined} className={className} style={cellStyle} data-field={field}
         onKeyDown={event => {
             if (event.target !== event.currentTarget) return;
             if (event.key === 'Enter') {
@@ -164,7 +168,9 @@ export function DataCell({ column, record, props, style, api }) {
         onDoubleClick={activate}>
         {actions ? actions.map(item => {
             const action = item.props ?? item;
-            return <button key={item.key} type="button" style={{ border: 0, background: 'transparent', cursor: action.disabled ? 'default' : 'pointer',
+            return <button key={item.key} type="button" style={{ border: 0, padding: 0, background: 'transparent',
+                display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle', marginInline: 2,
+                cursor: action.disabled ? 'default' : 'pointer',
                 color: action.disabled ? 'var(--mantine-color-dimmed)' : actionColors[action.color] }}
             data-action={action['data-action']} aria-label={action.label} disabled={action.disabled}
             onClick={action.onClick}>{action.icon ?? action.label}</button>;

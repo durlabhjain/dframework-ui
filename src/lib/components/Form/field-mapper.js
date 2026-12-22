@@ -1,4 +1,5 @@
 import { Box, Grid, Button, Text } from '@mantine/core';
+import { IconCheck as CheckIcon } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import * as React from 'react';
 import { use } from 'react';
@@ -63,6 +64,34 @@ const rowHeight = 65;
 
 const ImportantSpan = ({ children }) => <span style={{ color: "var(--mantine-color-red-7)" }}>{children}</span>;
 
+// A step's marker: a filled disc carrying the step number, a tick once the step is behind the
+// reader. A bare number read as body text rather than as a position in a sequence.
+const stepMarkerSize = 26;
+const StepMarker = ({ index, current, done }) => (
+    <Box component="span" aria-hidden="true" style={{
+        width: stepMarkerSize, height: stepMarkerSize, borderRadius: '50%', flexShrink: 0,
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 'var(--mantine-font-size-sm)', fontWeight: 700, lineHeight: 1,
+        background: current || done ? 'var(--df-primary)' : 'var(--mantine-color-gray-5)',
+        color: 'var(--mantine-color-white)'
+    }}>
+        {done ? <CheckIcon size={16} stroke={3} /> : index + 1}
+    </Box>
+);
+
+// The rule tying each marker to the one before it, so the row reads as a sequence of steps rather
+// than as separate discs. It is drawn inside the step it leads into and spans the gap behind it.
+const stepGap = 16;
+const StepConnector = ({ compact, done }) => (
+    <Box component="span" aria-hidden="true" style={{
+        position: 'absolute', height: 2, borderRadius: 2,
+        top: compact ? stepMarkerSize / 2 - 1 : 'calc(50% - 1px)',
+        left: compact ? `calc(-50% - ${stepGap - stepMarkerSize / 2}px)` : -stepGap,
+        width: compact ? `calc(100% + ${stepGap - stepMarkerSize}px)` : stepGap,
+        background: done ? 'var(--df-primary)' : 'var(--mantine-color-gray-4)'
+    }} />
+);
+
 const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
     const [skipped, setSkipped] = React.useState(new Set());
     const { tOpts, tTranslate } = useModelTranslation(model);
@@ -109,7 +138,8 @@ const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups,
         setSkipped((prevSkipped) => new Set(prevSkipped).add(activeStep));
 
         if (isFinish) {
-            if (canSubmit) handleSubmit();
+            // Finish ends the form, so it saves and returns to the list.
+            if (canSubmit) handleSubmit(null, { close: true });
         } else {
             setActiveStep(nextStep);
         }
@@ -131,11 +161,12 @@ const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups,
     const currentStep = tabColumns[activeStep];
     return (
         <>
-            <ol data-compact={compact || undefined} style={{ display: 'flex', overflowX: 'auto', gap: 16, padding: 0, marginBottom: 20 }}>
+            <ol data-compact={compact || undefined} style={{ display: 'flex', overflowX: 'auto', gap: stepGap, padding: 0, marginBottom: 20 }}>
                 {tabColumns.map(({ title, key }, index) => (
                     <li key={key} aria-current={index === activeStep ? 'step' : undefined}
-                        style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', flex: 1, alignItems: 'center', gap: 6 }}>
-                        <Text component="span" fw={700} c={index === activeStep || isStepSkipped(index) ? 'blue' : 'dimmed'}>{index + 1}</Text>
+                        style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', flex: 1, alignItems: 'center', gap: 6, position: 'relative' }}>
+                        {index > 0 && <StepConnector compact={compact} done={index <= activeStep} />}
+                        <StepMarker index={index} current={index === activeStep} done={index !== activeStep && (index < activeStep || isStepSkipped(index))} />
                         <Text component="span" fz={compact ? stepLabelFontSize.compact : stepLabelFontSize.default}>{tTranslate(title, tOpts)}</Text>
                     </li>
                 ))}
@@ -165,7 +196,7 @@ const RenderGroups = ({ tabColumns, model, form, data, onChange, combos, lookups
                         position: 'relative',
                         border: '1px solid',
                         borderColor: 'var(--mantine-color-default-border)',
-                        borderRadius: 2,
+                        borderRadius: 'var(--mantine-radius-md)',
                         paddingInline: 24,
                         paddingTop: 24,
                         paddingBottom: 16,

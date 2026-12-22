@@ -22,6 +22,7 @@ import utils from '../utils';
 import { getModelPermissions, getRecordAccess } from '../permissions';
 import { useModelTranslation } from '../../hooks/useModelTranslation';
 import { convertDefaultSort, areEqual, getDefaultOperator, clampSplitHeight, buildCsv, downloadText } from './helper';
+import { buildXlsx, downloadBytes } from './xlsx';
 import { ERROR_CODES, SERVER_LIMIT_CODES, resolveLimitMessage } from '../../errors';
 import RemoteSelectField from '../Form/fields/remoteSelectField.js';
 import { useChangedDeps } from '../../hooks/useChangedDeps';
@@ -1451,7 +1452,7 @@ const GridBase = memo(({
 
     // Rows that live in the browser (static data, localSortAndFilter) have no server export:
     // write the filtered and sorted rows and the visible columns to CSV here.
-    const handleLocalExport = useCallback(() => {
+    const handleLocalExport = useCallback(event => {
         const api = apiRef.current;
         const columns = api.getVisibleColumns().filter(col => col.exportable !== false && col.type !== constants.actions
             && col.type !== 'selection' && !gridGroupByColumnName.includes(col.field));
@@ -1461,6 +1462,11 @@ const GridBase = memo(({
         }
         const rows = api.getSortedRowIds().map(rowId => api.getRow(rowId));
         const name = String(tTranslate(title || gridTitle || 'export', tOpts)).replace(/[\\/:*?"<>|]/g, '_');
+        if (event?.currentTarget?.dataset?.exportKey === 'excelExport') {
+            downloadBytes(`${name}.xlsx`, buildXlsx({ columns, rows, apiRef }),
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            return;
+        }
         downloadText(`${name}.csv`, buildCsv({ columns, rows, apiRef }));
     }, [apiRef, snackbar, tTranslate, tOpts, title, gridTitle]);
     const hasLocalRows = hasStaticData || localSortAndFilter;
@@ -1625,6 +1631,7 @@ const GridBase = memo(({
             columnsPanelShowAllButton: tTranslate('Show all', tOpts),
             filterPanelAddFilter: tTranslate('Add filter', tOpts),
             filterPanelDeleteIconLabel: tTranslate('Delete', tOpts),
+            filterPanelRemoveAll: tTranslate('Remove all', tOpts),
             filterPanelColumns: tTranslate('Columns', tOpts),
             filterPanelOperator: tTranslate('Operator', tOpts),
             filterPanelOperatorAnd: tTranslate('And', tOpts),

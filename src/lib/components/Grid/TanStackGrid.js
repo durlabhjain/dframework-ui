@@ -12,7 +12,7 @@ import useTableApi from './useTableApi';
 import { cellValue, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
 
 const defaultRowHeight = 38;
-const cellStyle = { padding: 'calc(var(--mantine-spacing-xs) * .75) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
+const cellStyle = { padding: 'var(--df-grid-cell-pad-y) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
     textOverflow: 'ellipsis', overflow: 'hidden', borderBottom: '1px solid var(--mantine-color-default-border, #ddd)' };
 const buttonStyle = { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' };
 // A header follows its own headerAlign, else the alignment its cells use.
@@ -257,7 +257,8 @@ function TableView(props) {
     });
     const panelButton = params => {
         const expanded = props.detailPanelExpandedRowIds.has(params.id);
-        return <td data-field="__detail_panel_toggle__" style={cellStyle}><button type="button" aria-expanded={expanded} aria-label={localeText.detailPanelToggle}
+        return <td data-field="__detail_panel_toggle__" style={cellStyle}><button className="df-grid-detail-toggle" type="button"
+            aria-expanded={expanded} aria-label={localeText.detailPanelToggle}
             onClick={() => props.onDetailPanelExpandedRowIdsChange(new Set(expanded ? [] : [params.id]))}>{expanded ? '−' : '+'}</button></td>;
     };
     const groupLabel = record => {
@@ -286,7 +287,10 @@ function TableView(props) {
                     {visible.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
                     {rightDetail && <col style={{ width: 48 }} />}
                 </colgroup>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--mantine-color-default-hover, #f4f6fa)' }}>
+                {/* The header carries the body's own background: tinting it made the titles read as a
+                    bar sitting on the grid rather than its first row. A rule under it does the dividing. */}
+                <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--mantine-color-body, white)',
+                    ...(headerHeight ? { '--df-grid-header-title-h': headerHeight + 'px' } : null) }}>
                     {columnBands(props.columnGroupingModel, visible).map(bands => <tr key={bands.map(band => band.node?.groupId).join('|')}>
                         {grouped && <th />}{leftDetail && <th />}{checkboxSelection && <th />}
                         {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}

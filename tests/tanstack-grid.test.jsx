@@ -65,3 +65,12 @@ it('aggregates numeric leaves under tree paths, preserves zero and splits nonadj
         ['a', 'b', 'c'].map(id => ({ id })));
     expect(bands[0].map(item => item.span)).toEqual([1, 1, 1]);
 });
+
+it('renders action icons without the text truncation the other cells use', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={[...columns,
+        { field: 'rowActions', type: 'actions', headerName: 'Actions', width: 50,
+            getActions: () => [{ key: 'edit', label: 'Edit', icon: <span>E</span> }] }]} />);
+    const cell = container.querySelector('td[data-field="rowActions"]');
+    expect(cell.style.textOverflow).toBe('clip');
+    expect(cell.querySelector('button').style.padding).toBe('0px');
+});

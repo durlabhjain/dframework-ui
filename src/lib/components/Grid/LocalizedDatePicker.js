@@ -68,6 +68,8 @@ const LocalizedDatePicker = (props) => {
     }
     return <ComponentToRender aria-label={colDef?.headerName ?? item.field ?? 'date-input'}
         rightSection={<IconCalendar size={16} aria-hidden="true" />}
+        // Picking a day and a time is several changes; the filter runs once, on the check button.
+        commitOnAccept={columnType === 'dateTime'}
         format={format} value={Dateformatvalue} onChange={commitValue} />;
 };
 

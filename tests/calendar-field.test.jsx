@@ -42,3 +42,4 @@ it('offers the clear button unless the field is required, including through slot
     mount({ value: '2026-01-05', slotProps: { textField: { required: true } } });
     expect(clear()).toBeNull();
 });
+

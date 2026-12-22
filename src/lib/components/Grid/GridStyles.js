@@ -6,6 +6,7 @@ export default function GridStyles() {
     return <style href="df-grid-v2" precedence="df-grid" nonce={nonce?.()}>{`
 [data-grid-engine] {
   --df-ctl-h: 2rem;
+  --df-grid-cell-pad-y: calc(var(--mantine-spacing-xs) * .75);
   --df-ctl-radius: var(--mantine-radius-md);
   --df-ctl-border: var(--mantine-color-default-border);
   --df-ctl-bg: var(--mantine-color-default);
@@ -72,7 +73,9 @@ export default function GridStyles() {
 /* Column headers: a lighter title than the data, and a filter box that fills the cell. */
 [data-grid-engine] thead { color:var(--mantine-color-text) }
 /* The browser makes every th bold, and the title button inherits it. A header is a label, not data. */
-[data-grid-engine] thead th { font-weight:500 }
+/* One rule closes the header off from the rows. It sits on the cells rather than the section so it
+   stays put while the header is stuck to the top of a scrolling grid. */
+[data-grid-engine] thead th { font-weight:500; border-bottom:1px solid var(--df-ctl-border) }
 [data-grid-engine] [data-grid-title] {
   white-space:normal; line-height:var(--mantine-line-height-sm); font-weight:500;
   padding:0; border:0; background:none;
@@ -82,10 +85,26 @@ export default function GridStyles() {
 [data-grid-engine] thead :is(select,input:not([type=checkbox])) {
   width:100%; font-size:var(--mantine-font-size-xs); font-weight:400;
 }
-/* Columns whose filter is a Mantine control keep the same box as the native ones. */
+/* Columns whose filter is a Mantine control keep the same box as the native ones. A date filter is
+   one of these: Mantine builds it on a button, so the rule above that quiets select and input never
+   reached it and it alone kept a white card in a header that has none. */
 [data-grid-engine] thead :is(.mantine-Input-input,.mantine-InputBase-input) {
   --input-height:var(--df-ctl-h); min-height:var(--df-ctl-h); height:var(--df-ctl-h);
-  border-radius:var(--df-ctl-radius); font-size:var(--mantine-font-size-xs);
+  border-radius:0; font-size:var(--mantine-font-size-xs);
+  border:0; border-bottom:1px solid var(--df-ctl-border); background:transparent;
+}
+[data-grid-engine] thead :is(.mantine-Input-input,.mantine-InputBase-input):hover:not(:disabled) {
+  border-bottom-color:var(--mantine-color-text);
+}
+[data-grid-engine] thead :is(.mantine-Input-input,.mantine-InputBase-input):focus-within {
+  outline:none; box-shadow:none;
+  border-bottom:2px solid var(--mantine-primary-color-filled); padding-bottom:0;
+}
+
+/* The leading cell has the grid's own edge beside it rather than a neighbouring column, so it takes
+   a little more room there and its text stops sitting on the border. */
+[data-grid-engine] tr > :is(th,td):first-child {
+  padding-inline-start:calc(var(--mantine-spacing-sm) + 0.25rem);
 }
 
 /* Rows */
@@ -93,8 +112,13 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-link { color:var(--mantine-primary-color-filled); cursor:pointer }
 [data-grid-engine] .df-grid-link:hover { text-decoration:underline }
 [data-grid-engine] .df-grid-wrap { white-space:normal !important; overflow-wrap:anywhere }
-/* The drilled-into row: its label alone marks the current choice. No tint and no edge marker,
-   so the drilldown reads as part of the table instead of a box laid over it. */
+/* The drilled-into row: a soft tint and an edge marker. The row carries its background as an
+   inline style and hover repaints it, so both need !important to keep the choice visible. */
+[data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row,
+[data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row:hover {
+  background:color-mix(in srgb,var(--mantine-primary-color-filled) 10%,var(--mantine-color-body,#fff)) !important;
+  box-shadow:inset 3px 0 0 0 var(--mantine-primary-color-filled);
+}
 [data-grid-engine] .child-grid-selected-row td:first-child { font-weight:600 }
 
 /* Export: one button with its caret on the trailing edge, and a card of formats below it. */
@@ -132,7 +156,11 @@ export default function GridStyles() {
   padding:0.625rem; width:min(26rem,92vw); box-sizing:border-box;
 }
 [data-grid-engine] .df-grid-columns-search { width:100% }
-[data-grid-engine] .df-grid-columns-list { max-height:min(24rem,50vh); overflow:auto; overscroll-behavior:contain }
+/* The chooser is a list to read down, so its per-row controls drop to the height of the line they
+   sit on: at the toolbar's control height every name stood a button's height from the next. */
+[data-grid-engine] .df-grid-columns-list {
+  max-height:min(24rem,50vh); overflow:auto; overscroll-behavior:contain; --df-ctl-h:1.5rem;
+}
 [data-grid-engine] .df-grid-columns-row { display:flex; align-items:center; gap:4px; padding:2px 0; white-space:nowrap }
 [data-grid-engine] .df-grid-columns-row label {
   flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px;
@@ -142,13 +170,28 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-panel button[aria-pressed=true] {
   background:var(--mantine-primary-color-filled); border-color:var(--mantine-primary-color-filled); color:var(--mantine-color-white);
 }
-[data-grid-engine] .df-grid-primary {
+/* Both carry the panel and element in the selector: the shared control rule above names them too,
+   and a plain class loses to it, which left the call to action looking like every other button. */
+[data-grid-engine] .df-grid-panel button.df-grid-primary {
   background:var(--mantine-primary-color-filled); border-color:var(--mantine-primary-color-filled); color:var(--mantine-color-white);
 }
-[data-grid-engine] .df-grid-primary:hover:not(:disabled) {
+[data-grid-engine] .df-grid-panel button.df-grid-primary:hover:not(:disabled) {
   background:var(--mantine-primary-color-filled-hover); border-color:var(--mantine-primary-color-filled-hover);
 }
 [data-grid-engine] .df-grid-icon-btn { width:var(--df-ctl-h); padding:0; font-size:1rem; line-height:1 }
+/* The row's drill-down control is the sign itself: a bare button, since the browser's own chrome
+   boxed it into something that read as heavier than the row it belongs to. */
+[data-grid-engine] tbody button.df-grid-detail-toggle {
+  background:none; border:0; padding:0; width:1.5rem; height:1.5rem; border-radius:var(--mantine-radius-sm);
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:1rem; line-height:1; color:var(--mantine-color-text); cursor:pointer;
+}
+[data-grid-engine] tbody button.df-grid-detail-toggle:hover { background:var(--mantine-color-default-hover) }
+/* Destructive icon action - clearing every filter condition at once. */
+[data-grid-engine] .df-grid-panel button.df-grid-danger { color:var(--df-danger); border-color:var(--df-danger) }
+[data-grid-engine] .df-grid-panel button.df-grid-danger:hover:not(:disabled) {
+  background:var(--df-danger); border-color:var(--df-danger); color:var(--mantine-color-white);
+}
 
 /* The header's three-dot button: quiet until the header is hovered or it is itself the focus,
    so a row of them does not read as louder than the column names they belong to. */
@@ -251,22 +294,34 @@ export default function GridStyles() {
 }
 /* The grab area for resizing, with a divider in it: without one the column edge gives no
    sign that it can be dragged. */
+/* The handle stays grabbable down the whole cell, but the line it draws only divides the titles:
+   running it past them boxed each filter field in and made the header read as a grid of its own. */
+/* The grab area covers the cell, but the line starts where the title does: the cell's own top
+   padding above it left the line stopping short of the filter and opened a gap under it. */
 [data-grid-engine] .df-grid-col-resizer {
   position:absolute; inset-block:0; right:0; width:9px; cursor:col-resize;
-  display:flex; align-items:center; justify-content:center;
+  display:flex; align-items:flex-start; justify-content:center;
+  padding-top:var(--df-grid-cell-pad-y);
 }
 [data-grid-engine] .df-grid-col-resizer::before {
-  content:''; width:1px; height:60%; background:var(--df-ctl-border); transition:background 120ms ease,width 120ms ease;
+  content:''; width:1px; height:var(--df-grid-header-title-h,2.25rem);
+  background:var(--df-ctl-border); transition:background 120ms ease,width 120ms ease;
 }
 [data-grid-engine] .df-grid-col-resizer:is(:hover,:focus-visible,:active)::before {
-  width:2px; height:100%; background:var(--mantine-primary-color-filled);
+  width:2px; background:var(--mantine-primary-color-filled);
 }
 [data-grid-engine] .df-grid-col-resizer:focus-visible { outline:none }
 /* While dragging, the handle itself is the guide and follows the pointer, so it must not animate. */
 [data-grid-engine] .df-grid-col-resizer[data-resizing] { z-index:3 }
+[data-grid-engine] .df-grid-col-resizer[data-resizing] { padding-top:0 }
 [data-grid-engine] .df-grid-col-resizer[data-resizing]::before {
   width:2px; height:100%; background:var(--mantine-primary-color-filled); transition:none;
 }
+/* The drag handle's grip, so a row in the column list reads as something to pick up. */
+[data-grid-engine] .df-grid-columns-grip {
+  display:flex; align-items:center; color:var(--mantine-color-dimmed); cursor:grab;
+}
+[data-grid-engine] .df-grid-columns-row[aria-grabbed=true] { opacity:0.5 }
 
 [data-grid-engine] .df-grid-page-input { width:3.25rem; text-align:center }
 /* How many conditions are filtering the rows, on the button that opens them. */

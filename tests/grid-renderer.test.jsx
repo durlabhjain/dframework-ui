@@ -228,8 +228,9 @@ it('gives each column header a menu that sorts, hides and picks the filter opera
     expect(entries).toContain('Sort ascending');
     expect(entries).toContain('Hide column');
     expect(entries).toContain('Pin to left');
-    expect(entries).toContain('equals');
-    fireEvent.click([...menu.querySelectorAll('button')].find(button => button.textContent === 'equals'));
+    // The header row names an operator as a title, as the filter panel's own wording capitalised.
+    expect(entries).toContain('Equals');
+    fireEvent.click([...menu.querySelectorAll('button')].find(button => button.textContent === 'Equals'));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(changed.mock.calls.at(-1)[0].items).toEqual([
         { id: 'product', field: 'product', type: undefined, operator: 'equals', value: '' }
@@ -239,5 +240,5 @@ it('gives each column header a menu that sorts, hides and picks the filter opera
 it('names the active operator on the header filter box', () => {
     const { container } = render(<StandaloneGrid rows={rows} columns={columns} headerFilters
         filterModel={{ items: [{ field: 'product', operator: 'equals', value: '' }] }} onFilterModelChange={() => { }} />);
-    expect(container.querySelector('th[data-field="product"] input').placeholder).toBe('equals');
+    expect(container.querySelector('th[data-field="product"] input').placeholder).toBe('Equals');
 });

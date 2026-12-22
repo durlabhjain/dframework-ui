@@ -459,15 +459,49 @@ it.each([['TanStack', TanStackGrid]])('coalesces refresh and preserves paging an
 it.each([
     ['static rows', {}, { staticData: [{ id: 1, name: 'Local' }] }],
     ['local sorting and filtering', { localSortAndFilter: true }, {}]
-])('offers only the browser CSV download for %s', async (_mode, overrides, gridProps) => {
+])('offers the browser CSV and Excel downloads, and no server format, for %s', async (_mode, overrides, gridProps) => {
     const { apiRef } = mount({
         overrides: { ...overrides, preferenceId: undefined, permissions: { ...model.permissions, export: true }, pivotApi: '/pivot' },
         gridProps
     });
     await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
     expect(screen.getByText('CSV')).toBeTruthy();
-    expect(screen.queryByText(/^(Excel|Excel With Pivot|HTML|XML|JSON)$/)).toBeNull();
+    expect(screen.getByText('Excel')).toBeTruthy();
+    expect(screen.queryByText(/^(Excel With Pivot|HTML|XML|JSON)$/)).toBeNull();
     expect(apiRef.current).not.toHaveProperty('exportDataAsExcel');
+});
+
+it('writes the same rows as a workbook when the Excel item is chosen', async () => {
+    const blobs = [];
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { blobs.push(blob); return 'blob:grid'; });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => { });
+    const downloads = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { downloads.push(this.download); });
+    const { apiRef } = mount({
+        overrides: { preferenceId: undefined, permissions: { ...model.permissions, export: true },
+            columns: [{ field: 'id', type: 'number' }, { field: 'name', label: 'Name', type: 'string' }] },
+        gridProps: { staticData: [{ id: 1, name: 'Pear & "ripe"' }, { id: 2, name: 'Apple' }] }
+    });
+    await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
+    fireEvent.click(screen.getByText('Excel'));
+    expect(mocks.getList).not.toHaveBeenCalled();
+    expect(downloads).toEqual(['Items.xlsx']);
+    const bytes = new Uint8Array(await new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsArrayBuffer(blobs[0]);
+    }));
+    // A zip of the workbook parts: the signature, then the first entry's name.
+    expect(Array.from(bytes.subarray(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain('[Content_Types].xml');
+    expect(text).toContain('xl/worksheets/sheet1.xml');
+    expect(text).toContain('<t xml:space="preserve">Pear &amp; "ripe"</t>');
+    expect(text).toContain('<c r="A2"><v>1</v></c>');
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:grid'));
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+    click.mockRestore();
 });
 
 it('downloads the filtered and sorted rows and the visible columns of a static grid as CSV', async () => {
