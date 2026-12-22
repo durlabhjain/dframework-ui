@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { IconArrowBarToLeft, IconArrowBarToRight, IconArrowLeft, IconArrowRight, IconColumns3,
-    IconDownload, IconFilter, IconFilterOff, IconLayoutRows } from '@tabler/icons-react';
+    IconDotsVertical, IconDownload, IconEyeOff, IconFilter, IconFilterOff, IconLayoutRows,
+    IconSortAscending, IconSortDescending } from '@tabler/icons-react';
 import { Popover } from '@mantine/core';
 import ThemeBoundary from '../ThemeBoundary';
 import { layers } from '../../layers';
@@ -15,6 +16,14 @@ const csvOnly = formats => ({ csv: formats?.csv, excel: false, xml: false, html:
 const PopupSurface = ({ className, children }) => <ThemeBoundary>
     <div data-grid-engine="tanstack"><div className={`df-grid-panel ${className}`}>{children}</div></div>
 </ThemeBoundary>;
+
+// An operator's name: its own label, else the locale's entry for it, else the raw value. Shared so the
+// menu that picks an operator and the filter box it labels never disagree about what it is called.
+export const operatorLabel = (op, locale = {}) => {
+    if (!op) return '';
+    const key = 'filterOperator' + String(op.value).charAt(0).toUpperCase() + String(op.value).slice(1);
+    return op.label ?? locale[key] ?? op.value;
+};
 
 export function ColumnControls({ table, toolbar, view, props }) {
     const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, model } = toolbar;
@@ -170,7 +179,7 @@ export function FilterPanel({ columns, toolbar, filters, locale, change, close }
                     <select aria-label={locale.filterPanelOperator} value={item.operator}
                         onChange={event => replace(index, build(column, item.id, event.target.value))}>
                         {toolbar.resolveFilterOperators(column).map(op => <option key={op.value} value={op.value}>
-                            {op.label ?? locale['filterOperator' + op.value[0].toUpperCase() + op.value.slice(1)] ?? op.value}
+                            {operatorLabel(op, locale)}
                         </option>)}
                     </select>
                     <div><HeaderFilter key={column.field + item.operator} index={index} column={column}
@@ -248,6 +257,7 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
             setText(null);
         };
         return <input type="search" aria-label={headerName ?? field} style={{ width: '100%' }}
+            placeholder={operatorLabel(operator, locale)} title={operatorLabel(operator, locale)}
             value={pending ? text ?? '' : typed ? text : joined} onBlur={finish}
             onKeyDown={event => { if (event.key === 'Enter') finish(); }}
             onChange={event => {
@@ -256,6 +266,82 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
             }} />;
     }
     return <input type={type === 'number' ? 'number' : 'search'} aria-label={headerName ?? field} style={{ width: '100%' }}
+        placeholder={operatorLabel(operator, locale)} title={operatorLabel(operator, locale)}
         value={Array.isArray(shown) ? shown.join(', ') : shown} onBlur={flush} onKeyDown={event => { if (event.key === 'Enter') flush(); }}
         onChange={event => apply(event.target.value)} />;
+}
+
+// The three-dot menu on a column header: sorting, which operator its filter uses, hiding and
+// pinning. Every one of these was reachable only from the toolbar once the header menu was
+// dropped, which left a column's own settings with no home on the column itself.
+export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, headerFilters }) {
+    const [open, setOpen] = useState(false);
+    const label = key => toolbar.tTranslate(key, toolbar.tOpts);
+    const filterable = def.filterable !== false && def.type !== 'actions';
+    const operators = filterable ? toolbar.resolveFilterOperators(def) : [];
+    const items = filterModel?.items ?? [];
+    const current = items.find(item => item.field === column.id);
+    const active = operators.find(op => op.value === current?.operator) ?? operators[0];
+    const sorted = column.getIsSorted();
+    const pinned = column.getIsPinned();
+    const close = () => setOpen(false);
+    // Changing the operator keeps the value where the new operator still takes one, so switching
+    // from "contains" to "equals" refines the search instead of clearing it.
+    const setOperator = value => {
+        const operator = operators.find(op => op.value === value);
+        const keep = operator?.requiresFilterValue !== false && !['isEmpty', 'isNotEmpty'].includes(value);
+        const multiple = value === 'isAnyOf';
+        const previous = keep ? current?.value : undefined;
+        const next = multiple
+            ? (Array.isArray(previous) ? previous : previous == null || previous === '' ? [] : [previous])
+            : (Array.isArray(previous) ? previous[0] ?? '' : previous ?? '');
+        const item = { id: current?.id ?? column.id, field: column.id, type: def.type, operator: value, value: next };
+        const rest = items.filter(entry => entry.field !== column.id);
+        onFilterModelChange({ ...filterModel, items: [...rest, item] });
+        firstPage?.();
+        close();
+    };
+    const action = run => () => { run(); close(); };
+    return <Popover opened={open} onDismiss={close} position="bottom-end" offset={2} withinPortal
+        zIndex={layers.popover} shadow="md" trapFocus returnFocus middlewares={{ flip: true, shift: { padding: 8 } }}>
+        <Popover.Target>
+            <button type="button" className="df-grid-column-menu-btn" aria-expanded={open} aria-haspopup="menu"
+                title={locale.columnMenuLabel ?? label('Menu')} aria-label={(def.headerName ?? column.id) + ' ' + (locale.columnMenuLabel ?? label('Menu'))}
+                onClick={event => { event.stopPropagation(); setOpen(!open); }}>
+                <IconDotsVertical size={14} aria-hidden="true" />
+            </button>
+        </Popover.Target>
+        <Popover.Dropdown p={0}>
+            <PopupSurface className="df-grid-column-menu">
+                {column.getCanSort() && <>
+                    <button type="button" aria-pressed={sorted === 'asc'} onClick={action(() => column.toggleSorting(false))}>
+                        <IconSortAscending size={15} aria-hidden="true" />{locale.columnMenuSortAsc ?? label('Sort ascending')}
+                    </button>
+                    <button type="button" aria-pressed={sorted === 'desc'} onClick={action(() => column.toggleSorting(true))}>
+                        <IconSortDescending size={15} aria-hidden="true" />{locale.columnMenuSortDesc ?? label('Sort descending')}
+                    </button>
+                    {sorted && <button type="button" onClick={action(() => column.clearSorting())}>
+                        {locale.columnMenuUnsort ?? label('Unsort')}
+                    </button>}
+                    <hr />
+                </>}
+                {/* The operator the header box applies. Without it the box filtered by whichever
+                    operator happened to be first and gave the reader no way to say which they meant. */}
+                {headerFilters && operators.length > 1 && <>
+                    <span className="df-grid-column-menu-head">{locale.filterPanelOperator ?? label('Operator')}</span>
+                    {operators.map(op => <button key={op.value} type="button" aria-pressed={op.value === active?.value}
+                        onClick={action(() => setOperator(op.value))}>{operatorLabel(op, locale)}</button>)}
+                    <hr />
+                </>}
+                {column.getCanHide() && <button type="button" onClick={action(() => column.toggleVisibility(false))}>
+                    <IconEyeOff size={15} aria-hidden="true" />{locale.columnMenuHideColumn ?? label('Hide column')}
+                </button>}
+                {column.getCanPin() && ['left', 'right'].map(side => <button key={side} type="button" aria-pressed={pinned === side}
+                    onClick={action(() => column.pin(pinned === side ? false : side))}>
+                    {side === 'left' ? <IconArrowBarToLeft size={15} aria-hidden="true" /> : <IconArrowBarToRight size={15} aria-hidden="true" />}
+                    {pinned === side ? label('Unpin') : label(side === 'left' ? 'Pin to left' : 'Pin to right')}
+                </button>)}
+            </PopupSurface>
+        </Popover.Dropdown>
+    </Popover>;
 }

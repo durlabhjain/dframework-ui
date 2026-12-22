@@ -6,7 +6,7 @@ import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowM
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { aggregateValues, columnBands, expandRows, groupRows } from './tableGroups';
 import { resolveFilterOperators as operatorsFor } from './filterOperators';
-import { ColumnControls, HeaderFilter } from './TableControls';
+import { ColumnControls, ColumnMenu, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
 import useTableApi from './useTableApi';
 import { cellValue, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
@@ -115,7 +115,10 @@ function TableView(props) {
     const treePath = props.treeData && !serverGroupField ? props.getTreeDataPath : undefined;
     const grouped = fields.length > 0 || Boolean(treePath);
     const detail = Boolean(props.getDetailPanelContent);
-    const extraWidth = (checkboxSelection ? 44 : 0) + (grouped ? groupWidth : 0) + (detail ? 48 : 0);
+    // A screen that opens the panel from the row itself asks for no toggle column. It must not be
+    // hidden with CSS: the <col> would stay and every later column would take its neighbour's width.
+    const detailToggle = detail && !props.hideDetailPanelToggle;
+    const extraWidth = (checkboxSelection ? 44 : 0) + (grouped ? groupWidth : 0) + (detailToggle ? 48 : 0);
     const definitions = useMemo(() => {
         let free = viewportWidth - extraWidth;
         let weight = 0;
@@ -172,6 +175,9 @@ function TableView(props) {
         onColumnOrderChange: change('columnOrder', 'columnOrderChange'),
         onColumnPinningChange: change('columnPinning', 'pinnedColumnsChange')
     });
+    // Widths commit on release, so without this the handle sits still through the whole drag and the
+    // column jumps at the end. The guide tracks the pointer instead, and nothing else has to re-lay out.
+    const sizingInfo = table.getState().columnSizingInfo;
     const visible = [...table.getLeftVisibleLeafColumns(), ...table.getCenterVisibleLeafColumns(), ...table.getRightVisibleLeafColumns()];
     const sorted = table.getPrePaginationRowModel().rows;
     const functions = props.aggregationFunctions;
@@ -201,8 +207,9 @@ function TableView(props) {
     }, [roots, expansion, getRowId]);
     const view = { firstPage, fields, expansion, toggle, model, aggregate, update, rows: currentRows, nodes, scrollToIndex };
     const { api, notify } = useTableApi(table, props, setLayout, view);
-    const rightDetail = detail && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
-    const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detail));
+    const rightDetail = detailToggle && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
+    const leftDetail = detailToggle && !rightDetail;
+    const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detailToggle));
     // oxlint-disable-next-line react/incompatible-library
     const virtualized = records.length > 40 && !props.disableVirtualization && !props.getRowHeight;
     const virtual = useVirtualizer({
@@ -274,21 +281,21 @@ function TableView(props) {
                 {/* Fixed layout sizes columns from the first row, which may be a band row: state the widths here. */}
                 <colgroup>
                     {grouped && <col style={{ width: groupWidth }} />}
-                    {detail && !rightDetail && <col style={{ width: 48 }} />}
+                    {leftDetail && <col style={{ width: 48 }} />}
                     {checkboxSelection && <col style={{ width: 44 }} />}
                     {visible.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
                     {rightDetail && <col style={{ width: 48 }} />}
                 </colgroup>
                 <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--mantine-color-default-hover, #f4f6fa)' }}>
                     {columnBands(props.columnGroupingModel, visible).map(bands => <tr key={bands.map(band => band.node?.groupId).join('|')}>
-                        {grouped && <th />}{detail && !rightDetail && <th />}{checkboxSelection && <th />}
+                        {grouped && <th />}{leftDetail && <th />}{checkboxSelection && <th />}
                         {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
                             style={cellStyle}>{node?.headerName ?? node?.groupId}</th>)}
                         {rightDetail && <th />}
                     </tr>)}
                     <tr style={{ background: 'inherit' }}>
                         {grouped && <th style={{ width: groupWidth }}>{groupHeader}</th>}
-                        {detail && !rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
+                        {leftDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
                         {checkboxSelection && <th style={{ width: 44 }}><input type="checkbox" aria-label={label('Select All')}
                             checked={records.some(selectable) && records.filter(selectable).every(record => rowSelectionModel.ids.has(getRowId(record.original)))}
                             onChange={e => select(records, e.target.checked)} /></th>}
@@ -306,6 +313,10 @@ function TableView(props) {
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
                                     style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
+                                {/* The column's own settings, on the column. */}
+                                {!props.disableColumnMenu && <ColumnMenu column={column} def={def} toolbar={toolbar} locale={localeText}
+                                    headerFilters={headerFilters} filterModel={filterModel} firstPage={firstPage}
+                                    onFilterModelChange={onFilterModelChange} />}
                                 </div>
                                 {/* The header row answers to headerFilters alone; the filter panel and its
                                     permission are a separate control and never hid this row. */}
@@ -315,6 +326,7 @@ function TableView(props) {
                                 </div>
                                 {column.getCanResize() && <span role="separator" aria-orientation="vertical" aria-label={title}
                                     className="df-grid-col-resizer"
+                                    data-resizing={sizingInfo.isResizingColumn === column.id ? '' : undefined}
                                     tabIndex={0} aria-valuenow={column.getSize()} aria-valuemin={def.minWidth ?? 50}
                                     aria-valuemax={def.maxWidth ?? Number.MAX_SAFE_INTEGER}
                                     onKeyDown={event => {
@@ -324,7 +336,8 @@ function TableView(props) {
                                         table.setColumnSizing(previous => ({ ...previous, [column.id]:
                                             Math.max(def.minWidth ?? 50, Math.min(def.maxWidth ?? Infinity, width)) }));
                                     }} onMouseDown={resize} onTouchStart={resize}
-                                    style={{ touchAction: 'none' }} />}
+                                    style={{ touchAction: 'none', transform: sizingInfo.isResizingColumn === column.id
+                                        ? `translateX(${sizingInfo.deltaOffset ?? 0}px)` : undefined }} />}
                             </th>;
                         })}
                         {rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
@@ -337,7 +350,7 @@ function TableView(props) {
                         Array.from({ length: Math.max(3, Math.min(pageSize || 8, 8)) }, (_, row) =>
                         <tr key={'df-skeleton-' + row} aria-hidden="true" style={{ height: rowHeight }}>
                             {grouped && <td style={cellStyle}><span className="df-grid-skeleton" /></td>}
-                            {detail && !rightDetail && <td style={cellStyle} />}
+                            {leftDetail && <td style={cellStyle} />}
                             {checkboxSelection && <td style={cellStyle} />}
                             {visible.map(column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
                                 <span className="df-grid-skeleton" />
@@ -355,7 +368,7 @@ function TableView(props) {
                                 <button type="button" style={buttonStyle} aria-expanded={record.expanded} aria-label={name}
                                     onClick={() => toggle(record.id, !record.expanded)}>{record.expanded ? '▾' : '▸'} {name} ({record.count ?? record.children.length})</button>
                             </td>
-                            {detail && !rightDetail && <td />}{checkboxSelection && <td />}
+                            {leftDetail && <td />}{checkboxSelection && <td />}
                             {summaryCells(record.summary)}
                             {rightDetail && <td />}
                         </tr>;
@@ -379,7 +392,7 @@ function TableView(props) {
                             }}>
                             {grouped && <td style={{ ...cellStyle, whiteSpace: 'normal', paddingInlineStart: 28 }}>
                                 {leaf == null ? null : props.groupingColDef?.valueFormatter?.(leaf, record.original) ?? String(leaf)}
-                            </td>}{detail && !rightDetail && panelButton(params)}
+                            </td>}{leftDetail && panelButton(params)}
                             {checkboxSelection && <td style={cellStyle}><input type="checkbox" aria-label={String(params.id)}
                                 disabled={!selectable(record)} checked={selected} onChange={e => select([record], e.target.checked)} /></td>}
                             {visible.map(column => <DataCell key={column.id} record={record} column={column}
@@ -393,8 +406,11 @@ function TableView(props) {
                     })}
                     {spacer(after)}
                 </tbody>
-                {totals && <tfoot style={{ position: 'sticky', bottom: 0, background: 'var(--mantine-color-body, white)', fontWeight: 600 }}>
-                    <tr style={{ background: 'inherit' }}>{grouped && <td />}{detail && !rightDetail && <td />}{checkboxSelection && <td />}
+                {/* The column summary: the primary colour, so a total reads as the grid's own figure
+                    rather than as one more row of data under the rows it sums. */}
+                {totals && <tfoot style={{ position: 'sticky', bottom: 0, background: 'var(--mantine-color-body, white)',
+                    fontWeight: 600, color: 'var(--mantine-primary-color-filled)' }}>
+                    <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td />}
                         {summaryCells(totals)}{rightDetail && <td />}</tr>
                 </tfoot>}
             </table>
@@ -407,7 +423,9 @@ function TableView(props) {
                 {localeText.footerRowSelected?.(rowSelectionModel.ids.size) ?? rowSelectionModel.ids.size}
             </span>}
             {!pagination ? <span>{localeText.footerTotalRows} {total}</span> : <>
-            <form key={page} style={{ marginInlineEnd: 'auto' }} onSubmit={event => {
+            {/* One page needs no jump box: the old footer showed the range and its arrows, and a
+                disabled "1 of 1 Go" beside them was three controls reporting there is nowhere to go. */}
+            {lastPage > 0 && <form key={page} style={{ marginInlineEnd: 'auto' }} onSubmit={event => {
                 event.preventDefault();
                 const next = Number(event.currentTarget.elements.page.value) - 1;
                 navigate({ page: Math.min(lastPage, Math.max(0, Math.trunc(next))), pageSize });
@@ -419,7 +437,7 @@ function TableView(props) {
                 </label>
                 <span className="df-grid-page-label">{label('of')} {lastPage + 1}</span>
                 <button type="submit" disabled={!lastPage}>{label('Go')}</button>
-            </form>
+            </form>}
             <label className="df-grid-page-label">
                 {localeText.paginationRowsPerPage ?? label('Rows per page')}
                 <select aria-label={localeText.paginationRowsPerPage ?? label('Rows per page')} value={pageSize}

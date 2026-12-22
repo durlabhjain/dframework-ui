@@ -25,6 +25,20 @@ it('states every column width in a colgroup, so a band row cannot even them out'
     expect(widths(container)).toEqual(['44px', '180px', '90px', '120px']);
 });
 
+it('drops the detail toggle column entirely, so no column takes its neighbour width', () => {
+    const panel = { getDetailPanelContent: () => 'Detail', detailPanelExpandedRowIds: new Set(),
+        onDetailPanelExpandedRowIdsChange: () => { }, localeText: { detailPanelToggle: 'Toggle' } };
+    const shown = render(<StandaloneGrid rows={rows} columns={columns} {...panel} />);
+    expect(widths(shown.container)).toEqual(['48px', '180px', '90px', '120px']);
+    cleanup();
+    // Hidden, the <col> must go too: left behind it shifts every width by one column.
+    const hidden = render(<StandaloneGrid rows={rows} columns={columns} {...panel} hideDetailPanelToggle />);
+    expect(widths(hidden.container)).toEqual(['180px', '90px', '120px']);
+    expect(hidden.container.querySelector('[data-field="__detail_panel_toggle__"]')).toBe(null);
+    const header = [...hidden.container.querySelectorAll('thead tr:last-child th')];
+    expect(header.map(cell => cell.dataset.field)).toEqual(['product', 'units', 'status']);
+});
+
 it('shows option labels and edits them in a select that saves the option value in its own type', async () => {
     const save = vi.fn(async next => next);
     render(<StandaloneGrid rows={rows} columns={columns} processRowUpdate={save} />);
@@ -180,10 +194,50 @@ it('keeps the api and its methods stable and offers the sorted ids and row selec
 });
 
 it('translates the footer through the translator and the locale text it is given', () => {
-    render(<StandaloneGrid rows={rows} columns={columns} pagination tTranslate={key => `[${key}]`}
+    // A page size under the row count, so the jump box the footer only offers across several
+    // pages is on screen to be translated.
+    render(<StandaloneGrid rows={rows} columns={columns} pagination paginationModel={{ page: 0, pageSize: 2 }}
+        tTranslate={key => `[${key}]`}
         localeText={{ paginationRowsPerPage: 'Par page', paginationDisplayedRows: ({ from, to, count }) => `${from} a ${to} de ${count}` }} />);
     expect(screen.getByRole('button', { name: '[Go]' })).toBeTruthy();
     expect(screen.getByLabelText('[Jump to page]')).toBeTruthy();
     expect(screen.getByLabelText('Par page')).toBeTruthy();
-    expect(screen.getByText('1 a 3 de 3')).toBeTruthy();
+    expect(screen.getByText('1 a 2 de 3')).toBeTruthy();
+});
+
+it('offers the jump box only once there is another page to jump to', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} pagination />);
+    expect(container.querySelector('.df-grid-page-input')).toBe(null);
+    cleanup();
+    render(<StandaloneGrid rows={rows} columns={columns} pagination paginationModel={{ page: 0, pageSize: 2 }} />);
+    expect(screen.getByRole('button', { name: 'Go' })).toBeTruthy();
+});
+
+it('gives each column header a menu that sorts, hides and picks the filter operator', async () => {
+    const changed = vi.fn();
+    render(<StandaloneGrid rows={rows} columns={columns} headerFilters
+        filterModel={{ items: [] }} onFilterModelChange={changed} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Product Menu' }));
+    const menu = await waitFor(() => {
+        const found = document.querySelector('.df-grid-column-menu');
+        if (!found) throw new Error('menu did not open');
+        return found;
+    });
+    const entries = [...menu.querySelectorAll('button')].map(button => button.textContent);
+    // Sorting, the operator the header box applies, hiding and pinning: a column's own settings.
+    expect(entries).toContain('Sort ascending');
+    expect(entries).toContain('Hide column');
+    expect(entries).toContain('Pin to left');
+    expect(entries).toContain('equals');
+    fireEvent.click([...menu.querySelectorAll('button')].find(button => button.textContent === 'equals'));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(changed.mock.calls.at(-1)[0].items).toEqual([
+        { id: 'product', field: 'product', type: undefined, operator: 'equals', value: '' }
+    ]);
+});
+
+it('names the active operator on the header filter box', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} headerFilters
+        filterModel={{ items: [{ field: 'product', operator: 'equals', value: '' }] }} onFilterModelChange={() => { }} />);
+    expect(container.querySelector('th[data-field="product"] input').placeholder).toBe('equals');
 });

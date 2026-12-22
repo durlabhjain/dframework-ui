@@ -45,6 +45,24 @@ export default function GridStyles() {
   outline:none; border-color:var(--mantine-primary-color-filled);
   box-shadow:0 0 0 2px var(--mantine-primary-color-light);
 }
+
+/* Data entry reads as an underline rather than a box. A grid header puts a filter under every
+   column name, and a row of outlined boxes there competes with the table's own rules; the
+   buttons beside them keep their outline, since those are controls to press, not fields. */
+[data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel) :is(select,input:not([type=checkbox])),
+[data-grid-engine] thead :is(select,input:not([type=checkbox])) {
+  border:0; border-bottom:1px solid var(--df-ctl-border); border-radius:0;
+  background:transparent; padding-inline:0.25rem;
+}
+[data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel,thead) :is(input,select):hover:not(:disabled) {
+  border-bottom-color:var(--mantine-color-text);
+}
+/* The focus underline thickens in place: a box-shadow ring would redraw the box just removed,
+   and padding-bottom holds the extra pixel so the control does not shift as it is focused. */
+[data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel,thead) :is(input,select):focus {
+  outline:none; box-shadow:none;
+  border-bottom:2px solid var(--mantine-primary-color-filled); padding-bottom:0;
+}
 /* Native number spinners crowd these short boxes and drag the control out of line. */
 [data-grid-engine] input[type=number] { appearance:textfield; -moz-appearance:textfield }
 [data-grid-engine] input[type=number]::-webkit-inner-spin-button,
@@ -53,6 +71,8 @@ export default function GridStyles() {
 
 /* Column headers: a lighter title than the data, and a filter box that fills the cell. */
 [data-grid-engine] thead { color:var(--mantine-color-text) }
+/* The browser makes every th bold, and the title button inherits it. A header is a label, not data. */
+[data-grid-engine] thead th { font-weight:500 }
 [data-grid-engine] [data-grid-title] {
   white-space:normal; line-height:var(--mantine-line-height-sm); font-weight:500;
   padding:0; border:0; background:none;
@@ -73,13 +93,9 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-link { color:var(--mantine-primary-color-filled); cursor:pointer }
 [data-grid-engine] .df-grid-link:hover { text-decoration:underline }
 [data-grid-engine] .df-grid-wrap { white-space:normal !important; overflow-wrap:anywhere }
-/* The drilled-into row: a soft tint and an edge marker, so it reads as the current choice
-   without flooding the row in colour. */
-[data-grid-engine] .child-grid-selected-row {
-  background:color-mix(in srgb,var(--mantine-primary-color-filled) 8%,var(--mantine-color-body,#fff)) !important;
-  box-shadow:inset 3px 0 0 0 var(--mantine-primary-color-filled);
-}
-[data-grid-engine] .child-grid-selected-row td:first-child { font-weight:500 }
+/* The drilled-into row: its label alone marks the current choice. No tint and no edge marker,
+   so the drilldown reads as part of the table instead of a box laid over it. */
+[data-grid-engine] .child-grid-selected-row td:first-child { font-weight:600 }
 
 /* Export: one button with its caret on the trailing edge, and a card of formats below it. */
 [data-grid-engine] .df-grid-export-menu { position:relative }
@@ -133,6 +149,42 @@ export default function GridStyles() {
   background:var(--mantine-primary-color-filled-hover); border-color:var(--mantine-primary-color-filled-hover);
 }
 [data-grid-engine] .df-grid-icon-btn { width:var(--df-ctl-h); padding:0; font-size:1rem; line-height:1 }
+
+/* The header's three-dot button: quiet until the header is hovered or it is itself the focus,
+   so a row of them does not read as louder than the column names they belong to. */
+[data-grid-engine] .df-grid-column-menu-btn {
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  width:1.25rem; height:1.25rem; padding:0; margin-inline-start:2px;
+  border:0; background:none; color:var(--mantine-color-dimmed); border-radius:var(--mantine-radius-sm);
+  opacity:0; transition:opacity 120ms ease; cursor:pointer;
+}
+[data-grid-engine] th:hover .df-grid-column-menu-btn,
+[data-grid-engine] .df-grid-column-menu-btn:focus-visible,
+[data-grid-engine] .df-grid-column-menu-btn[aria-expanded=true] { opacity:1 }
+[data-grid-engine] .df-grid-column-menu-btn:hover { background:var(--mantine-color-default-hover); color:var(--mantine-color-text) }
+/* The menu itself: one action a line, full width, so it reads as a list rather than a toolbar. */
+[data-grid-engine] .df-grid-column-menu {
+  background:transparent; border-bottom:0; display:flex; flex-direction:column;
+  padding:0.25rem; width:max-content; min-width:11rem; max-width:18rem; box-sizing:border-box;
+}
+[data-grid-engine] .df-grid-panel.df-grid-column-menu button:not(.df-grid-export) {
+  justify-content:flex-start; width:100%; gap:8px; border:0; background:none;
+  white-space:nowrap; text-align:start; color:var(--mantine-color-text);
+}
+[data-grid-engine] .df-grid-panel.df-grid-column-menu button:not(.df-grid-export):hover:not(:disabled) {
+  background:var(--mantine-color-default-hover);
+}
+/* The current sort, operator or pin: a tint and a weight, not the filled primary a panel's
+   toggle buttons take, which in a list of actions reads as a button rather than a choice. */
+[data-grid-engine] .df-grid-panel.df-grid-column-menu button[aria-pressed=true]:not(.df-grid-export) {
+  background:color-mix(in srgb,var(--mantine-primary-color-filled) 12%,transparent);
+  border-color:transparent; color:var(--mantine-primary-color-filled); font-weight:500;
+}
+[data-grid-engine] .df-grid-column-menu hr { margin:0.25rem 0; border:0; border-top:1px solid var(--df-ctl-border) }
+[data-grid-engine] .df-grid-column-menu-head {
+  padding:0.25rem 0.5rem; font-size:var(--mantine-font-size-xs); color:var(--mantine-color-dimmed);
+  text-transform:uppercase; letter-spacing:0.04em;
+}
 
 /* The filter list floating off the Filters button: the popover already draws the box around it. */
 [data-grid-engine] .df-grid-dialog {
@@ -210,6 +262,11 @@ export default function GridStyles() {
   width:2px; height:100%; background:var(--mantine-primary-color-filled);
 }
 [data-grid-engine] .df-grid-col-resizer:focus-visible { outline:none }
+/* While dragging, the handle itself is the guide and follows the pointer, so it must not animate. */
+[data-grid-engine] .df-grid-col-resizer[data-resizing] { z-index:3 }
+[data-grid-engine] .df-grid-col-resizer[data-resizing]::before {
+  width:2px; height:100%; background:var(--mantine-primary-color-filled); transition:none;
+}
 
 [data-grid-engine] .df-grid-page-input { width:3.25rem; text-align:center }
 /* How many conditions are filtering the rows, on the button that opens them. */

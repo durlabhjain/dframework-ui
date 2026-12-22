@@ -64,6 +64,7 @@ const constants = {
     boolean: 'boolean',
     right: 'right',
     left: 'left',
+    none: 'none',
     dateTime: 'dateTime',
     actions: 'actions',
     function: 'function',
@@ -615,8 +616,12 @@ const GridBase = memo(({
         }
     }), [stateData.dateTime, currencySymbol, remoteLookupFilterOperators, formatDate]);
 
+    // lookupOptions reads this while cells render, so it has to hold the data this render is drawing.
+    // Written in the effect below instead, the first paint of a new response resolved its lookups
+    // against the previous one and every lookup cell showed its raw id until something re-rendered it.
+    dataRef.current = data;
+
     useEffect(() => {
-        dataRef.current = data;
         if (typeof onDataLoaded === 'function') {
             onDataLoaded(data);
         }
@@ -1754,6 +1759,8 @@ const GridBase = memo(({
                     initialState={initialState}
                     {...(enableRowDetailPanel && {
                         getDetailPanelContent,
+                        // 'none' keeps the panel but drops its toggle column, for screens that open it from the row.
+                        hideDetailPanelToggle: model.detailPanelTogglePosition === constants.none,
                         detailPanelExpandedRowIds,
                         onDetailPanelExpandedRowIdsChange: handleDetailPanelExpanded,
                         // Keep the form mounted when its row scrolls off screen.

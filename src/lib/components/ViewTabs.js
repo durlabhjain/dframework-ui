@@ -19,7 +19,8 @@ export default function ViewTabs({ options, value, onChange, grow, color, classN
                 {visible.map((item, index) => (
                     <Tabs.Tab key={optionKey(item)} value={String(index)} disabled={item.disabled}
                         {...(item.id && { id: item.id })} aria-controls={item.panelId} leftSection={item.icon} className={item.className}
-                        style={{ minHeight: 40, flexShrink: grow ? 1 : 0, minWidth: 0, justifyContent: 'center' }}
+                        style={{ minHeight: 48, flexShrink: grow ? 1 : 0, minWidth: 0, justifyContent: 'center',
+                            textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.02857em' }}
                         onFocus={event => event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })}>
                         {item.label}
                     </Tabs.Tab>
