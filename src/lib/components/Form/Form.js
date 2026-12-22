@@ -384,7 +384,7 @@ const Form = ({
               {showDeleteButton && (
                 <Button
                   variant="filled"
-                  color="red"
+                  color="red.8"
                   disabled={form.isSubmitting}
                   onClick={() => setIsDeleting(true)}
                 >{tTranslate("Delete", tOpts)}</Button>

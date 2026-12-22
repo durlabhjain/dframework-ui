@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import { IconColumns3, IconDownload, IconFilter, IconFilterOff } from '@tabler/icons-react';
 import { columnOptions, optionKey, optionLabel, parseFilterValue } from './tableLayout';
 import { splitFilterValues } from './gridOperators';
 import { CustomExportButton } from './helper';
@@ -20,10 +21,12 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
     };
     return <>
         {permissions.showColumnsOrder && !props.disableColumnSelector && <div style={{ position: 'relative' }}>
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{label('COLUMNS')}</button>
-            {open && <div onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+                <IconColumns3 size={16} aria-hidden="true" />{label('Columns')}
+            </button>
+            {open && <div className="df-grid-panel df-grid-popup" onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
                 style={{ position: 'fixed', insetInline: '5vw', top: '15vh', zIndex: 1800, background: 'var(--mantine-color-body, white)',
-                    padding: 14, maxHeight: '70vh', overflow: 'auto', boxShadow: 'var(--mantine-shadow-md)' }}>
+                    padding: 14, maxHeight: '70vh', overflow: 'auto' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
                     <input type="search" aria-label={props.localeText.columnsPanelTextFieldLabel}
                         placeholder={props.localeText.columnsPanelTextFieldLabel} value={search} onChange={e => setSearch(e.target.value)} />
@@ -61,18 +64,23 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
             </div>}
         </div>}
         {permissions.filter && !props.disableColumnFilter && <>
-            <button type="button" onClick={toggleFilters}>{label('FILTERS')}</button>
-            <button type="button" onClick={() => { clearFilters(); view.firstPage(); }}>{label('CLEAR FILTER')}</button>
+            <button type="button" onClick={toggleFilters}>
+                <IconFilter size={16} aria-hidden="true" />{label('Filters')}
+            </button>
+            <button type="button" onClick={() => { clearFilters(); view.firstPage(); }}>
+                <IconFilterOff size={16} aria-hidden="true" />{label('Clear Filters')}
+            </button>
         </>}
         {permissions.export && handleExport && <CustomExportButton
             showPivotExportBtn={!toolbar.localExport && model.pivotApi}
             exportFormats={toolbar.localExport ? csvOnly(model.exportFormats) : model.exportFormats ?? {}}
             customExportOptions={toolbar.localExport ? toolbar.customExportOptions?.filter(item => item.handleExport) : toolbar.customExportOptions}
             tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
-            renderMenu={items => <details style={{ position: 'relative' }}>
-                <summary style={{ cursor: 'pointer' }}>{props.localeText.toolbarExport}</summary>
-                <ul style={{ position: 'absolute', right: 0, background: 'var(--mantine-color-body, white)',
-                    padding: 4, zIndex: 20, boxShadow: 'var(--mantine-shadow-md)' }}>{items}</ul>
+            renderMenu={items => <details className="df-grid-export-menu">
+                <summary className="df-grid-export-toggle">
+                    <IconDownload size={16} aria-hidden="true" />{props.localeText.toolbarExport}
+                </summary>
+                <ul className="df-grid-export-list">{items}</ul>
             </details>} />}
     </>;
 }
@@ -90,7 +98,7 @@ export function FilterPanel({ columns, toolbar, filters, locale, change }) {
         const operator = toolbar.resolveFilterOperators(column).find(op => op.value === item.operator);
         return operator?.requiresFilterValue === false || (item.value != null && String(item.value).trim() !== '');
     }) });
-    return <div style={{ flexShrink: 0, maxHeight: '35vh', overflow: 'auto', padding: 8 }}>
+    return <div className="df-grid-panel" style={{ flexShrink: 0, maxHeight: '35vh', overflow: 'auto', padding: 8 }}>
         {model.items.length > 1 && <select aria-label={locale.filterPanelOperator} value={model.logicOperator ?? 'and'}
             onChange={event => setModel({ ...model, logicOperator: event.target.value })}>
             <option value="and">{locale.filterPanelOperatorAnd}</option>
@@ -113,13 +121,13 @@ export function FilterPanel({ columns, toolbar, filters, locale, change }) {
                     <div><HeaderFilter key={column.field + item.operator} index={index} column={column}
                         model={model} change={setModel} locale={locale} toolbar={toolbar} /></div>
                 </>}
-                <button type="button" aria-label={locale.filterPanelDeleteIconLabel} onClick={() => remove(index)}>×</button>
+                <button className="df-grid-icon-btn" type="button" aria-label={locale.filterPanelDeleteIconLabel} onClick={() => remove(index)}>×</button>
             </div>;
         })}
         <button type="button" disabled={!choices.length} onClick={() => setModel({
             ...model, items: [...model.items, build(choices[0], crypto.randomUUID())]
         })}>{locale.filterPanelAddFilter}</button>
-        <button type="button" onClick={apply}>{toolbar.tTranslate('Apply', toolbar.tOpts)}</button>
+        <button className="df-grid-primary" type="button" onClick={apply}>{toolbar.tTranslate('Apply', toolbar.tOpts)}</button>
     </div>;
 }
 

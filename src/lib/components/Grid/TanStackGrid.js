@@ -14,7 +14,7 @@ import { cellValue, compareValues, displayValue, filterRows, layoutFrom } from '
 const rowHeight = 38;
 const cellStyle = { padding: 'calc(var(--mantine-spacing-xs) * .75) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
     textOverflow: 'ellipsis', overflow: 'hidden', borderBottom: '1px solid var(--mantine-color-default-border, #ddd)' };
-const buttonStyle = { border: 0, background: 'transparent', font: 'inherit', color: 'inherit', cursor: 'pointer' };
+const buttonStyle = { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' };
 // columnHeaderHeight is the comfortable-density height; this grid is always compact.
 const compactFactor = 0.7;
 const noRows = [];
@@ -383,26 +383,33 @@ function TableView(props) {
                 : !records.length && <div role="status">{localeText.noRowsLabel ?? label('No rows')}</div>}
         </div>
         </div>
-        {!hideFooter && <div data-grid-footer="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'end', flexWrap: 'wrap', gap: 10, padding: 6 }}>
+        {!hideFooter && <div data-grid-footer="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'end', flexWrap: 'wrap', gap: 12, padding: 8 }}>
             {!props.hideFooterSelectedRowCount && rowSelectionModel.ids.size > 0 && <span>
                 {localeText.footerRowSelected?.(rowSelectionModel.ids.size) ?? rowSelectionModel.ids.size}
             </span>}
             {!pagination ? <span>{localeText.footerTotalRows} {total}</span> : <>
-            <form key={page} style={{ display: 'flex', gap: 4, marginInlineEnd: 'auto' }} onSubmit={event => {
+            <form key={page} style={{ marginInlineEnd: 'auto' }} onSubmit={event => {
                 event.preventDefault();
                 const next = Number(event.currentTarget.elements.page.value) - 1;
                 navigate({ page: Math.min(lastPage, Math.max(0, Math.trunc(next))), pageSize });
             }}>
-                <input style={{ width: 68 }} name="page" type="number" min={1} max={lastPage + 1} defaultValue={page + 1}
+                <input className="df-grid-page-input" name="page" type="number" min={1} max={lastPage + 1} defaultValue={page + 1}
                     aria-label={label('Jump to page')} disabled={!lastPage} />
+                <span className="df-grid-page-label">{label('of')} {lastPage + 1}</span>
                 <button type="submit" disabled={!lastPage}>{label('Go')}</button>
             </form>
-            <select aria-label={localeText.paginationRowsPerPage ?? label('Rows per page')} value={pageSize} onChange={event => navigate({ page: 0, pageSize: Number(event.target.value) })}>
-                {[...new Set([...pageSizeOptions, pageSize])].map(size => <option key={size}>{size}</option>)}
-            </select>
-            <span>{localeText.paginationDisplayedRows?.({ from, to, count: total }) ?? `${from}–${to} / ${total}`}</span>
-            <button type="button" aria-label={label('Go to previous page')} disabled={!page} onClick={() => navigate({ page: page - 1, pageSize })}>‹</button>
-            <button type="button" aria-label={label('Go to next page')} disabled={(page + 1) * pageSize >= total}
+            <label className="df-grid-page-label">
+                {localeText.paginationRowsPerPage ?? label('Rows per page')}
+                <select aria-label={localeText.paginationRowsPerPage ?? label('Rows per page')} value={pageSize}
+                    style={{ marginInlineStart: 6 }} onChange={event => navigate({ page: 0, pageSize: Number(event.target.value) })}>
+                    {[...new Set([...pageSizeOptions, pageSize])].map(size => <option key={size}>{size}</option>)}
+                </select>
+            </label>
+            <span className="df-grid-page-label">{localeText.paginationDisplayedRows?.({ from, to, count: total }) ?? `${from}–${to} / ${total}`}</span>
+            <button className="df-grid-page-step" type="button" aria-label={label('Go to previous page')} disabled={!page}
+                onClick={() => navigate({ page: page - 1, pageSize })}>‹</button>
+            <button className="df-grid-page-step" type="button" aria-label={label('Go to next page')}
+                disabled={(page + 1) * pageSize >= total}
                 onClick={() => navigate({ page: page + 1, pageSize })}>›</button>
             </>}
         </div>}
