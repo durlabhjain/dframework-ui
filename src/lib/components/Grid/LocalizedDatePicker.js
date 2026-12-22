@@ -1,4 +1,5 @@
 import { getGridDateOperators } from './gridOperators';
+import { IconCalendar } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { DatePicker, DateTimePicker } from '../../optional/CalendarField';
 import utcPlugin from 'dayjs/plugin/utc.js';
@@ -66,6 +67,7 @@ const LocalizedDatePicker = (props) => {
         Dateformatvalue = readsBackAsUtc ? dayjs.utc(pendingValue).local() : dayjs(pendingValue);
     }
     return <ComponentToRender aria-label={colDef?.headerName ?? item.field ?? 'date-input'}
+        rightSection={<IconCalendar size={16} aria-hidden="true" />}
         format={format} value={Dateformatvalue} onChange={commitValue} />;
 };
 

@@ -1,5 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { IconColumns3, IconDownload, IconFilter, IconFilterOff } from '@tabler/icons-react';
+import { IconArrowBarToLeft, IconArrowBarToRight, IconArrowLeft, IconArrowRight, IconColumns3,
+    IconDownload, IconFilter, IconFilterOff, IconLayoutRows } from '@tabler/icons-react';
+import { Popover } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
+import { layers } from '../../layers';
 import { columnOptions, optionKey, optionLabel, parseFilterValue } from './tableLayout';
 import { splitFilterValues } from './gridOperators';
 import { CustomExportButton } from './helper';
@@ -7,10 +11,19 @@ import { CustomExportButton } from './helper';
 // A browser-side export writes CSV only; the other formats need the server.
 const csvOnly = formats => ({ csv: formats?.csv, excel: false, xml: false, html: false, json: false });
 
-export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
+// A popup is portaled out of the grid, so it carries the theme and the grid's own styling with it.
+const PopupSurface = ({ className, children }) => <ThemeBoundary>
+    <div data-grid-engine="tanstack"><div className={`df-grid-panel ${className}`}>{children}</div></div>
+</ThemeBoundary>;
+
+export function ColumnControls({ table, toolbar, view, props }) {
     const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, model } = toolbar;
     const label = key => tTranslate(key, tOpts);
+    // What the badge reports: conditions holding a value, as the panel and header row set them.
+    const activeFilterCount = (props.filterModel?.items ?? []).filter(item =>
+        Array.isArray(item.value) ? item.value.length : item.value !== undefined && item.value !== null && item.value !== '').length;
     const [open, setOpen] = useState(false);
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const [search, setSearch] = useState('');
     const movable = table.getAllLeafColumns();
     const grouped = new Set(view.fields);
@@ -20,53 +33,87 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
         table.setColumnOrder(order);
     };
     return <>
-        {permissions.showColumnsOrder && !props.disableColumnSelector && <div style={{ position: 'relative' }}>
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-                <IconColumns3 size={16} aria-hidden="true" />{label('Columns')}
-            </button>
-            {open && <div className="df-grid-panel df-grid-popup" onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
-                style={{ position: 'fixed', insetInline: '5vw', top: '15vh', zIndex: 1800, background: 'var(--mantine-color-body, white)',
-                    padding: 14, maxHeight: '70vh', overflow: 'auto' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                    <input type="search" aria-label={props.localeText.columnsPanelTextFieldLabel}
-                        placeholder={props.localeText.columnsPanelTextFieldLabel} value={search} onChange={e => setSearch(e.target.value)} />
-                    <button type="button" onClick={() => table.toggleAllColumnsVisible(true)}>{props.localeText.columnsPanelShowAllButton}</button>
-                    <button type="button" onClick={() => table.toggleAllColumnsVisible(false)}>{props.localeText.columnsPanelHideAllButton}</button>
-                    <button type="button" onClick={() => setOpen(false)}>{label('Close')}</button>
-                </div>
-                {movable.map((col, index) => String(col.columnDef.meta.headerName ?? col.id).toLowerCase().includes(search.toLowerCase()) &&
-                    <div key={col.id} style={{ gap: 6, padding: 4, display: 'flex', whiteSpace: 'nowrap' }}>
-                    <label style={{ flex: 1 }}><input type="checkbox" disabled={!col.getCanHide()} checked={col.getIsVisible()}
-                        onChange={col.getToggleVisibilityHandler()} />{col.columnDef.meta.headerName ?? col.id}</label>
-                    {!props.disableRowGrouping && col.columnDef.meta.groupable && <button type="button"
-                        onClick={() => props.onRowGroupingModelChange(grouped.has(col.id)
-                            ? view.fields.filter(field => field !== col.id) : [...view.fields, col.id])}>
-                        {grouped.has(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
-                    </button>}
-                    {!props.disableAggregation && col.columnDef.meta.aggregable !== false && !props.aggregationModel &&
-                        <select aria-label={props.localeText.aggregationMenuItemHeader + ' ' + col.id}
-                            value={view.model[col.id] ?? ''} onChange={event => {
-                                const next = { ...view.model };
-                                if (event.target.value) next[col.id] = event.target.value;
-                                else delete next[col.id];
-                                view.aggregate(next);
-                            }}>
-                            <option value="">—</option>
-                            {(col.columnDef.meta.type === 'number' ? ['sum', 'avg', 'min', 'max', 'size'] : ['size']).map(name =>
-                                <option key={name} value={name}>{props.localeText['aggregationFunctionLabel' + name[0].toUpperCase() + name.slice(1)]}</option>)}
-                        </select>}
-                    <button type="button" aria-label={col.id + ' ←'} disabled={!index} onClick={() => move(index, -1)}>←</button>
-                    <button type="button" aria-label={col.id + ' →'} disabled={index === movable.length - 1} onClick={() => move(index, 1)}>→</button>
-                    {['left', 'right'].map(side => <button type="button" key={side} aria-pressed={col.getIsPinned() === side}
-                        disabled={!col.getCanPin()} onClick={() => col.pin(col.getIsPinned() === side ? false : side)}>
-                        {label(side === 'left' ? 'Pin to left' : 'Pin to right')}</button>)}
-                </div>)}
-            </div>}
-        </div>}
+        {permissions.showColumnsOrder && !props.disableColumnSelector &&
+            // Anchored and narrow: a row is a name and its controls, not a line of labelled buttons.
+            <Popover opened={open} onDismiss={() => setOpen(false)} position="bottom-start" offset={4}
+                withinPortal zIndex={layers.popover} shadow="md" trapFocus returnFocus
+                middlewares={{ flip: true, shift: { padding: 8 } }}>
+                <Popover.Target>
+                    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+                        <IconColumns3 size={16} aria-hidden="true" />{label('Columns')}
+                    </button>
+                </Popover.Target>
+                <Popover.Dropdown p={0}>
+                <PopupSurface className="df-grid-columns">
+                    <input type="search" className="df-grid-columns-search" autoFocus
+                        aria-label={props.localeText.columnsPanelTextFieldLabel}
+                        placeholder={props.localeText.columnsPanelTextFieldPlaceholder ?? props.localeText.columnsPanelTextFieldLabel}
+                        value={search} onChange={e => setSearch(e.target.value)} />
+                    <div className="df-grid-columns-list">
+                    {movable.map((col, index) => String(col.columnDef.meta.headerName ?? col.id).toLowerCase().includes(search.toLowerCase()) &&
+                        <div key={col.id} className="df-grid-columns-row">
+                        <label><input type="checkbox" disabled={!col.getCanHide()} checked={col.getIsVisible()}
+                            onChange={col.getToggleVisibilityHandler()} />{col.columnDef.meta.headerName ?? col.id}</label>
+                        {!props.disableRowGrouping && col.columnDef.meta.groupable && <button className="df-grid-icon-btn" type="button"
+                            aria-pressed={grouped.has(col.id)} title={grouped.has(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
+                            aria-label={grouped.has(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
+                            onClick={() => props.onRowGroupingModelChange(grouped.has(col.id)
+                                ? view.fields.filter(field => field !== col.id) : [...view.fields, col.id])}>
+                            <IconLayoutRows size={15} aria-hidden="true" />
+                        </button>}
+                        {!props.disableAggregation && col.columnDef.meta.aggregable !== false && !props.aggregationModel &&
+                            <select className="df-grid-columns-aggregate" aria-label={props.localeText.aggregationMenuItemHeader + ' ' + col.id}
+                                value={view.model[col.id] ?? ''} onChange={event => {
+                                    const next = { ...view.model };
+                                    if (event.target.value) next[col.id] = event.target.value;
+                                    else delete next[col.id];
+                                    view.aggregate(next);
+                                }}>
+                                <option value="">—</option>
+                                {(col.columnDef.meta.type === 'number' ? ['sum', 'avg', 'min', 'max', 'size'] : ['size']).map(name =>
+                                    <option key={name} value={name}>{props.localeText['aggregationFunctionLabel' + name[0].toUpperCase() + name.slice(1)]}</option>)}
+                            </select>}
+                        <button className="df-grid-icon-btn" type="button" aria-label={col.id + ' ←'} title={label('Move left')}
+                            disabled={!index} onClick={() => move(index, -1)}><IconArrowLeft size={15} aria-hidden="true" /></button>
+                        <button className="df-grid-icon-btn" type="button" aria-label={col.id + ' →'} title={label('Move right')}
+                            disabled={index === movable.length - 1} onClick={() => move(index, 1)}><IconArrowRight size={15} aria-hidden="true" /></button>
+                        {['left', 'right'].map(side => <button className="df-grid-icon-btn" type="button" key={side}
+                            aria-pressed={col.getIsPinned() === side} disabled={!col.getCanPin()}
+                            title={label(side === 'left' ? 'Pin to left' : 'Pin to right')}
+                            aria-label={label(side === 'left' ? 'Pin to left' : 'Pin to right')}
+                            onClick={() => col.pin(col.getIsPinned() === side ? false : side)}>
+                            {side === 'left' ? <IconArrowBarToLeft size={15} aria-hidden="true" /> : <IconArrowBarToRight size={15} aria-hidden="true" />}
+                        </button>)}
+                    </div>)}
+                    </div>
+                    <div className="df-grid-dialog-actions">
+                        <button type="button" onClick={() => table.toggleAllColumnsVisible(true)}>{props.localeText.columnsPanelShowAllButton}</button>
+                        <button type="button" onClick={() => table.toggleAllColumnsVisible(false)}>{props.localeText.columnsPanelHideAllButton}</button>
+                        <span className="df-grid-dialog-spacer" />
+                        <button type="button" onClick={() => setOpen(false)}>{label('Close')}</button>
+                    </div>
+                </PopupSurface>
+                </Popover.Dropdown>
+            </Popover>}
         {permissions.filter && !props.disableColumnFilter && <>
-            <button type="button" onClick={toggleFilters}>
-                <IconFilter size={16} aria-hidden="true" />{label('Filters')}
-            </button>
+            {/* The list hangs off this button and floats over the rows, so adding conditions never
+                pushes the grid down the page. */}
+            <Popover opened={filtersOpen} onDismiss={() => setFiltersOpen(false)} position="bottom-start" offset={4}
+                withinPortal zIndex={layers.popover} shadow="md" trapFocus returnFocus
+                middlewares={{ flip: true, shift: { padding: 8 } }}>
+                <Popover.Target>
+                    <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+                        <IconFilter size={16} aria-hidden="true" />{label('Filters')}
+                        {activeFilterCount > 0 && <span className="df-grid-badge" aria-hidden="true">{activeFilterCount}</span>}
+                    </button>
+                </Popover.Target>
+                <Popover.Dropdown p={0}>
+                    <FilterPanel key={String(filtersOpen) + JSON.stringify(props.filterModel.items)}
+                        columns={props.columns} toolbar={toolbar} filters={props.filterModel} locale={props.localeText}
+                        close={() => setFiltersOpen(false)}
+                        change={next => { props.onFilterModelChange(next); view.firstPage(); setFiltersOpen(false); }} />
+                </Popover.Dropdown>
+            </Popover>
             <button type="button" onClick={() => { clearFilters(); view.firstPage(); }}>
                 <IconFilterOff size={16} aria-hidden="true" />{label('Clear Filters')}
             </button>
@@ -85,11 +132,14 @@ export function ColumnControls({ table, toolbar, toggleFilters, view, props }) {
     </>;
 }
 
-export function FilterPanel({ columns, toolbar, filters, locale, change }) {
-    const [model, setModel] = useState(filters);
+export function FilterPanel({ columns, toolbar, filters, locale, change, close }) {
+    const label = key => toolbar.tTranslate(key, toolbar.tOpts);
     const choices = columns.filter(column => column.type !== 'actions' && column.filterable !== false);
     const build = (column, id, operator = toolbar.resolveFilterOperators(column)[0]?.value) =>
         ({ id, field: column.field, type: column.type, operator, value: operator === 'isAnyOf' ? [] : '' });
+    // Opening the dialog on an unfiltered grid offers the first condition rather than an empty box.
+    const [model, setModel] = useState(() => filters.items.length || !choices.length
+        ? filters : { ...filters, items: [build(choices[0], crypto.randomUUID())] });
     const replace = (index, item) => setModel({ ...model, items: model.items.map((entry, i) => i === index ? item : entry) });
     const remove = index => setModel({ ...model, items: model.items.filter((_, i) => index !== i) });
     const apply = () => change({ ...model, items: model.items.filter(item => {
@@ -98,7 +148,12 @@ export function FilterPanel({ columns, toolbar, filters, locale, change }) {
         const operator = toolbar.resolveFilterOperators(column).find(op => op.value === item.operator);
         return operator?.requiresFilterValue === false || (item.value != null && String(item.value).trim() !== '');
     }) });
-    return <div className="df-grid-panel" style={{ flexShrink: 0, maxHeight: '35vh', overflow: 'auto', padding: 8 }}>
+    // Floating beside the Filters button rather than a strip above the rows: the list grows with
+    // every condition added, and in the grid that pushed the rows down out of the reader's view.
+    return <PopupSurface className="df-grid-dialog">
+        <div className="df-grid-dialog-head">
+            <button className="df-grid-icon-btn" type="button" aria-label={label('Close')} onClick={close}>×</button>
+        </div>
         {model.items.length > 1 && <select aria-label={locale.filterPanelOperator} value={model.logicOperator ?? 'and'}
             onChange={event => setModel({ ...model, logicOperator: event.target.value })}>
             <option value="and">{locale.filterPanelOperatorAnd}</option>
@@ -124,11 +179,14 @@ export function FilterPanel({ columns, toolbar, filters, locale, change }) {
                 <button className="df-grid-icon-btn" type="button" aria-label={locale.filterPanelDeleteIconLabel} onClick={() => remove(index)}>×</button>
             </div>;
         })}
-        <button type="button" disabled={!choices.length} onClick={() => setModel({
-            ...model, items: [...model.items, build(choices[0], crypto.randomUUID())]
-        })}>{locale.filterPanelAddFilter}</button>
-        <button className="df-grid-primary" type="button" onClick={apply}>{toolbar.tTranslate('Apply', toolbar.tOpts)}</button>
-    </div>;
+        <div className="df-grid-dialog-actions">
+            <button type="button" disabled={!choices.length} onClick={() => setModel({
+                ...model, items: [...model.items, build(choices[0], crypto.randomUUID())]
+            })}>{locale.filterPanelAddFilter}</button>
+            <span className="df-grid-dialog-spacer" />
+            <button className="df-grid-primary" type="button" onClick={apply}>{label('Apply')}</button>
+        </div>
+    </PopupSurface>;
 }
 
 export function HeaderFilter({ column, model, change, delay, toolbar, locale, index }) {

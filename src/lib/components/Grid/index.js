@@ -576,6 +576,8 @@ const GridBase = memo(({
             "filterOperators": LocalizedDatePicker({ columnType: "dateTime" })
         },
         "boolean": {
+            align: 'center',
+            headerAlign: 'center',
             renderCell: booleanIconRenderer
         },
         "select": {

@@ -9,7 +9,7 @@ dayjs.extend(customParseFormat);
 
 function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxDate, minDateTime, maxDateTime,
     disableFuture, disablePast, shouldDisableDate, disabled, readOnly, label, name, format, required, onBlur,
-    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id }) {
+    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id, rightSection }) {
     const date = value ? dayjs(value) : null;
     const locale = useDatesContext().getLocale();
     const min = minDateTime || minDate;
@@ -34,7 +34,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
         'aria-label': accessibleLabel, label, name, id: id ?? field?.id, disabled, readOnly, autoFocus, required: mandatory,
         onBlur: () => onBlur?.({ target: { name } }), size: field?.size === 'small' ? 'xs' : 'sm', style: field?.style,
         error: failed ? text || true : undefined, description: failed ? undefined : text,
-        clearable: !readOnly && !mandatory
+        clearable: !readOnly && !mandatory && !rightSection, rightSection
     };
     const change = next => {
         if (disabled || readOnly) return;

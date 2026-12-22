@@ -12,7 +12,8 @@ export default function GridStyles() {
   color: var(--mantine-color-text);
   font-family: var(--mantine-font-family);
 }
-[data-grid-engine] :is(button,select,input,textarea) { font:inherit }
+/* Mantine sizes its own controls, and its pill and clear icons scale with their font. */
+[data-grid-engine] :is(button,select,input,textarea):not([class*=mantine]) { font:inherit }
 
 /* Controls in the toolbar, the filter/column panels and the footer share one look. */
 [data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel) :is(button:not(.df-grid-export),select,input:not([type=checkbox])),
@@ -72,7 +73,13 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-link { color:var(--mantine-primary-color-filled); cursor:pointer }
 [data-grid-engine] .df-grid-link:hover { text-decoration:underline }
 [data-grid-engine] .df-grid-wrap { white-space:normal !important; overflow-wrap:anywhere }
-[data-grid-engine] .child-grid-selected-row { background:var(--mantine-primary-color-light) !important }
+/* The drilled-into row: a soft tint and an edge marker, so it reads as the current choice
+   without flooding the row in colour. */
+[data-grid-engine] .child-grid-selected-row {
+  background:color-mix(in srgb,var(--mantine-primary-color-filled) 8%,var(--mantine-color-body,#fff)) !important;
+  box-shadow:inset 3px 0 0 0 var(--mantine-primary-color-filled);
+}
+[data-grid-engine] .child-grid-selected-row td:first-child { font-weight:500 }
 
 /* Export: one button with its caret on the trailing edge, and a card of formats below it. */
 [data-grid-engine] .df-grid-export-menu { position:relative }
@@ -86,7 +93,7 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-export-menu[open] .df-grid-export-toggle::after { transform:translateY(1px) rotate(-135deg) }
 [data-grid-engine] .df-grid-export-list {
   position:absolute; right:0; top:calc(100% + 4px); z-index:20; margin:0; padding:4px; list-style:none;
-  min-width:11rem; background:var(--mantine-color-body,white);
+  min-width:max-content; background:var(--mantine-color-body,white);
   border:1px solid var(--df-ctl-border); border-radius:var(--df-ctl-radius); box-shadow:var(--mantine-shadow-md);
 }
 .df-grid-export {
@@ -103,8 +110,19 @@ export default function GridStyles() {
 }
 [data-grid-engine] .df-grid-panel { background:var(--mantine-color-default-hover); border-bottom:1px solid var(--df-ctl-border) }
 [data-grid-engine] .df-grid-popup.df-grid-panel { background:var(--mantine-color-body,white); border-bottom:0 }
-/* A column row's label should not stretch the whole panel away from its buttons. */
-[data-grid-engine] .df-grid-popup label { max-width:28rem; display:flex; align-items:center; gap:6px }
+/* The column chooser: a narrow list of names, each with its controls on the same line. */
+[data-grid-engine] .df-grid-columns {
+  background:transparent; border-bottom:0; display:flex; flex-direction:column; gap:8px;
+  padding:0.625rem; width:min(26rem,92vw); box-sizing:border-box;
+}
+[data-grid-engine] .df-grid-columns-search { width:100% }
+[data-grid-engine] .df-grid-columns-list { max-height:min(24rem,50vh); overflow:auto; overscroll-behavior:contain }
+[data-grid-engine] .df-grid-columns-row { display:flex; align-items:center; gap:4px; padding:2px 0; white-space:nowrap }
+[data-grid-engine] .df-grid-columns-row label {
+  flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px;
+  overflow:hidden; text-overflow:ellipsis;
+}
+[data-grid-engine] .df-grid-columns-aggregate { width:5rem; padding-inline:0.375rem }
 [data-grid-engine] .df-grid-panel button[aria-pressed=true] {
   background:var(--mantine-primary-color-filled); border-color:var(--mantine-primary-color-filled); color:var(--mantine-color-white);
 }
@@ -116,13 +134,91 @@ export default function GridStyles() {
 }
 [data-grid-engine] .df-grid-icon-btn { width:var(--df-ctl-h); padding:0; font-size:1rem; line-height:1 }
 
+/* The filter list floating off the Filters button: the popover already draws the box around it. */
+[data-grid-engine] .df-grid-dialog {
+  background:transparent; border-bottom:0; display:flex; flex-direction:column; gap:4px;
+  align-items:flex-start; padding:0.5rem; min-width:22rem; max-width:min(44rem,90vw);
+  max-height:min(28rem,60vh); overflow:auto;
+}
+[data-grid-engine] .df-grid-dialog-head { display:flex; width:100%; justify-content:flex-end }
+[data-grid-engine] .df-grid-dialog > div { width:100% }
+[data-grid-engine] .df-grid-dialog-actions {
+  display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; width:100%;
+  margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--df-ctl-border);
+}
+[data-grid-engine] .df-grid-dialog-spacer { flex:1 1 auto }
+
+/* A placeholder for a cell whose value has not arrived yet. */
+[data-grid-engine] .df-grid-skeleton {
+  display:block; height:0.7em; width:70%; border-radius:4px;
+  background:linear-gradient(90deg,var(--df-ctl-border) 25%,var(--mantine-color-body,#fff) 50%,var(--df-ctl-border) 75%);
+  background-size:200% 100%; animation:df-grid-shimmer 1.4s linear infinite;
+}
+[data-grid-engine] tr:nth-child(even) .df-grid-skeleton { width:52% }
+[data-grid-engine] tr:nth-child(3n) .df-grid-skeleton { width:84% }
+@keyframes df-grid-shimmer { from { background-position:200% 0 } to { background-position:-200% 0 } }
+@media (prefers-reduced-motion:reduce) {
+  [data-grid-engine] .df-grid-skeleton { animation:none }
+}
+
+/* Nothing to show: centred in the grid body rather than against its left edge. */
+[data-grid-engine] .df-grid-empty {
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  padding:2.5rem 1rem; color:var(--mantine-color-dimmed); position:sticky; left:0;
+}
+
+/* A control with a section keeps the room Mantine reserves for it, which the shared padding
+   above would otherwise take back and sit the text under the icon. */
+[data-grid-engine] .mantine-Input-wrapper[data-with-left-section] .mantine-Input-input {
+  padding-inline-start:var(--input-padding-inline-start);
+}
+[data-grid-engine] .mantine-Input-wrapper[data-with-right-section] .mantine-Input-input {
+  padding-inline-end:var(--input-padding-inline-end);
+}
+
+/* A Mantine control draws its own box and holds a search field, pills and a clear button
+   inside it; the shared rule above would box each of those a second time. */
+[data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel,thead)
+  .mantine-Input-wrapper :is(.mantine-Input-input,.mantine-Input-section) :is(input,button) {
+  height:auto; min-height:0; padding:0; margin:0; border:0; background:transparent; border-radius:0;
+}
+/* The search field inside a multi-select holds a floor wide enough to wrap the chosen
+   values onto a second row inside a bar-sized control. */
+[data-grid-engine] .mantine-MultiSelect-inputField { min-width:2rem }
+/* A selected value's remove button keeps the close button's own default size, which is
+   half as tall again as the pill it sits in. */
+[data-grid-engine] .mantine-Pill-remove {
+  --cb-icon-size:65%; flex:none; width:0.875rem; min-width:0; height:0.875rem;
+}
+
 /* Footer: one right-aligned run of controls, so the page box no longer floats off on its own. */
 [data-grid-engine] [data-grid-footer] { border-top:1px solid var(--df-ctl-border) }
 [data-grid-engine] .df-grid-page-label {
   color:var(--mantine-color-dimmed); font-size:var(--mantine-font-size-sm);
   white-space:nowrap; display:inline-flex; align-items:center;
 }
+/* The grab area for resizing, with a divider in it: without one the column edge gives no
+   sign that it can be dragged. */
+[data-grid-engine] .df-grid-col-resizer {
+  position:absolute; inset-block:0; right:0; width:9px; cursor:col-resize;
+  display:flex; align-items:center; justify-content:center;
+}
+[data-grid-engine] .df-grid-col-resizer::before {
+  content:''; width:1px; height:60%; background:var(--df-ctl-border); transition:background 120ms ease,width 120ms ease;
+}
+[data-grid-engine] .df-grid-col-resizer:is(:hover,:focus-visible,:active)::before {
+  width:2px; height:100%; background:var(--mantine-primary-color-filled);
+}
+[data-grid-engine] .df-grid-col-resizer:focus-visible { outline:none }
+
 [data-grid-engine] .df-grid-page-input { width:3.25rem; text-align:center }
+/* How many conditions are filtering the rows, on the button that opens them. */
+[data-grid-engine] .df-grid-badge {
+  display:inline-flex; align-items:center; justify-content:center; min-width:1.125rem; height:1.125rem;
+  margin-inline-start:0.25rem; padding-inline:0.25rem; border-radius:999px;
+  background:var(--mantine-primary-color-filled); color:var(--mantine-primary-color-contrast,#fff);
+  font-size:0.6875rem; font-weight:600; line-height:1;
+}
 [data-grid-engine] .df-grid-page-step { width:var(--df-ctl-h); padding:0; font-size:1rem }
 [data-grid-engine] [data-grid-footer] form { display:flex; align-items:center; gap:0.375rem }
 

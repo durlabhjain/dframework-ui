@@ -6,15 +6,17 @@ import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowM
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { aggregateValues, columnBands, expandRows, groupRows } from './tableGroups';
 import { resolveFilterOperators as operatorsFor } from './filterOperators';
-import { ColumnControls, FilterPanel, HeaderFilter } from './TableControls';
+import { ColumnControls, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
 import useTableApi from './useTableApi';
 import { cellValue, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
 
-const rowHeight = 38;
+const defaultRowHeight = 38;
 const cellStyle = { padding: 'calc(var(--mantine-spacing-xs) * .75) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
     textOverflow: 'ellipsis', overflow: 'hidden', borderBottom: '1px solid var(--mantine-color-default-border, #ddd)' };
 const buttonStyle = { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' };
+// A header follows its own headerAlign, else the alignment its cells use.
+const headerJustify = definition => ({ center: 'center', right: 'end' })[definition.headerAlign ?? definition.align] ?? 'start';
 // columnHeaderHeight is the comfortable-density height; this grid is always compact.
 const compactFactor = 0.7;
 const noRows = [];
@@ -25,7 +27,7 @@ function measureRow(element, entry) {
     const detail = element.nextElementSibling?.hasAttribute('data-grid-detail-row') ? element.nextElementSibling : null;
     const height = (entry?.borderBoxSize?.[0]?.blockSize || element.getBoundingClientRect().height) +
         (detail?.getBoundingClientRect().height ?? 0);
-    return Math.round(height) || rowHeight;
+    return Math.round(height) || defaultRowHeight;
 }
 
 // Arrow keys move between rows and cells; only one row is a tab stop.
@@ -69,9 +71,11 @@ function TableView(props) {
         checkboxSelection, disableRowSelectionOnClick, getRowClassName, onRowClick, isRowSelectable, localeText } = props;
     const toolbar = slotProps.toolbar;
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
+    // A grid whose cells draw something taller than text (a thumbnail) sets its own row height;
+    // without it such a cell sizes the row itself and the rows come out several times too tall.
+    const rowHeight = props.rowHeight || defaultRowHeight;
     const [activeRow, setActiveRow] = useState(null);
     const [layout, setLayout] = useState(() => layoutFrom(initialState));
-    const [filtersOpen, setFiltersOpen] = useState(false);
     const scroll = useRef(null);
     const [viewportWidth, setViewportWidth] = useState(0);
     useEffect(() => {
@@ -237,7 +241,7 @@ function TableView(props) {
     };
     const spacer = height => height > 0 && <tr aria-hidden="true"><td colSpan={count} style={{ height, padding: 0 }} /></tr>;
     const headers = table.getFlatHeaders();
-    const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view} toggleFilters={() => setFiltersOpen(value => !value)} />;
+    const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view} />;
     const summaryCells = values => visible.map(column => {
         const def = column.columnDef.meta;
         const value = values?.[column.id];
@@ -261,8 +265,6 @@ function TableView(props) {
         style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', fontSize: 'var(--df-grid-font-size, var(--mantine-font-size-sm))',
             background: 'var(--mantine-color-body, white)', border: '1px solid var(--mantine-color-default-border, #ddd)', ...props.style }}>
         {showToolbar && <slots.toolbar {...toolbar} preferenceRenderer={StandaloneGrid} renderGridControls={toolbarControls} />}
-        {filtersOpen && <FilterPanel key={JSON.stringify(filterModel.items)} columns={columns} toolbar={toolbar} filters={filterModel} locale={localeText}
-            change={next => { onFilterModelChange(next); firstPage(); setFiltersOpen(false); }} />}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
         {loading && <Progress value={100} animated size={3} radius={0} aria-label={label('Loading')}
             style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 3 }} />}
@@ -299,16 +301,20 @@ function TableView(props) {
                                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
                                 {/* A column, so the filter sits below the title instead of being clipped beside it. */}
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight, minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight, minWidth: 0,
+                                    justifyContent: headerJustify(def) }}>
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
                                     style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
                                 </div>
-                                {(headerFilters || filtersOpen) && !props.disableColumnFilter && toolbar.effectivePermissions.filter && def.filterable !== false && def.type !== 'actions' &&
+                                {/* The header row answers to headerFilters alone; the filter panel and its
+                                    permission are a separate control and never hid this row. */}
+                                {headerFilters && def.filterable !== false && def.type !== 'actions' &&
                                     <HeaderFilter toolbar={toolbar} locale={localeText} key={column.id} column={def} delay={props.filterDebounceMs}
                                         model={filterModel} change={next => { onFilterModelChange(next); firstPage(); }} />}
                                 </div>
                                 {column.getCanResize() && <span role="separator" aria-orientation="vertical" aria-label={title}
+                                    className="df-grid-col-resizer"
                                     tabIndex={0} aria-valuenow={column.getSize()} aria-valuemin={def.minWidth ?? 50}
                                     aria-valuemax={def.maxWidth ?? Number.MAX_SAFE_INTEGER}
                                     onKeyDown={event => {
@@ -318,13 +324,26 @@ function TableView(props) {
                                         table.setColumnSizing(previous => ({ ...previous, [column.id]:
                                             Math.max(def.minWidth ?? 50, Math.min(def.maxWidth ?? Infinity, width)) }));
                                     }} onMouseDown={resize} onTouchStart={resize}
-                                    style={{ position: 'absolute', insetBlock: 0, right: 0, width: 5, cursor: 'col-resize', touchAction: 'none' }} />}
+                                    style={{ touchAction: 'none' }} />}
                             </th>;
                         })}
                         {rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
                     </tr>
                 </thead>
                 <tbody>
+                    {/* First load: placeholder rows under the real header, so the grid keeps its
+                        shape and column widths instead of collapsing to an empty box. */}
+                    {loading && !records.length && visible.length > 0 &&
+                        Array.from({ length: Math.max(3, Math.min(pageSize || 8, 8)) }, (_, row) =>
+                        <tr key={'df-skeleton-' + row} aria-hidden="true" style={{ height: rowHeight }}>
+                            {grouped && <td style={cellStyle}><span className="df-grid-skeleton" /></td>}
+                            {detail && !rightDetail && <td style={cellStyle} />}
+                            {checkboxSelection && <td style={cellStyle} />}
+                            {visible.map(column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
+                                <span className="df-grid-skeleton" />
+                            </td>)}
+                            {rightDetail && <td style={cellStyle} />}
+                        </tr>)}
                     {spacer(before)}
                     {rendered.map((record, offset) => {
                         const index = start + offset;
@@ -379,8 +398,8 @@ function TableView(props) {
                         {summaryCells(totals)}{rightDetail && <td />}</tr>
                 </tfoot>}
             </table>
-            {loading ? null : !visible.length ? <div role="status">{localeText.noColumnsOverlayLabel}</div>
-                : !records.length && <div role="status">{localeText.noRowsLabel ?? label('No rows')}</div>}
+            {loading ? null : !visible.length ? <div role="status" className="df-grid-empty">{localeText.noColumnsOverlayLabel}</div>
+                : !records.length && <div role="status" className="df-grid-empty">{localeText.noRowsLabel ?? label('No rows')}</div>}
         </div>
         </div>
         {!hideFooter && <div data-grid-footer="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'end', flexWrap: 'wrap', gap: 12, padding: 8 }}>
@@ -393,8 +412,11 @@ function TableView(props) {
                 const next = Number(event.currentTarget.elements.page.value) - 1;
                 navigate({ page: Math.min(lastPage, Math.max(0, Math.trunc(next))), pageSize });
             }}>
-                <input className="df-grid-page-input" name="page" type="number" min={1} max={lastPage + 1} defaultValue={page + 1}
-                    aria-label={label('Jump to page')} disabled={!lastPage} />
+                <label className="df-grid-page-label">
+                    {label('Jump to page')}
+                    <input className="df-grid-page-input" name="page" type="number" min={1} max={lastPage + 1}
+                        defaultValue={page + 1} disabled={!lastPage} style={{ marginInlineStart: 6 }} />
+                </label>
                 <span className="df-grid-page-label">{label('of')} {lastPage + 1}</span>
                 <button type="submit" disabled={!lastPage}>{label('Go')}</button>
             </form>

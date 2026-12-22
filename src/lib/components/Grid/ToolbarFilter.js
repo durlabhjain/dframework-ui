@@ -133,7 +133,9 @@ const ToolbarFilter = ({
             : baseLabel;
 
         const fieldLabel = tTranslate(label, tOpts);
-        const common = { label: fieldLabel, size: 'xs', miw: 150 };
+        // Capped as well as floored, so one multi-select holding a long value does not
+        // stretch far past the fields beside it.
+        const common = { label: fieldLabel, size: 'xs', miw: 150, maw: 240 };
         switch (column.type) {
             case 'boolean':
                 return <NativeSelect {...common} value={String(filterValue ?? '')}

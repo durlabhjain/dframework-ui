@@ -125,7 +125,10 @@ export function LayeredChart({ kind = 'bar', series, height, layout, xAxis = [{}
     const axes = horizontal && yAxis[0].data ? xAxis : yAxis;
     const rows = chartRows(series, kind, axes);
     const legend = !hideLegend && rows.some(row => row.item.label);
-    if (emptyLabel && !rows.some(row => row.points.some(Boolean))) return <div role="status">{emptyLabel}</div>;
+    // Centred in the space the chart would have filled, rather than against its top left.
+    if (emptyLabel && !rows.some(row => row.points.some(Boolean))) return <div role="status"
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+            minHeight: height || 200, color: 'var(--mantine-color-dimmed)' }}>{emptyLabel}</div>;
     const top = margin.top ?? 16;
     const left = hideAxes ? 8 : Math.max(margin.left ?? 0, yAxis[0].width ?? (horizontal ? 96 : 48));
     const right = Math.max(left + 1, width - Math.max(margin.right ?? 12, axes.length > 1 ? 48 : 10));
