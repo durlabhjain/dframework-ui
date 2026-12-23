@@ -1,6 +1,8 @@
+import dayjs from 'dayjs';
+import { mapLookupItem, getSelectionSchema } from '../../optional/selection';
 import GridBase from './index';
-import * as yup from 'yup';
-import { Divider } from '@mui/material';
+import { z } from 'zod';
+import { Divider } from '@mantine/core';
 import Form from '../Form/Form';
 import ChildGridTabs from './ChildGridTabs';
 import utils from '../utils';
@@ -53,19 +55,7 @@ const resolveValidationMessage = (rule, params, t) => {
 	return utils.replaceTags(translated, params);
 };
 
-const emptyToNullTransform = (value, originalValue) => {
-	if (originalValue === '' || originalValue === null) return null;
-	return value;
-};
-
 const isValidNumericValue = (value) => value !== undefined && value !== '' && !isNaN(Number(value));
-
-const applyRequired = (config, label, shouldTrim = false, t) => {
-	if (shouldTrim && typeof config.trim === 'function') {
-		return config.trim().required(resolveValidationMessage('required', { label }, t));
-	}
-	return config.required(resolveValidationMessage('required', { label }, t));
-};
 
 const customStyle = {};
 const showRowsSelected = true;
@@ -77,6 +67,8 @@ const defaultValueConfigs = {
 };
 
 class UiModel {
+
+	static mapLookupItem = mapLookupItem;
 
 	static defaultPermissions = {
 		add: true,
@@ -192,25 +184,27 @@ class UiModel {
 		if (typeof validate !== 'string') {
 			return config;
 		}
+		if (validate === 'selection' && (column.type === 'select' || column.type === 'remoteSelect')) {
+			return getSelectionSchema(validationContext);
+		}
 		const compareValidator = regexConfig.compareValidatorRegex.exec(validate);
 		const notEqualValidator = regexConfig.notEqualValidatorRegex.exec(validate);
 		if (compareValidator) {
 			const compareFieldName = compareValidator[1];
 			const compareField = columnByField.get(compareFieldName);
-			return config.oneOf(
-				[yup.ref(compareFieldName)],
-				resolveValidationMessage('mustMatch', { label: formLabel, compareLabel: tTranslate(compareField?.label || compareFieldName, tOpts) }, t)
+			return validationContext.check(
+				resolveValidationMessage('mustMatch', { label: formLabel, compareLabel: tTranslate(compareField?.label || compareFieldName, tOpts) }, t),
+				(value, record) => value === record[compareFieldName]
 			);
 		}
 		if (notEqualValidator) {
 			const [, compareFieldName, compareLabelOverride] = notEqualValidator;
 			const compareLabel = tTranslate(compareLabelOverride || columnByField.get(compareFieldName)?.label || compareFieldName, tOpts);
 			const treatZeroAsEmpty = typeof column.treatZeroAsEmpty === 'boolean' ? column.treatZeroAsEmpty : !!column.lookup;
-			return config.test(
-				'not-equal',
+			return validationContext.check(
 				resolveValidationMessage('notEqual', { label: formLabel, compareLabel }, t),
-				function (value) {
-					const compareValue = this.parent?.[compareFieldName];
+				(value, record) => {
+					const compareValue = record[compareFieldName];
 					const isEmpty = (v) => v === undefined || v === null || v === '' || (treatZeroAsEmpty && (v === 0 || v === '0'));
 					if (isEmpty(value) || isEmpty(compareValue)) return true;
 					return String(value) !== String(compareValue);
@@ -243,6 +237,7 @@ class UiModel {
 		const { columns } = this;
 		const t = tOpts?.t;
 		const validationConfig = {};
+		const rules = [];
 		const columnByField = new Map(columns.flatMap(col => {
 			const entries = [[col.field, col]];
 			if (col.formField) entries.push([col.formField, col]);
@@ -258,113 +253,40 @@ class UiModel {
 				continue;
 			}
 			if (label === null || label === '') continue; // Skip fields that should not be validated in form mode
-			let config;
-			switch (type) {
-				case 'string':
-					config = yup.string().nullable().trim().label(formLabel);
-					if (isValidNumericValue(min)) {
-						config = config.min(Number(min), resolveValidationMessage('minChars', { label: formLabel, min }, t));
-					}
-					if (isValidNumericValue(max)) {
-						config = config.max(Number(max), resolveValidationMessage('maxChars', { label: formLabel, max }, t));
-					}
-					break;
-				case 'boolean':
-					config = yup.bool().nullable().transform(emptyToNullTransform).label(formLabel);
-					break;
-				case 'radio':
-				case 'dayRadio':
-					config = yup.mixed().label(formLabel).nullable();
-					break;
-				case 'date':
-					config = yup.date().nullable().transform(emptyToNullTransform).label(formLabel);
-					break;
-				case 'dateTime':
-					config = yup
-						.date()
-						.nullable()
-						.transform(emptyToNullTransform)
-						.label(formLabel);
-					break;
-				case 'select':
-					config = yup.string().transform((value, originalValue) => {
-						if (originalValue === 0 || originalValue === '0') return '';
-						return value;
-					}).trim().label(formLabel);
-					if (!required) {
-						config = config.nullable();
-					}
-					break;
-				case 'autocomplete':
-					config = yup.string().trim().label(formLabel);
-					if (!required) {
-						config = config.nullable();
-					}
-					break;
-				case 'password':
-					config = yup.string()
-						.label(formLabel)
-						.test("ignore-asterisks", resolveValidationMessage('passwordInvalid', { label: formLabel }, t), (value) => {
-							// Skip further validations if value is exactly "******"
-							if (value === "******") return true;
-							const minlength = Number(min) || 8;
-							const maxlength = Number(max) || 50;
-							const regex = column.regex || regexConfig.password;
-							// Check minimum length, maximum length, and pattern if not "******"
-							return yup.string()
-								.min(minlength, resolveValidationMessage('minChars', { label: formLabel, min: minlength }, t))
-								.max(maxlength, resolveValidationMessage('maxChars', { label: formLabel, max: maxlength }, t))
-								.matches(
-									regex,
-									resolveValidationMessage('passwordPolicy', { label: formLabel }, t)
-								)
-								.isValidSync(value);
-						});
-					break;
-				case 'email':
-					config = yup
-						.string()
-						.trim()
-						.matches(
-							(column.regex || regexConfig.email),
-							resolveValidationMessage('emailInvalid', { label: formLabel }, t)
-						);
-					break;
-				case 'number':
-					config = yup.number().nullable().transform(emptyToNullTransform).label(formLabel);
-					if (isValidNumericValue(min)) {
-						config = config.min(Number(min), resolveValidationMessage('minNumber', { label: formLabel, min }, t));
-					}
-					if (isValidNumericValue(max)) {
-						config = config.max(Number(max), resolveValidationMessage('maxNumber', { label: formLabel, max }, t));
-					}
-					break;
-				case 'fileUpload':
-					config = yup.string().trim().label(formLabel);
-					break;
-				default:
-					config = yup.mixed().nullable().label(formLabel);
-					break;
-			}
-
-			// Apply required/requiredIfNew logic in one place
-			if (required) {
-				if (type === 'string') {
-					config = applyRequired(config, formLabel, true, t);
-				} else if (type === 'radio' || type === 'dayRadio') {
-					config = config.required(resolveValidationMessage('requiredSelectOption', { label: formLabel }, t));
-				} else if (type === 'date' || type === 'dateTime') {
-					config = config.required(resolveValidationMessage('required', { label: formLabel }, t));
-				} else if (type === 'select' || type === 'autocomplete') {
-					config = config.required(resolveValidationMessage('requiredSelect', { label: formLabel }, t));
-				} else if (type === 'number') {
-					config = config.required(resolveValidationMessage('requiredNumber', { label: formLabel }, t));
-				} else {
-					config = applyRequired(config, formLabel, false, t);
-				}
-			}
-			if (requiredIfNew && (!id || id === '')) {
-				config = applyRequired(config, formLabel, type === 'string', t);
+			const message = rule => resolveValidationMessage(rule, { label: formLabel, min, max }, t);
+			const mandatory = required || (requiredIfNew && (!id || id === '0'));
+			const empty = value => value == null || (typeof value === 'string' && !value.trim())
+				|| (Array.isArray(value) && !value.length)
+				|| (type === 'select' && column.treatZeroAsEmpty !== false && (value === 0 || value === '0'));
+			const requiredRule = { radio: 'requiredSelectOption', dayRadio: 'requiredSelectOption',
+				select: 'requiredSelect', autocomplete: 'requiredSelect', number: 'requiredNumber' }[type] || 'required';
+			// Optional so a record without this key is not failed by zod's own untranslated key check.
+			let config = z.unknown().optional().refine(value => !mandatory || !empty(value), message(requiredRule));
+			// zod drops the issues of an absent optional key, so a missing mandatory key is reported with the record rules.
+			if (mandatory) rules.push({ field, message: message(requiredRule), predicate: (_value, record) => field in record });
+			// These types reject a blank value even when the column is not required; only a missing key passes.
+			const absent = value => value === undefined;
+			if (type === 'number' || type === 'string') {
+				const numeric = type === 'number';
+				const size = value => numeric ? Number(value) : String(value).trim().length;
+				if (numeric) config = config.refine(value => empty(value) || Number.isFinite(size(value)), message('requiredNumber'));
+				if (isValidNumericValue(min)) config = config.refine(value => (numeric ? empty(value) : value == null) || size(value) >= Number(min), message(numeric ? 'minNumber' : 'minChars'));
+				if (isValidNumericValue(max)) config = config.refine(value => empty(value) || size(value) <= Number(max), message(numeric ? 'maxNumber' : 'maxChars'));
+			} else if (type === 'date' || type === 'dateTime') {
+				config = config.refine(value => empty(value) || dayjs(value).isValid(), message('required'));
+			} else if (type === 'password') {
+				// '******' is the placeholder for a saved password that was not changed.
+				config = config.refine(value => absent(value) || value === '******' ||
+					(typeof value === 'string' && value.length >= (Number(min) || 8) && value.length <= (Number(max) || 50)
+						&& (column.regex || regexConfig.password).test(value)), message('passwordInvalid'));
+			} else if (type === 'email') {
+				config = config.refine(value => absent(value) || (value !== null && (column.regex || regexConfig.email).test(String(value).trim())), message('emailInvalid'));
+			} else if (type === 'fileUpload') {
+				config = config.refine(value => value !== null, message('required'));
+			} else if (type === 'boolean') {
+				config = config.refine(value => empty(value) || /^(true|false|0|1)$/i.test(String(value)), message('required'));
+			} else if (type === 'select' && !column.multiSelect) {
+				config = config.transform(value => value == null ? value : String(value).trim());
 			}
 			config = this.applyColumnValidation(config, {
 				column,
@@ -375,13 +297,23 @@ class UiModel {
 				t,
 				tOpts,
 				tTranslate,
-				yup
+				z,
+				check(message, predicate) {
+					rules.push({ field, message, predicate });
+					return config;
+				}
 			});
 
 			validationConfig[field] = config;
 		}
 
-		return yup.object({ ...validationConfig, ...this.validationSchema });
+		return z.looseObject({ ...validationConfig, ...this.validationSchema }).superRefine((record, context) => {
+			for (const { field, message, predicate } of rules) {
+				if (Object.hasOwn(this.validationSchema ?? {}, field)) continue;
+				const result = predicate(record[field], record);
+				if (result !== true) context.addIssue({ code: 'custom', path: [field], message: typeof result === 'string' ? result : message });
+			}
+		});
 	}
 
 	Form = ({ ...props }) => {
@@ -394,7 +326,7 @@ class UiModel {
 	ChildGrid = (props) => {
 		return <>
 			<GridBase model={this} {...props} customStyle={customStyle} showRowsSelected={showRowsSelected} />
-			<Divider orientation='horizontal' sx={{ mt: 2 }} />
+			<Divider mt="md" />
 		</>;
 	};
 

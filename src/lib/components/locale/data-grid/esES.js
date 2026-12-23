@@ -1,0 +1,10 @@
+export const esESGrid = {
+    Jumptopage: 'Saltar a la página',
+    Go: 'Ir',
+    InthisspacewewillsoonbringyouadashboardofmainoverviewKPIsforeasyaccess: 'En este espacio pronto le ofreceremos un panel con los principales KPI generales para un fácil acceso.',
+    Pages: 'paginas',
+    pagination: {
+        labelRowsPerPage: 'Filas por página',
+    }
+};
+export default esESGrid;

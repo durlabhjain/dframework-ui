@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { getGridNumericOperators } from '@mui/x-data-grid-premium';
+import { getGridNumericOperators } from '../src/lib/components/Grid/gridOperators';
 import Grid from '../src/lib/components/Grid/index.js';
 import { toIntegerFilterValue } from '../src/lib/components/Grid/integerFilterValue.js';
 
@@ -27,12 +27,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 // Avoid loading the entire icon catalog through the export menu's barrel import.
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const model = {
     title: 'Items', api: '/items', readOnly: true,
@@ -41,7 +36,7 @@ const model = {
         { field: 'Price', label: 'Price', type: 'number', precision: 2 }
     ],
     permissions: { add: false, edit: false, delete: false },
-    updatePageTitle: false, showHeaderFilters: false
+    updatePageTitle: false, showHeaderFilters: true
 };
 
 beforeEach(() => {
@@ -56,12 +51,35 @@ async function mount(modelOverrides = {}) {
     await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
     return { ...view, apiRef };
 }
-const filterValue = (apiRef) => apiRef.current.state.filter.filterModel.items[0].value;
+const filterValue = (apiRef) => apiRef.current.state.filter.filterModel.items[0]?.value;
 async function openFilter({ apiRef, operator }) {
     await act(async () => { apiRef.current.upsertFilterItem({ id: 'probe', field: 'Size', operator, value: undefined }); });
-    await act(async () => { apiRef.current.showFilterPanel(); });
 }
-const valueInput = () => document.querySelector('.MuiDataGrid-filterForm input[type="number"]');
+const valueInput = () => document.querySelector('thead input[aria-label="Size"]');
+// A list of values belongs to the filter panel: the column's own box in the header row carries a
+// single value under its default operator, and never a list.
+const openPanel = async () => {
+    fireEvent.click([...document.querySelectorAll('button')]
+        .find(button => /Filters/.test(button.textContent) && button.getAttribute('aria-expanded') !== null));
+    return waitFor(() => {
+        const panel = document.querySelector('.df-grid-dialog');
+        if (!panel) throw new Error('filter panel did not open');
+        return panel;
+    });
+};
+const listInput = async panel => {
+    fireEvent.change(panel.querySelectorAll('select')[1], { target: { value: 'isAnyOf' } });
+    return waitFor(() => {
+        const input = panel.querySelector('input[aria-label="Size"]');
+        if (!input) throw new Error('list input did not render');
+        return input;
+    });
+};
+const addValue = (input, text) => {
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+};
+const applyPanel = panel => fireEvent.click([...panel.querySelectorAll('button')].find(button => button.textContent === 'Apply'));
 
 describe('toIntegerFilterValue', () => {
     it('drops the fraction and keeps the whole number', () => {
@@ -132,16 +150,33 @@ describe('a precision: 0 column', () => {
         await waitFor(() => expect(valueInput().value).toBe('2'));
         fireEvent.change(valueInput(), { target: { value: '2.9' } });
         await waitFor(() => expect(valueInput().value).toBe('2'));
-        expect(filterValue(apiRef)).toBe(2);
+        // The box shows the whole number at once; the filter follows after the debounce.
+        await waitFor(() => expect(filterValue(apiRef)).toBe(2));
     });
 
     it('truncates negative fractions in header filters', async () => {
         const { apiRef } = await mount({ showHeaderFilters: true });
-        const input = document.querySelector('.MuiDataGrid-headerFilterRow input[type="number"]');
+        const input = document.querySelector('thead input[type="number"]');
         expect(input).not.toBeNull();
         fireEvent.change(input, { target: { value: '-4.9' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(-4));
         await waitFor(() => expect(input.value).toBe('-4'));
+    });
+
+    // A number box draws no clear cross of its own and the grid hides its spinner, so the cross is
+    // rendered beside it. It stays a number box: a search box holds the exact string it is handed
+    // and so threw away half-typed numbers as they were parsed.
+    it('clears a number header filter from the cross beside the box', async () => {
+        const { apiRef } = await mount({ showHeaderFilters: true });
+        const input = document.querySelector('thead input[type="number"]');
+        expect(document.querySelector('thead .df-grid-number-filter .df-grid-filter-clear')).toBeNull();
+        fireEvent.change(input, { target: { value: '4' } });
+        await waitFor(() => expect(filterValue(apiRef)).toBe(4));
+        const clear = document.querySelector('thead .df-grid-number-filter .df-grid-filter-clear');
+        expect(clear).not.toBeNull();
+        fireEvent.click(clear);
+        await waitFor(() => expect(filterValue(apiRef)).toBeUndefined());
+        expect(document.querySelector('thead input[type="number"]').value).toBe('');
     });
 
     it('wraps every value-taking operator and leaves the valueless ones alone', async () => {
@@ -160,19 +195,18 @@ describe('a precision: 0 column', () => {
         expect(operators.find(op => op.value === 'isAnyOf').InputComponent).not.toBe(singleValueInput);
     });
 
-    it('survives a switch from a single-value operator to isAnyOf with a value already set', async () => {
+    it('switches a populated single-value filter to a list', async () => {
         const { apiRef } = await mount();
         await openFilter({ apiRef, operator: '=' });
         fireEvent.change(valueInput(), { target: { value: '2' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(2));
-
-        fireEvent.mouseDown(document.querySelector('.MuiDataGrid-filterFormOperatorInput [role="combobox"]'));
-        fireEvent.click([...document.querySelectorAll('li[role="option"]')].find(option => /any of/i.test(option.textContent)));
-
-        // A leftover 2 would be read as a list by the isAnyOf input and throw; MUI clears it because the
-        // two operators carry different InputComponents
-        await waitFor(() => expect(filterValue(apiRef)).toBeUndefined());
-        expect(valueInput()).not.toBeNull();
+        const panel = await openPanel();
+        const input = await listInput(panel);
+        addValue(input, '3');
+        applyPanel(panel);
+        await waitFor(() => expect(filterValue(apiRef)).toEqual([3]));
+        // The header box carries no list: it reads as the column's default operator, empty.
+        expect(valueInput().value).toBe('');
     });
 
     it('keeps one input identity across re-renders so typing is never interrupted', async () => {
@@ -185,25 +219,22 @@ describe('a precision: 0 column', () => {
 
     it('turns a fraction typed into isAnyOf into its whole number', async () => {
         const { apiRef } = await mount();
-        await openFilter({ apiRef, operator: 'isAnyOf' });
-        const input = valueInput();
+        const panel = await openPanel();
+        const input = await listInput(panel);
+        const current = () => document.querySelector('.df-grid-dialog input[aria-label="Size"]');
 
-        fireEvent.change(input, { target: { value: '2.5' } });
-        fireEvent.keyDown(input, { key: 'Enter' });
-        await waitFor(() => expect(filterValue(apiRef)).toEqual([2]));
-
-        fireEvent.change(input, { target: { value: '3' } });
-        fireEvent.keyDown(input, { key: 'Enter' });
+        addValue(input, '2.5');
+        addValue(current(), '3');
+        applyPanel(document.querySelector('.df-grid-dialog'));
         await waitFor(() => expect(filterValue(apiRef)).toEqual([2, 3]));
     });
 
     it('shows the whole number back in the chip it created', async () => {
-        const { apiRef } = await mount();
-        await openFilter({ apiRef, operator: 'isAnyOf' });
-        const input = valueInput();
-        fireEvent.change(input, { target: { value: '2.5' } });
-        fireEvent.keyDown(input, { key: 'Enter' });
-        await waitFor(() => expect([...document.querySelectorAll('.MuiDataGrid-filterForm .MuiChip-label')].map(chip => chip.textContent)).toEqual(['2']));
+        await mount();
+        const panel = await openPanel();
+        const input = await listInput(panel);
+        addValue(input, '2.5');
+        await waitFor(() => expect(input.parentElement.querySelector('button').textContent).toBe('2'));
     });
 
     it('turns a fraction typed into a single-value operator into its whole number, in the box too', async () => {
@@ -233,16 +264,16 @@ describe('a precision: 0 column', () => {
 describe('a column with a fractional precision', () => {
     it('is left on the stock inputs', async () => {
         const { apiRef } = await mount();
-        const operators = apiRef.current.getColumn('Price').filterOperators;
+        const operators = apiRef.current.getColumn('Price').filterOperators ?? getGridNumericOperators();
         expect(operators.some(op => op.InputComponent?.displayName === 'IntegerFilterInput')).toBe(false);
     });
 
     it('still accepts a fraction', async () => {
         const { apiRef } = await mount();
         await act(async () => { apiRef.current.upsertFilterItem({ id: 'probe', field: 'Price', operator: '=', value: undefined }); });
-        await act(async () => { apiRef.current.showFilterPanel(); });
-        const input = valueInput();
+        const input = document.querySelector('thead input[aria-label="Price"]');
         fireEvent.change(input, { target: { value: '2.5' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(2.5));
     });
 });
+

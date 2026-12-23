@@ -1,45 +1,7 @@
-import Button from '@mui/material/Button';
-import {
-    Toolbar,
-    ColumnsPanelTrigger,
-    FilterPanelTrigger
-} from '@mui/x-data-grid-premium';
-import AddIcon from '@mui/icons-material/Add';
-import RemoveIcon from '@mui/icons-material/Remove';
-import Typography from '@mui/material/Typography';
-import { Badge, Box } from "@mui/material";
-import FilterListOffIcon from '@mui/icons-material/FilterListOff';
-import ViewColumnIcon from '@mui/icons-material/ViewColumn';
-import FilterListIcon from '@mui/icons-material/FilterList';
-import { styled } from '@mui/material/styles';
+import { Button, Text } from '@mantine/core';
+import { IconPlus as AddIcon, IconMinus as RemoveIcon } from '@tabler/icons-react';
 import GridPreferences from './GridPreference';
 import ToolbarFilter from './ToolbarFilter';
-import { CustomExportButton } from './helper';
-
-const ButtonWithMargin = styled(Button)({
-    margin: '6px'
-});
-
-const GridToolBar = styled(Toolbar)({
-    display: 'flex',
-    alignItems: 'center',
-    gap: '1.5rem',
-    flexWrap: 'nowrap',
-    whiteSpace: 'nowrap',
-    minHeight: 'auto',
-    borderBottom: 'none'
-});
-
-const hasNonEmptyValue = (value) =>
-    value !== null &&
-    value !== undefined &&
-    value !== '' &&
-    !(Array.isArray(value) && value.length === 0);
-
-const filterValidItems = (items = []) =>
-    items.filter((item) =>
-        ['isEmpty', 'isNotEmpty'].includes(item.operator) || hasNonEmptyValue(item.value)
-    );
 
 const CustomToolbar = function (props) {
     const {
@@ -62,9 +24,6 @@ const CustomToolbar = function (props) {
         onAssign,
         assigned,
         onUnassign,
-        effectivePermissions,
-        clearFilters,
-        handleExport,
         preferenceKey,
         apiRef,
         tTranslate,
@@ -75,13 +34,10 @@ const CustomToolbar = function (props) {
         onResetToDefault,
         toolbarItems,
         gridColumns,
-        customExportOptions,
-        isStaticDataMode
     } = props;
 
     const addText = model.customAddText || (model.title ? `Add ${model.title}` : 'Add');
 
-    const activeFilterCount = filterValidItems(filterModel?.items || []).length || 0;
     // Get columns that should have toolbar filters
     const toolbarFilterColumns = gridColumns?.filter(col => col.toolbarFilter) || [];
     const lookupData = data?.lookups || {};
@@ -89,7 +45,10 @@ const CustomToolbar = function (props) {
 
     return (
         <>
+            {/* The record actions sit opposite the grid's own controls in one bar, so they take the
+                same corner. Mantine's default radius is smaller than the one those controls use. */}
             <div
+                data-grid-actions=""
                 style={{
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -97,66 +56,31 @@ const CustomToolbar = function (props) {
                 }}
             >
                 <div>
-                    {model.gridSubTitle && <Typography variant="h6" component="h3" textAlign="center" sx={{ ml: 1 }}> {tTranslate(model.gridSubTitle, tOpts)}</Typography>}
-                    {currentPreference && model.showPreferenceInHeader && <Typography className="preference-name-text" variant="h6" component="h6" textAlign="center" sx={{ ml: 1 }} >{tTranslate('Applied Preference', tOpts)}: {currentPreference}</Typography>}
-                    {(isReadOnly || (!canAdd && !forAssignment)) && <Typography variant="h6" component="h3" textAlign="center" sx={{ ml: 1 }} > {!canAdd || isReadOnly ? "" : model.title}</Typography>}
-                    {!forAssignment && canAdd && !isReadOnly && <ButtonWithMargin startIcon={!showAddIcon ? null : <AddIcon />} onClick={onAdd} size="medium" variant="contained" >{tTranslate(addText, tOpts)}</ButtonWithMargin>}
+                    {model.gridSubTitle && <Text fw={500} component="h3" ta="center" ml={8}> {tTranslate(model.gridSubTitle, tOpts)}</Text>}
+                    {currentPreference && model.showPreferenceInHeader && <Text className="preference-name-text" fw={500} component="h6" ta="center" ml={8} >{tTranslate('Applied Preference', tOpts)}: {currentPreference}</Text>}
+                    {(isReadOnly || (!canAdd && !forAssignment)) && <Text fw={500} component="h3" ta="center" ml={8} > {!canAdd || isReadOnly ? "" : model.title}</Text>}
+                    {!forAssignment && canAdd && !isReadOnly && <Button m={6} leftSection={!showAddIcon ? null : <AddIcon size={16} />} onClick={onAdd} size="sm" variant="filled" >{tTranslate(addText, tOpts)}</Button>}
                     {Boolean(props.headerActions) && props.headerActions}
                     {(selectionApi.length && records.length) ? (
-                        <ButtonWithMargin
+                        <Button m={6}
                             onClick={selectAll}
-                            size="medium"
-                            variant="contained"
+                            size="sm"
+                            variant="filled"
                         >
                             {rowSelectionModel.ids.size === records.length ? tTranslate("Deselect All", tOpts) : tTranslate("Select All", tOpts)}
-                        </ButtonWithMargin>) :
+                        </Button>) :
                         <></>
                     }
-                    {available && <ButtonWithMargin disabled={!canAdd || isReadOnly} startIcon={!showAddIcon ? null : <AddIcon />} onClick={onAssign} size="medium" variant="contained"  >{tTranslate("Assign", tOpts)}</ButtonWithMargin>}
-                    {assigned && <ButtonWithMargin disabled={!canDelete || isReadOnly} startIcon={!showAddIcon ? null : <RemoveIcon />} onClick={onUnassign} size="medium" variant="contained"  >{tTranslate("Remove", tOpts)}</ButtonWithMargin>}
+                    {available && <Button m={6} disabled={!canAdd || isReadOnly} leftSection={!showAddIcon ? null : <AddIcon size={16} />} onClick={onAssign} size="sm" variant="filled"  >{tTranslate("Assign", tOpts)}</Button>}
+                    {assigned && <Button m={6} disabled={!canDelete || isReadOnly} leftSection={!showAddIcon ? null : <RemoveIcon size={16} />} onClick={onUnassign} size="sm" variant="filled"  >{tTranslate("Remove", tOpts)}</Button>}
                 </div>
-                <GridToolBar>
-                    {effectivePermissions.showColumnsOrder && (
-                        <ColumnsPanelTrigger
-                            render={(triggerProps) => (
-                                <Button
-                                    {...triggerProps}
-                                    startIcon={<ViewColumnIcon />}
-                                    size="small"
-                                    variant="text"
-                                >
-                                    {tTranslate("COLUMNS", tOpts)}
-                                </Button>
-                            )}
-                        />
-                    )}
-                    {effectivePermissions.filter && (<>
-                        <FilterPanelTrigger
-                            render={(triggerProps) => (
-                                <Button
-                                    {...triggerProps}
-                                    startIcon={
-                                        <Badge badgeContent={activeFilterCount} color="primary">
-                                            <FilterListIcon />
-                                        </Badge>
-                                    }
-                                    size="small"
-                                    variant="text"
-                                >
-                                    {tTranslate("FILTERS", tOpts)}
-                                </Button>
-                            )}
-                        />
-                        <Button startIcon={<FilterListOffIcon />} onClick={clearFilters} size="small">{tTranslate("CLEAR FILTER", tOpts)}</Button>
-                    </>)}
-
-                    {effectivePermissions.export && (
-                        <CustomExportButton handleExport={handleExport} showPivotExportBtn={model.pivotApi} exportFormats={model.exportFormats || {}} customExportOptions={customExportOptions} tTranslate={tTranslate} tOpts={tOpts} isStaticDataMode={isStaticDataMode} />
-                    )}
+                <div data-grid-toolbar="" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                    {props.renderGridControls()}
                     {toolbarItems}
                     {preferenceKey &&
                         <GridPreferences
                             key={preferenceKey}
+                            renderer={props.preferenceRenderer}
                             gridRef={apiRef}
                             preferenceKey={preferenceKey}
                             onPreferenceChange={onPreferenceChange}
@@ -169,9 +93,9 @@ const CustomToolbar = function (props) {
                             tOpts={tOpts}
                         />
                     }
-                </GridToolBar>
+                </div>
             </div >
-            <Box sx={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
+            <div data-grid-toolbar="" style={{ display: 'flex', justifyContent: 'flex-start', padding: toolbarFilterColumns.length > 0 ? '0 10px 0 10px' : 0 }}>
                 {toolbarFilterColumns.length > 0 && (
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         {toolbarFilterColumns.map((column) => (
@@ -187,7 +111,7 @@ const CustomToolbar = function (props) {
                         ))}
                     </div>
                 )}
-            </Box>
+            </div>
           </>  
     );
 };

@@ -26,12 +26,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 // Avoid loading the entire icon catalog through the export menu's barrel import.
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const MILLIVOLTS_TO_VOLTS = 1 / 1000;
 // The column renders its own unit, as the battery model does; the grid only carries the multiplier

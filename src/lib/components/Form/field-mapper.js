@@ -1,27 +1,20 @@
+import { Box, Grid, Button, Text } from '@mantine/core';
+import { IconCheck as CheckIcon } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import * as React from 'react';
 import { use } from 'react';
-import Box from '@mui/material/Box';
 import BooleanField from './fields/boolean';
 import StringField from './fields/string';
 import NumberField from './fields/number';
-import PasswordField from './fields/password';
 import DateField from './fields/date';
 import DateTimeField from './fields/dateTime';
 import TimeField from './fields/time';
 import SelectField from './fields/select';
 import GridTransfer from './fields/grid-transfer';
-import Grid from '@mui/material/Grid';
 import RadioField from './fields/radio';
 import AutocompleteField from './fields/autocomplete';
-import Stepper from '@mui/material/Stepper';
-import Step from '@mui/material/Step';
-import StepLabel from '@mui/material/StepLabel';
-import Button from '@mui/material/Button';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import DaySelection from './fields/dayRadio';
-import { Typography } from '@mui/material';
 import { ActiveStepContext } from './context';
-import styled from '@emotion/styled';
 import ChipInput from './fields/chipInput';
 import TreeCheckbox from './fields/treeCheckBox';
 import FileUpload from './fields/fileUpload';
@@ -42,7 +35,7 @@ const fieldMappers = {
     "select": SelectField,
     "string": StringField,
     "number": NumberField,
-    "password": PasswordField,
+    "password": StringField,
     "date": DateField,
     "dateTime": DateTimeField,
     "time": TimeField,
@@ -69,11 +62,43 @@ const stepLabelFontSize = { compact: '14px', default: '20px' };
 // Approximate rendered height of one label-and-input row, measured on a long grouped form.
 const rowHeight = 65;
 
-const ImportantSpan = styled('span')({
-  color: 'red !important',
-});
+const ImportantSpan = ({ children }) => <span style={{ color: "var(--mantine-color-red-7)" }}>{children}</span>;
 
-const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
+// A step's marker: a filled disc carrying the step number, a tick once the step is behind the
+// reader. A bare number read as body text rather than as a position in a sequence.
+const stepMarkerSize = 26;
+const StepMarker = ({ index, current, done }) => (
+    <Box component="span" aria-hidden="true" style={{
+        width: stepMarkerSize, height: stepMarkerSize, borderRadius: '50%', flexShrink: 0,
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 'var(--mantine-font-size-sm)', fontWeight: 700, lineHeight: 1,
+        background: current || done ? 'var(--df-primary)' : 'var(--mantine-color-gray-5)',
+        color: 'var(--mantine-color-white)'
+    }}>
+        {done ? <CheckIcon size={16} stroke={3} /> : index + 1}
+    </Box>
+);
+
+// The rule tying each marker to the one before it, so the row reads as a sequence of steps rather
+// than as separate discs. It is drawn inside the step it leads into and spans the space behind it:
+// over the marker in a compact step, whose label sits underneath, and across the whole gap to the
+// previous step's title in a row, where a fixed-length dash left most of that gap empty.
+const stepGap = 16;
+const StepConnector = ({ compact, done }) => (
+    <Box component="span" aria-hidden="true" style={{
+        height: 2, borderRadius: 2,
+        ...(compact
+            ? {
+                position: 'absolute', top: stepMarkerSize / 2 - 1,
+                left: `calc(-50% - ${stepGap - stepMarkerSize / 2}px)`,
+                width: `calc(100% + ${stepGap - stepMarkerSize}px)`
+            }
+            : { flex: '1 1 auto', minWidth: stepGap }),
+        background: done ? 'var(--df-primary)' : 'var(--mantine-color-gray-4)'
+    }} />
+);
+
+const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups, fieldConfigs, mode, handleSubmit, canSubmit, compact = false }) => {
     const [skipped, setSkipped] = React.useState(new Set());
     const { tOpts, tTranslate } = useModelTranslation(model);
 
@@ -83,7 +108,7 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
     for (let index = 0, len = model.columns.length; index < len; index++) {
         const { field, skip } = model.columns[index];
         if (skip) {
-            skipSteps[skip.step] = formik.values[field];
+            skipSteps[skip.step] = form.values[field];
         }
     }
 
@@ -109,9 +134,9 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
         // Next validates the step being left; Finish defers to handleSubmit, which validates all steps.
         if (!isFinish && canSubmit) {
             const stepFields = tabColumns[activeStep].items.map(({ field }) => field);
-            const errors = await formik.validateForm();
+            const errors = await form.validateForm();
             if (stepFields.some((field) => errors[field])) {
-                formik.setTouched({ ...formik.touched, ...Object.fromEntries(stepFields.map((field) => [field, true])) }, false);
+                form.setTouched({ ...form.touched, ...Object.fromEntries(stepFields.map((field) => [field, true])) }, false);
                 return;
             }
         }
@@ -119,7 +144,8 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
         setSkipped((prevSkipped) => new Set(prevSkipped).add(activeStep));
 
         if (isFinish) {
-            if (canSubmit) handleSubmit();
+            // Finish ends the form, so it saves and returns to the list.
+            if (canSubmit) handleSubmit(null, { close: true });
         } else {
             setActiveStep(nextStep);
         }
@@ -141,33 +167,33 @@ const RenderSteps = ({ tabColumns, model, formik, data, onChange, combos, lookup
     const currentStep = tabColumns[activeStep];
     return (
         <>
-            <Stepper
-                activeStep={activeStep}
-                alternativeLabel={compact}
-                sx={compact ? { marginBottom: '20px', overflowX: 'auto', pb: 1 } : { marginBottom: '20px' }}
-            >
-                {tabColumns.map(({ title, key }, index) => {
-                    return (
-                        <Step key={key} completed={isStepSkipped(index)}>
-                            <StepLabel>
-                                <Typography sx={{ fontSize: compact ? stepLabelFontSize.compact : stepLabelFontSize.default }}>{tTranslate(title, tOpts)}</Typography>
-                            </StepLabel>
-                        </Step>
-                    );
-                })}
-            </Stepper>
+            <ol data-compact={compact || undefined} style={{ display: 'flex', overflowX: 'auto', gap: stepGap, padding: 0, marginBottom: 20 }}>
+                {tabColumns.map(({ title, key }, index) => (
+                    <li key={key} aria-current={index === activeStep ? 'step' : undefined}
+                        style={{
+                            display: 'flex', flexDirection: compact ? 'column' : 'row', alignItems: 'center', gap: 6, position: 'relative',
+                            // A row's first step is as wide as its title; the rest share the space, and each one's
+                            // share is taken up by the rule running into it.
+                            flex: compact || index > 0 ? 1 : '0 0 auto'
+                        }}>
+                        {index > 0 && <StepConnector compact={compact} done={index <= activeStep} />}
+                        <StepMarker index={index} current={index === activeStep} done={index !== activeStep && (index < activeStep || isStepSkipped(index))} />
+                        <Text component="span" fz={compact ? stepLabelFontSize.compact : stepLabelFontSize.default}>{tTranslate(title, tOpts)}</Text>
+                    </li>
+                ))}
+            </ol>
             <React.Fragment>
-                <RenderColumns formElements={currentStep.items} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
-                <Box sx={{ display: 'flex', flexDirection: 'row', pt: 2, mr: 2 }}>
-                    {activeStep !== 0 ? <Button color="inherit" disabled={formik.isValidating} onClick={handleBack} variant="contained" sx={{ mr: 2 }}>{tTranslate('Back', tOpts)}</Button> : null}
-                    <Button onClick={handleNext} variant="contained" disabled={formik.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
+                <RenderColumns formElements={currentStep.items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
+                <Box style={{ display: 'flex', flexDirection: 'row', paddingTop: 16, marginRight: 16 }}>
+                    {activeStep !== 0 ? <Button color="gray" disabled={form.isValidating} onClick={handleBack} variant="filled" mr={16}>{tTranslate('Back', tOpts)}</Button> : null}
+                    <Button onClick={handleNext} variant="filled" disabled={form.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
                 </Box>
             </React.Fragment>
         </>
     );
 };
 
-const RenderGroups = ({ tabColumns, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
+const RenderGroups = ({ tabColumns, model, form, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
     const { tOpts, tTranslate } = useModelTranslation(model);
     if (!tabColumns?.length) {
         return null;
@@ -177,41 +203,41 @@ const RenderGroups = ({ tabColumns, model, formik, data, onChange, combos, looku
             {tabColumns.map(({ key, title, items }, index) => (
                 <Box
                     key={key}
-                    sx={{
+                    style={{
                         position: 'relative',
                         border: '1px solid',
-                        borderColor: 'divider',
-                        borderRadius: 2,
-                        px: 3,
-                        pt: 3,
-                        pb: 2,
-                        mt: index === 0 ? 0 : sectionMarginTop,
+                        borderColor: 'var(--mantine-color-default-border)',
+                        borderRadius: 'var(--mantine-radius-md)',
+                        paddingInline: 24,
+                        paddingTop: 24,
+                        paddingBottom: 16,
+                        marginTop: index === 0 ? 0 : sectionMarginTop,
                     }}
                 >
-                    <Typography
+                    <Text
                         component="h3"
-                        variant="h6"
-                        sx={{
+                        fw={600}
+                        style={{
                             position: 'absolute',
                             top: '-0.75em',
                             left: 16,
-                            fontSize: '18px',
+                            fontSize: 'var(--mantine-font-size-lg)',
                             fontWeight: 'bold',
                             lineHeight: 1.5,
-                            bgcolor: 'background.paper',
-                            px: '6px',
+                            backgroundColor: 'var(--mantine-color-body)',
+                            paddingInline: '6px',
                         }}
                     >
                         {tTranslate(title, tOpts)}
-                    </Typography>
-                    <RenderColumns isAdd={isAdd} formElements={items} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
+                    </Text>
+                    <RenderColumns isAdd={isAdd} formElements={items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
                 </Box>
             ))}
         </>
     );
 };
 
-const RenderColumns = ({ formElements, model, formik, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
+const RenderColumns = ({ formElements, model, form, data, onChange, combos, lookups, fieldConfigs, mode, isAdd }) => {
     const { tOpts, tTranslate } = useModelTranslation(model);
     if (!formElements?.length) {
         return null;
@@ -224,33 +250,37 @@ const RenderColumns = ({ formElements, model, formik, data, onChange, combos, lo
                     const fieldConfig = fieldConfigs?.[field] ?? {};
                     const resolvedColumn = {
                         ...column,
-                        readOnly: Boolean((typeof column.readOnly === 'function' ? column.readOnly({ formik }) : column.readOnly) || fieldConfig.readOnly)
+                        // One argument serves every documented call shape: it is the form itself
+                        // (values, errors, ...) and also carries { form, formik, isAdd }.
+                        disabled: typeof column.disabled === 'function' ? column.disabled({ ...form, form, formik: form, isAdd }) : column.disabled,
+                        accessibleLabel: tTranslate(fieldConfig.label ?? (column.label || field), tOpts),
+                        readOnly: Boolean((typeof column.readOnly === 'function' ? column.readOnly({ form }) : column.readOnly) || fieldConfig.readOnly)
                     };
                     // fieldConfig.hidden: dynamically hide this field (e.g. via model.applyFieldConfig)
                     if (fieldConfig.hidden) return null;
                     // fieldConfig.label: runtime label override (e.g. rename based on record data)
                     const displayLabel = fieldConfig.label ?? (column.label || field);
-                    const value = formik.values[field];
-                    // column.externalIcon: ({ formik, value }) => JSX | null — lets a column render
+                    const value = form.values[field];
+                    // column.externalIcon: ({ form, value }) => JSX | null — lets a column render
                     // a self-contained widget (icon, click handling, any dialog state it needs) next
                     // to its input, e.g. a preview icon that opens a read-only viewer on click.
-                    const externalIcon = typeof column.externalIcon === 'function' ? column.externalIcon({ formik, value }) : null;
+                    const externalIcon = typeof column.externalIcon === 'function' ? column.externalIcon({ form, value }) : null;
                     return (
-                        <Grid container spacing={2} key={key} sx={{ marginTop: "1rem", marginBottom: "1rem" }} alignItems={isGridComponent ? "flex-start" : "center"}>
+                        <Grid gap={16} key={key} style={{ marginTop: "1rem", marginBottom: "1rem" }} align={isGridComponent ? "flex-start" : "center"}>
                             {column?.showLabel !== false ?
-                                <Grid size={{ xs: 12, sm: 3 }} sx={gridContainerStyle}>
-                                    <Typography sx={{ fontSize: "16px", fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Typography>
-                                </Grid>
+                                <Grid.Col span={{ base: 12, xs: 3 }} style={gridContainerStyle}>
+                                    <Text style={{ fontSize: 'var(--mantine-font-size-md)', fontWeight: "bold" }} className="form-label">{tTranslate(displayLabel, tOpts)}: {column.required && <ImportantSpan>*</ImportantSpan>}</Text>
+                                </Grid.Col>
                                 : null
                             }
-                            <Grid size={{ xs: 12, sm: isGridComponent ? 12 : 9 }} sx={gridContainerStyle}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                                        <Component isAdd={isAdd} model={model} fieldConfigs={fieldConfig} mode={mode} column={resolvedColumn} field={field} label={label} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} tTranslate={tTranslate} tOpts={tOpts} {...otherProps} />
+                            <Grid.Col span={{ base: 12, xs: isGridComponent ? 12 : 9 }} style={gridContainerStyle}>
+                                <Box style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                                    <Box style={{ flex: 1, minWidth: 0 }}>
+                                        <Component isAdd={isAdd} model={model} fieldConfigs={fieldConfig} mode={mode} column={resolvedColumn} field={field} label={label} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} tTranslate={tTranslate} tOpts={tOpts} {...otherProps} />
                                     </Box>
                                     {externalIcon}
                                 </Box>
-                            </Grid>
+                            </Grid.Col>
                         </Grid >
                     );
                 })
@@ -292,7 +322,7 @@ const getFormConfig = function ({ columns, tabs = {}, id, searchParams, readOnly
     return { formElements, tabColumns: tabsData };
 };
 
-const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
+const FormLayout = ({ model, form, data, combos, onChange, lookups, id: displayId, fieldConfigs, mode, handleSubmit, readOnly = false, canSubmit = !readOnly }) => {
     const isAdd = utils.emptyIdValues.includes(displayId);
     const { autoStep = false } = model.formConfig || {};
     const { formElements, tabColumns, showTabs, showGrouped } = React.useMemo(() => {
@@ -310,16 +340,16 @@ const FormLayout = ({ model, formik, data, combos, onChange, lookups, id: displa
     // With autoStep, a grouped form taller than the screen is stepped, so the user moves between
     // sections instead of scrolling the whole thing. Off by default: grouped forms stay stacked.
     const estimatedHeight = Math.max(1, (formElements.length + tabColumns.reduce((rows, { items }) => rows + items.length, 0)) * rowHeight);
-    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`, { noSsr: true });
+    const tallerThanScreen = useMediaQuery(`(max-height: ${estimatedHeight}px)`, undefined, { getInitialValueInEffect: false });
     const stepGroups = showGrouped && autoStep && tallerThanScreen && tabColumns.length >= minimumStepperSections;
     const renderSteps = showTabs || stepGroups;
     const renderGroups = showGrouped && !stepGroups;
     return (
         <div>
-            <RenderColumns isAdd={isAdd} formElements={formElements} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
+            <RenderColumns isAdd={isAdd} formElements={formElements} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
             <div style={{ marginTop: renderSteps ? sectionMarginTop : 0 }}>
-                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} compact={stepGroups} />}
-                {renderGroups && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} formik={formik} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
+                {renderSteps && <RenderSteps tabColumns={tabColumns} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} handleSubmit={handleSubmit} canSubmit={canSubmit} compact={stepGroups} />}
+                {renderGroups && <RenderGroups isAdd={isAdd} tabColumns={tabColumns} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />}
             </div>
         </div>
     );

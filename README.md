@@ -37,7 +37,7 @@ After that rescan, verify both runtime peers and development tooling are invento
 
 ## Current capabilities and remaining work
 
-The Grid already supports cancellation of superseded requests, debounced filtering, lazy remote lookups, saved layouts/preferences and column order, list-state restoration, CSV/Excel export, and client/server grouping. Form support includes model-derived Yup validation, custom validation, conditional fields, dependent lookups, and permission-aware mutations. The package ships source maps and assets; tests cover permissions, preferences, nested tabs, split sizing, and resize cleanup.
+The Grid already supports cancellation of superseded requests, debounced filtering, lazy remote lookups, saved layouts/preferences and column order, list-state restoration, server-side CSV/Excel export, and client/server grouping. Form support includes model-derived Zod validation, custom validation, conditional fields, dependent lookups, and permission-aware mutations. The package ships source maps and assets; tests cover permissions, preferences, nested tabs, split sizing, and resize cleanup.
 
 Passkey (WebAuthn) browser helpers are exported for the framework `ExtJSHelper` passkey endpoints: `isPasskeySupported`, `getPasskeyDeviceSupport`, `passkeySetupHint`, `describeCurrentDevice`, `isPasskeyCancelled`, `createPasskey`, `getPasskeyAssertion` and `isPasskeyAutofillAvailable`. They convert the server's base64url JSON to and from the browser API. For passkey autofill on a sign-in page, mark the user name field `autocomplete="username webauthn"` and call `getPasskeyAssertion(options, { mediation: 'conditional', signal })` when `isPasskeyAutofillAvailable()` resolves true; the browser lists only passkeys the user holds for the site.
 
@@ -223,8 +223,8 @@ export default function App() {
 | `idProperty`           | `string`            | Specifies the unique identifier for grid rows.                                                                                                                                                                                                                                                                                                                                                                                                                                     | `api\|\|title`    | No           |
 | `defaultSort`          | `string`            | Specifies the default sort order for the grid data. <br> `Example:- defaultSort: "ModifiedOn Desc" ` for sorting by ModifiedOn in descending order.                                                                                                                                                                                                                                                                                                                                    | `ModifiedOn DESC` | No           |
 | `paginationMode`       | `server \| client`  | Determines the pagination mode for the grid. When set to `client`, all data is loaded at once, and pagination happens on the client side. When set to `server`, data is fetched page by page from the server.                                                                                                                                                                                                                                                                      | `server`          | No           |
-| `localSortAndFilter`   | `boolean`           | When `true`, forces `paginationMode` to `client` and handles sorting/filtering entirely on the client side. The API is called once to load all data; subsequent sort, filter, and page interactions operate on the already-fetched rows without triggering additional API calls. | `false`           | No           |
-| `staticData`           | `array \| object`   | Supplies static grid data instead of fetching from API. You can pass an array of rows, or `{ records, lookups, recordCount }`. Grid uses static mode only for these valid shapes; otherwise it falls back to API mode. In static mode, Grid uses client-side sorting/filtering/pagination. Export uses built-in client export for **CSV** and **Excel**. Other export formats are hidden in static mode and require the normal API/export endpoint flow.                                                                                                                                                                                                                                                             | -                 | No           |
+| `localSortAndFilter`   | `boolean`           | When `true`, forces `paginationMode` to `client` and handles sorting/filtering entirely on the client side. The API is called once to load all data; subsequent sort, filter, and page interactions operate on the already-fetched rows without triggering additional API calls. CSV and Excel exports are generated in the browser from the loaded rows. | `false`           | No           |
+| `staticData`           | `array \| object`   | Supplies static grid data instead of fetching from API. You can pass an array of rows, or `{ records, lookups, recordCount }`. Grid uses static mode only for these valid shapes; otherwise it falls back to API mode. In static mode, Grid uses client-side sorting/filtering/pagination. Static grids have no export menu.                                                                                                                                                                                                                                                             | -                 | No           |
 | `defaultFilters`       | `array`             | Sets the default filters applied to the grid. <br> Example: `defaultFilters: [{ "field": "StatusDate", "operator": "after", "value": "2024-09-01" }]`                                                                                                                                                                                                                                                                                                                              | -                 | No           |
 | `showHeaderFilters`    | `boolean`           | Displays header filters on grid columns.                                                                                                                                                                                                                                                                                                                                                                                                                                           | `true`            | No           |
 | `readOnly`             | `boolean`           | When `readOnly` is enabled, users won’t be able to open the edit form by double-clicking on the grid, and the action buttons will be hidden.                                                                                                                                                                                                                                                                                                                                       | `false`           | No           |
@@ -560,7 +560,7 @@ Represents a **file upload document** component.
 
 Represents a **JSON Field** component.
 
-- This component dynamically generates input fields based on a JSON object stored in a Formik field. It allows users to edit key-value pairs within the JSON structure and automatically updates the Formik state with a debounced delay.
+- This component dynamically generates input fields based on a JSON object stored in a TanStack Form field. It allows users to edit key-value pairs within the JSON structure and updates the form value on each change.
 - Example: `{ field: "Hookups", "type": "json" }`
 
 ---
@@ -666,8 +666,8 @@ standard: { addCreatedOnColumn: true, addCreatedByColumn: false, addModifiedOnCo
 
 | Property | Type    | Description                                        | Defaults to |
 | -------- | ------- | -------------------------------------------------- | ----------- |
-| excel    | boolean | enables/disables CSV export in the grid options.   | `true`      |
-| csv      | boolean | enables/disables Excel export in the grid options. | `true`      |
+| excel    | boolean | enables/disables Excel export in the grid options.   | `true`      |
+| csv      | boolean | enables/disables CSV export in the grid options. | `true`      |
 | xml      | boolean | enables/disables XML export in the grid options.   | `true`      |
 | html     | boolean | enables/disables HTML export in the grid options.  | `true`      |
 | json     | boolean | enables/disables JSON export in the grid options.  | `true`      |
@@ -1040,9 +1040,7 @@ Example response shape for `rowGroupField: "MarketName"`, `rowGroupAggregations:
 
 - A row is treated as a group summary purely by `row.childrenCount !== undefined` — never by any prop/state at render time. This matters because request-side state (`rowGroupingField`) can update before the corresponding response lands; keying off the row's own shape means a summary row is still recognized (or a stray one from a stale response is still filtered out) regardless of that timing.
 - Summary rows get a synthetic id (`` `__group__${groupValue}` ``) and `__isGroupRow: true` stamped on locally — never sent by the backend.
-- The grid runs in MUI DataGridPremium's `treeData` mode: `getTreeDataPath` returns `[groupValue]` for a summary row and `[groupValue, leafId]` for its leaf rows, and the grouped column's header/cell rendering is overridden (`groupingColDef`) so it shows the group's own field name and value instead of MUI's default "Group" column.
-- `treeData`/`getTreeDataPath` stay wired for the grid's whole lifetime once `isServerGrouping` is `true` — never conditioned on whether a group field is currently selected. MUI does not support swapping row-grouping strategies (tree-data vs. column-based grouping) on a live grid; `getTreeDataPath` itself already degrades to `[String(row[idProperty])]` (a flat, single-level path) for every row once `rowGroupingField` is cleared, so the grid just renders flat instead of tearing down and rebuilding its internal row-tree strategy.
-- MUI's auto-generated tree/group column would otherwise stay visible (empty) even while there's no active group field. While there's no active group field, it's hidden (`apiRef.current.setColumnVisibility`) and left out of the "manage columns" panel (`slotProps.columnsManagement.getTogglableColumns`) — both standard DataGridPremium APIs — so it only appears once a group field is actually selected.
+- The TanStack renderer shows the active group header and server totals, expands the loaded children, and returns to flat rows when grouping is cleared.
 
 # StateProvider (Framework & State Management)
 
@@ -1346,3 +1344,90 @@ produce one list request. Existing list cancellation and export behavior apply.
     refreshKey={orderRevision}
 />
 ```
+
+## Selection validation in v3
+
+Use `validate: 'selection'` on a `select` or `remoteSelect` to validate the original selection without casting numeric IDs to strings. The rule checks presence only. The server still verifies the ID, permissions and tenant scope.
+
+```js
+const columns = [
+  { field: 'ProductId', label: 'Product', type: 'remoteSelect', lookup: 'Product', required: true, validate: 'selection' },
+  { field: 'Side', label: 'Side', type: 'select', lookup: 'Side', required: true, validate: 'selection', treatZeroAsEmpty: false },
+  { field: 'Days', label: 'Days', type: 'select', lookup: 'Day', multiSelect: true, required: true, validate: 'selection' }
+];
+```
+
+Required single selections reject null, undefined, the empty string, 0 and '0'. Set `treatZeroAsEmpty: false` for enums where zero is a real choice. The select control also respects that setting when applying lookup defaults. Required multi-selects need a nonempty array, including when the only selected value is zero. Optional arrays accept null and undefined. Convert serialized lists to arrays on load. Use `requiredMessageKey` on a required multi-select to reuse an application translation. The rule uses the model's existing `requiredIfNew` convention. Existing function validators and model schema overrides remain available.
+
+`UiModel.mapLookupItem(record)` normalizes a two-element tuple or an object to a new option. Object keys use the first non-nullish value from `LookupId`, `value`, `id` and the first non-nullish label from `DisplayValue`, `label`, `name`. Other object properties survive. Keep numeric coercion, request scoping and response envelopes in the consuming adapter.
+
+## Optional v3 modules
+
+### Model forms
+
+Breaking changes from version 2 are listed in [migration.md](migration.md). Import @mantine/core/styles.layer.css and @mantine/dates/styles.layer.css once in the host. Model forms, grid filters and date inputs use Mantine; a host FrameworkProvider or MantineProvider is reused when present.
+
+- Layouts, column callbacks and beforeSubmit receive `form`. Read `form.values`, `form.errors`, `form.touched` and `form.dirty`. Use `form.setFieldValue(name, value)` for edits. The underlying TanStack Form instance is `form.api`. Select callbacks receive the original typed value and options.
+- UiModel.getValidationSchema returns a Zod 4 object. Supply Zod field schemas in validationSchema overrides. A field override replaces its generated rules.
+- Column validate(schema, context) and applyCustomValidation return a Zod schema. Use schema.refine for a field. Use context.check(message, (value, record) => value >= record.Start) for synchronous record checks. A predicate can return a specific error string. The context exposes z. The save callback receives the form values with strings trimmed and `number` columns as a number or null. Schema transforms are for validation only.
+- A `disabled` function on a column receives the form, which also carries `form`, `formik` (the same form) and `isAdd`.
+
+The root entry requires the Mantine, TanStack Form, TanStack Table, TanStack Virtual and Zod peers. Import only the modules a screen needs. Optional peers are external and the consumer supplies providers. Do not import these features through the root barrel.
+
+| Import suffix | Exports and contract | Extra peers |
+| --- | --- | --- |
+| /forms | ConfigForm, LookupSelect, DateRangeField, DatePicker, DateTimePicker and TimePicker. Wrap with MantineProvider and optionally DatesProvider. Load core and dates styles in the application. | @mantine/core, @mantine/hooks, @mantine/dates, @tanstack/react-form, zod |
+| /dates | dateIssue returns null or invalid, min, max, range for calendar comparisons. Empty values are handled by the caller. | Existing dayjs |
+| /selection | mapLookupItem and getSelectionSchema for existing UiModel validation contexts | None |
+| /lookups | useLookup under a consumer QueryClientProvider | @tanstack/react-query |
+| /virtual | VirtualList accepts count, estimateSize, renderRow and optional measurement, getItemKey, overscan and onScroll. Give the parent a height. | @tanstack/react-virtual |
+| /charts | BarChart, LineChart, PieChart and LayeredChart support multi-series plots, drill-down and custom SVG layers. SeriesChart accepts parallel categories and values, kind bar or line, accessible label, optional xLabel, yLabel, color and height in pixels. | @tanstack/charts |
+
+```jsx
+import { ConfigForm } from '@durlabh/dframework-ui/forms';
+import { z } from 'zod';
+
+const schema = z.object({ name: z.string().trim().min(1) });
+const fields = [{ name: 'name', label: 'Name', required: true }];
+function NameEditor({ record, save }) {
+    return <ConfigForm key={record.id} initialValues={{ name: record.name }} schema={schema}
+        fields={fields} onSubmit={save} submitLabel="Save" />;
+}
+```
+
+Use a Zod schema for all validation, including requiredness. The required flag displays an asterisk. Supported types are text, textarea, checkbox, select, number and date. Supply Mantine options via props or a field render function receiving field, form and inputProps. Include IDs in the schema if they must survive parsing. Use pure schema transforms because validation and parsing can run separately. The consumer owns permissions, server errors, record keys and persistence. DateRangeField takes an ISO calendar-day pair, translated labels (start, end, accept, cancel), format, inclusive min/max and an optional maxRangeDays. A valid range commits on Apply or outside dismissal. Escape and Cancel discard the draft.
+
+For useLookup supply a queryKey array including endpoint identity, tenant, scope, parent IDs and any locale affecting labels. The hook appends search text or the selected ID, including zero. The load callback receives query or lookupId and an AbortSignal and returns normalized options. Set enabled false to disable requests. Set resolveSelection true separately only to resolve labels in a disabled control. Clear queries on session changes and enforce authorization on the server.
+
+VirtualList isolates TanStack Virtual's mutable instance with the React Compiler use-no-memo directive. Its callbacks expose row data and the scroll element, never the instance. Use stable item keys for changing data and measure for variable heights.
+
+For a v3 select callback use `onChange: selectionChange({ reset: { childId: null }, copy: { code: 'sku' } })` from the selection entry. Resets skip immediate validation. Copies run only for a matching option and retain zero. Supply afterChange for domain work that must run last. Remote selects pass the options loaded so far, which include the picked one.
+
+
+### Model control migration
+
+The model still supplies columns, lookups, rules, actions and relations. Mantine renders the model form, its fields and related-record tabs. A host MantineProvider is reused when available. Import the layered styles once. Use CSS properties for form wrapper styles and option styles. Prefer accessible labels and roles in tests over library-specific classes.
+
+AppModal owns the dialog surface, focus and dismissal behavior. Use ConfirmDialog or DialogComponent for confirmations and TaskDialog for actions. For custom layouts use AppModal with open, onClose, title, children and actions, or compound with AppModal.Header, Title and Body. Grid preferences retain their own private dialog. Grid lookup filters and remote select fields render through LookupSelect. For independent lookups, LookupSelect takes typed options and saved rows, an emptyValue, onSearch and onChange. Applications own the query key and authorization.
+
+### Configured navigation and actions
+
+Import `ViewTabs`, `ChoiceGroup` and `ActionMenu` from the package root. Provide an array of options with unique string, number or boolean `value`, display `label` and optional `key`, `disabled`, `hidden` or `icon`. Use explicit stable values when permissions change. Each host owns its permission checks, localization, data and routes.
+
+- `ViewTabs` takes `value`, `onChange(next)`, `aria-label` and optional `grow`. Panels stay in the host. Options can provide `id` and `panelId` to link external panels.
+- `ChoiceGroup` follows the same value contract. Use `clearable` to emit null on a second click. Give icon-only choices an `ariaLabel`.
+- `ActionMenu` takes a single focusable, ref-forwarding `trigger` element and `onSelect(value, event)`. An item's `onClick(event)` overrides that callback. Pass `withinPortal={false}` for a local focus trap.
+- `SplitButton` takes the same options, `onAction(value, event)` for the main button and `menuLabel` for the accessible name of the menu button. Choosing a menu item makes it the main action. Option `color` is a Mantine colour name.
+- `TaskDialog` takes `open`, `title`, `cancelLabel`, `actionLabel`, `onClose` and either `onAction` for a deliberate click or `onSubmit` for native form validation and Enter. Use `disabled` to block the primary action and `busy` to block both actions and dismissal. The host owns confirmation and request state.
+
+### Shared helpers
+
+These are exported from the package root.
+
+- `layers`: the z-index scale the library uses for portalled content: `modal`, `popover`, `nested` and `tooltip`, in rising order. Place host layers relative to it instead of repeating numbers.
+- `dialogWidths`: the pixel widths behind the `xs` to `xl` dialog sizes.
+- `throwIfAborted(result)` and `throwIfQueryFailed(result, fallbackMessage)`: `httpRequest` resolves a cancelled call to `{ aborted: true }` and a failed one to an error object. Call these in a query function so a cancellation throws an `AbortError` and a failure throws an `Error` with the server message.
+- `GridCellButton`: a keyboard-reachable click target for a grid cell, with `onActivate`, `disabled` and `className` (default `df-grid-link`).
+- `useTranslationOptions(t, i18n)`: a stable `{ t, i18n }` object that changes only with the translator or the language.
+- `Typography`: text with `variant`, `component`, `text` and `name`; `noWrap` truncates and `gutterBottom` adds a bottom margin.
+- `HelpModal` takes `iframeId` and `PageTitle` takes `titleClass` when the host's class names or ids differ from the defaults.

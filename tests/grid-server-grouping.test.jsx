@@ -1,3 +1,4 @@
+import TanStackGrid from '../src/lib/components/Grid/TanStackGrid';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Grid from '../src/lib/components/Grid/index.js';
@@ -25,12 +26,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 // Avoid loading the entire icon catalog through the export menu's barrel import.
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const model = {
     title: 'Items', api: '/items', readOnly: true, idProperty: 'id',
@@ -65,9 +61,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function mountGrouped() {
+async function mountGrouped(gridRenderer) {
     const apiRef = { current: null };
-    const view = render(<Grid model={model} apiRef={apiRef} rowGroupingField={['Category']} />);
+    const view = render(<Grid gridRenderer={gridRenderer} model={model} apiRef={apiRef} rowGroupingField={['Category']} />);
     await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
     await waitFor(() => expect(view.container.textContent).toContain('Fruit'));
     return { ...view, apiRef };
@@ -76,30 +72,30 @@ async function mountGrouped() {
 const groupCell = (container, label) =>
     [...container.querySelectorAll('[data-field="__tree_data_group__"]')].find(cell => cell.textContent.includes(label));
 
-describe('server-side row grouping', () => {
+describe.each([['TanStack', TanStackGrid]])('%s server-side row grouping', (_name, gridRenderer) => {
     it('requests the grouped page with its aggregates', async () => {
-        await mountGrouped();
+        await mountGrouped(gridRenderer);
         const { extraParams } = mocks.getList.mock.calls[0][0];
         expect(extraParams.rowGroupField).toBe('Category');
         expect(extraParams.rowGroupAggregations).toEqual({ Score: 'avg' });
     });
 
     it('shows each group’s whole count, not the rows it has on this page', async () => {
-        const { container } = await mountGrouped();
+        const { container } = await mountGrouped(gridRenderer);
         // Fruit has 2 of its 120 rows on this page, and Veg 1 of 40.
         expect(groupCell(container, 'Fruit').textContent).toContain('(120)');
         expect(groupCell(container, 'Veg').textContent).toContain('(40)');
     });
 
     it('shows the server-side average on the group row', async () => {
-        const { container } = await mountGrouped();
+        const { container } = await mountGrouped(gridRenderer);
         const scores = [...container.querySelectorAll('[data-field="Score"]')].map(cell => cell.textContent);
         expect(scores).toContain('7.5');
         expect(scores).toContain('3.25');
     });
 
     it('keeps the group total when the rest of the group pages in', async () => {
-        const { apiRef, container } = await mountGrouped();
+        const { apiRef, container } = await mountGrouped(gridRenderer);
         // A later page carries more of Fruit's rows; the count is still the group's own total.
         mocks.getList.mockResolvedValue({
             records: [
@@ -118,7 +114,7 @@ describe('server-side row grouping', () => {
     });
 
     it('expands a group to the rows it has on this page', async () => {
-        const { apiRef, container } = await mountGrouped();
+        const { apiRef, container } = await mountGrouped(gridRenderer);
         expect(container.textContent).not.toContain('Apple');
         await act(async () => { apiRef.current.setRowChildrenExpansion('__group__Fruit', true); });
         await waitFor(() => expect(container.textContent).toContain('Apple'));
@@ -132,7 +128,7 @@ describe('server-side row grouping', () => {
             records: [{ id: 7, Category: null, Name: 'Loose item', Score: 1 }], recordCount: 1, lookups: {}
         });
         const apiRef = { current: null };
-        const { container } = render(<Grid model={model} apiRef={apiRef} rowGroupingField={['Category']} />);
+        const { container } = render(<Grid gridRenderer={gridRenderer} model={model} apiRef={apiRef} rowGroupingField={['Category']} />);
         await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
         // Not bucketed into a group of their own, and not dropped either.
         await waitFor(() => expect(container.textContent).toContain('Loose item'), { timeout: 3000 });

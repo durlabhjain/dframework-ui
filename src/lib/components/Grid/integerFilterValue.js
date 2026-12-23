@@ -1,9 +1,6 @@
-// Restricts a numeric column's filter inputs to whole numbers. A column declared with precision: 0 is
-// backed by an integer (an INT, typically), but MUI's numeric filter inputs are a plain
-// <input type="number">, which takes '2.5' as readily as '2'. The fraction is dropped rather than the
-// keystroke refused - '2.5' filters on 2 - and the input re-reads the result, so what it shows and what
-// is filtered on stay the same thing.
-
+import { useState } from 'react';
+import { splitFilterValues } from './gridOperators';
+import { ClearableNumber } from './TableControls';
 // undefined for anything that isn't a number at all, so it is left out instead of filtered on;
 // an isAnyOf list is coerced entry by entry
 export const toIntegerFilterValue = (value) => {
@@ -17,11 +14,32 @@ export const toIntegerFilterValue = (value) => {
     return Number.isFinite(integer) ? integer : undefined;
 };
 
-// One wrapper per source input, so moving between operators backed by different inputs still reads as a
-// change of InputComponent - which is how MUI knows to clear a single value before the isAnyOf input,
-// which expects a list, ever reads it. Caching also holds each wrapper's identity steady through the
-// gridColumns recomputes that lookup, currency and translation changes trigger, which would otherwise
-// remount the open filter input and take the user's focus with it mid-typing.
+const NumberInput = ({ item, applyValue, colDef }) => (
+    <ClearableNumber aria-label={colDef.headerName ?? item.field} style={{ width: '100%' }}
+        value={item.value ?? ''} onChange={event => applyValue({ ...item, value: event.target.value })}
+        onClear={() => applyValue({ ...item, value: '' })} />
+);
+function NumberList({ item, applyValue, colDef }) {
+    const [draft, setDraft] = useState('');
+    const values = Array.isArray(item.value) ? item.value : [];
+    const add = value => {
+        const entries = toIntegerFilterValue(splitFilterValues(value, true));
+        if (entries.length) applyValue({ ...item, value: [...new Set([...values, ...entries])] });
+        setDraft('');
+    };
+    return <div>
+        {values.map(value => <button key={value} type="button" onClick={() =>
+            applyValue({ ...item, value: values.filter(entry => entry !== value) })}>{value}</button>)}
+        <input aria-label={colDef.headerName ?? item.field} type="number" style={{ width: '100%' }} value={draft}
+            onChange={event => setDraft(event.target.value)} onBlur={() => add(draft)}
+            onPaste={event => { event.preventDefault(); add(event.clipboardData.getData('text')); }}
+            onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); add(draft); }
+            }} />
+    </div>;
+}
+
+// Keep custom filter inputs mounted when lookups or translations change.
 const integerFilterInputs = new WeakMap();
 const asIntegerFilterInput = (InputComponent) => {
     if (!integerFilterInputs.has(InputComponent)) {
@@ -31,10 +49,6 @@ const asIntegerFilterInput = (InputComponent) => {
                 applyValue={(item) => applyValue({
                     ...item,
                     value: toIntegerFilterValue(item.value),
-                    // fromInput marks a change as the single-value input's own, and it goes on showing its
-                    // own text for as long as the mark stands. Dropping it only when the value wasn't whole
-                    // already makes the box re-read '2' over a typed '2.5', and leaves a half-typed '2.' be.
-                    fromInput: Number.isInteger(item.value) ? item.fromInput : undefined
                 })}
             />
         );
@@ -45,4 +59,6 @@ const asIntegerFilterInput = (InputComponent) => {
 };
 
 // Restricts every value-taking operator to whole numbers; isEmpty/isNotEmpty carry no input to wrap
-export const withIntegerFilterValues = (operators) => operators.map(op => (op.InputComponent ? { ...op, InputComponent: asIntegerFilterInput(op.InputComponent) } : op));
+export const withIntegerFilterValues = (operators) => operators.map(op => op.requiresFilterValue === false ? op : ({
+    ...op, InputComponent: asIntegerFilterInput(op.InputComponent ?? (op.value === 'isAnyOf' ? NumberList : NumberInput))
+}));

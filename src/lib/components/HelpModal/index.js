@@ -1,21 +1,19 @@
+import AppModal from '../AppModal';
+import { layers } from '../../layers';
 import { useCallback, useEffect, useState } from 'react';
-import {
-    Grid, Typography,
-    Dialog, DialogContent, DialogTitle,
-} from '@mui/material';
-import { Replay, Close } from '@mui/icons-material';
+import { Text, Group, ActionIcon } from '@mantine/core';
 import { useStateContext } from '../useRouter/StateProvider';
 
 const RATIO = 16 / 9;
 
-const HelpModal = () => {
+const HelpModal = ({ iframeId = 'tutorial-iframe' }) => {
     const [height, setHeight] = useState();
     const [loading, setLoading] = useState(false);
     const { stateData, setModal } = useStateContext();
     const openModal = stateData.modal;
 
     const updateHeight = useCallback(() => {
-        let widthPercentage = document.getElementById('tutorial-iframe');
+        let widthPercentage = document.getElementById(iframeId);
         if (widthPercentage) {
             widthPercentage = widthPercentage.offsetWidth;
             widthPercentage = widthPercentage / window.innerWidth;
@@ -25,7 +23,7 @@ const HelpModal = () => {
         const calculatedHeight = window.innerWidth * widthPercentage * (1 / RATIO);
         const maxHeight = window.innerHeight - 180;
         setHeight(Math.min(calculatedHeight, maxHeight));
-    }, []);
+    }, [iframeId]);
 
     /* oxlint-disable react/set-state-in-effect -- A newly opened iframe needs a loading reset and measurement of its committed DOM width. */
     useEffect(() => {
@@ -44,34 +42,25 @@ const HelpModal = () => {
     }, [updateHeight]);
 
     function resetIframe() {
-        const iframe = document.getElementById('tutorial-iframe');
+        const iframe = document.getElementById(iframeId);
         iframe.src = openModal?.data?.url;
     }
 
     return (
         <div>
             {openModal?.status &&
-                <Dialog fullWidth={true} maxWidth={"lg"} open={openModal.status} onClose={() => {
-                    setModal({ status: false, data: {} })
-                }} >
-                    <DialogTitle className='pt-2 pb-0'>
-                        <Grid container spacing={1}>
-                            <Grid size={11} >
-                                <Typography variant="h7" component='div'> {openModal?.data?.title || ''}</Typography>
-                                <Typography variant="caption" component='div'>{openModal?.data?.subTitle || <>&nbsp;</>}</Typography>
-                            </Grid>
-                            <Grid className="text-right" size={1} >
-                                <Replay className='cursor_pointer mt-2 mr-2' onClick={resetIframe} />
-                                <Close className='cursor_pointer mt-2' onClick={() => {
-                                    setModal({ status: false, data: {} })
-                                }} />
-                            </Grid>
-                        </Grid>
-                    </DialogTitle>
-                    <DialogContent dividers>
+                    <AppModal size="xl" open={openModal.status} zIndex={layers.popover}
+                        onClose={() => setModal({ status: false, data: {} })}
+                        title={<Group>
+                            <div>
+                                <Text>{openModal.data?.title}</Text>
+                                <Text size="xs">{openModal.data?.subTitle}</Text>
+                            </div>
+                            <ActionIcon aria-label="Reload" onClick={resetIframe}>↻</ActionIcon>
+                        </Group>}>
                         {loading && <div>{"Loading..."}</div>}
                         {openModal?.data?.url && <iframe
-                            id='tutorial-iframe'
+                            id={iframeId}
                             style={{ width: '100%', height: `${height}px` }}
                             title={openModal?.data?.title || ''}
                             src={openModal?.data?.url}
@@ -81,8 +70,7 @@ const HelpModal = () => {
                             sandbox="allow-scripts allow-popups allow-forms allow-presentation"
                             onLoad={() => setLoading(false)}
                         />}
-                    </DialogContent>
-                </Dialog>}
+                    </AppModal>}
         </div>
     );
 };

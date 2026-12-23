@@ -1,6 +1,9 @@
+import { FrameworkProvider } from '../src/lib/theme';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import Grid from '../src/lib/components/Grid/index.js';
+
+const TestTheme = ({ children }) => <FrameworkProvider env="test">{children}</FrameworkProvider>;
 
 const mocks = vi.hoisted(() => ({
     request: vi.fn(),
@@ -24,12 +27,7 @@ vi.mock('../src/lib/components/SnackBar', () => ({ useSnackbar: () => mocks.snac
 vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: () => mocks.translation }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 // A lookup column makes the columns prop rebuild once the first list response brings lookups in,
 // which is what used to wipe the restored column layout.
@@ -62,7 +60,7 @@ function mount({ saved } = {}) {
         window.history.replaceState({}, '', '/items?ls=saved');
     }
     const apiRef = { current: null };
-    const view = render(<Grid model={model} apiRef={apiRef} preserveListState />);
+    const view = render(<Grid model={model} apiRef={apiRef} preserveListState />, { wrapper: TestTheme });
     return { ...view, apiRef };
 }
 const ready = () => waitFor(() => expect(mocks.getList).toHaveBeenCalled());
@@ -94,7 +92,6 @@ it('keeps a dragged column order across saving a preference and a form round tri
     await act(async () => { await new Promise(r => setTimeout(r, 60)); });
     act(() => {
         first.apiRef.current.setColumnIndex('name', 0);
-        first.apiRef.current.publishEvent('columnOrderChange', { column: first.apiRef.current.getColumn('name'), targetIndex: 0, oldIndex: 1 });
         first.apiRef.current.setColumnVisibility('statusId', false);
         first.apiRef.current.setColumnWidth('name', 320);
         first.apiRef.current.setPinnedColumns({ left: ['name'], right: [] });
@@ -109,8 +106,8 @@ it('keeps a dragged column order across saving a preference and a form round tri
     // save a preference, as the user does
     mocks.request.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ preferences: [{ prefId: 2, prefName: 'Mine', isDefault: true, prefValue: JSON.stringify(stored.gridState) }] });
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
-    fireEvent.click(screen.getByText('Add Preference'));
-    fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Mine' } });
+    fireEvent.click(await screen.findByText('Add Preference'));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Mine' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
     const preferenceState = JSON.parse(mocks.request.mock.calls[1][0].params.prefValue);
@@ -161,7 +158,6 @@ it('keeps a resized column width across the rebuild', async () => {
     await act(async () => { await new Promise(r => setTimeout(r, 60)); });
     act(() => {
         apiRef.current.setColumnWidth('name', 320);
-        apiRef.current.publishEvent('columnWidthChange', { colDef: apiRef.current.getColumn('name'), width: 320 });
     });
     // A later fetch brings a new lookup key, rebuilding the column objects.
     mocks.getList.mockResolvedValue({ records: [], recordCount: 100, lookups: { Status: [], Kind: [] } });
@@ -182,7 +178,7 @@ it('does not re-assert a snapshot layout after Reset to Default', async () => {
     await act(async () => { await new Promise(r => setTimeout(r, 120)); });
     expect(fields(apiRef)).toEqual(['name', 'statusId', 'id']);
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(fields(apiRef)).toEqual(['id', 'name', 'statusId']));
     mocks.getList.mockResolvedValue({ records: [], recordCount: 100, lookups: { Status: [], Kind: [] } });
     act(() => apiRef.current.setPaginationModel({ page: 1, pageSize: 50 }));
@@ -206,4 +202,68 @@ it('leaves a newly added column in its natural position', async () => {
     await act(async () => { await new Promise(r => setTimeout(r, 120)); });
     expect(apiRef.current.exportState().columns.orderedFields.indexOf('extra'))
         .toBeLessThan(apiRef.current.exportState().columns.orderedFields.indexOf('id'));
+});
+
+// The panel lists columns down the page, so it reorders with up/down and by dragging. Pinning is a
+// column's own setting and lives on its header menu, not here as a second copy.
+it('reorders columns from the column panel and leaves pinning to the column menu', async () => {
+    const { apiRef } = mount();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    const panel = await waitFor(() => {
+        const found = document.querySelector('.df-grid-columns');
+        if (!found) throw new Error('column panel did not open');
+        return found;
+    });
+    const titles = [...panel.querySelectorAll('.df-grid-columns-row button')].map(button => button.title);
+    expect(titles).toContain('Move up');
+    expect(titles).toContain('Move down');
+    expect(titles).not.toContain('Move left');
+    expect(titles).not.toContain('Move right');
+    expect(titles).not.toContain('Pin to left');
+    expect(titles).not.toContain('Pin to right');
+
+    expect(fields(apiRef)).toEqual(['id', 'name', 'statusId']);
+    const rows = [...panel.querySelectorAll('.df-grid-columns-row')];
+    fireEvent.click([...rows[0].querySelectorAll('button')].find(button => button.title === 'Move down'));
+    await waitFor(() => expect(fields(apiRef)).toEqual(['name', 'id', 'statusId']));
+});
+
+it('reorders columns by dropping one row onto another', async () => {
+    const { apiRef } = mount();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    const panel = await waitFor(() => {
+        const found = document.querySelector('.df-grid-columns');
+        if (!found) throw new Error('column panel did not open');
+        return found;
+    });
+    const rows = [...panel.querySelectorAll('.df-grid-columns-row')];
+    const dataTransfer = { effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart(rows[2], { dataTransfer });
+    fireEvent.dragOver(rows[0], { dataTransfer });
+    fireEvent.drop(rows[0], { dataTransfer });
+    await waitFor(() => expect(fields(apiRef)).toEqual(['statusId', 'id', 'name']));
+});
+
+// The panel used to list columns in the order they were defined, so once an applied order had moved
+// one the list disagreed with the grid and every move was measured from the wrong row - the moved
+// column looked like the one column that would not move.
+it('lists columns in the applied order, so a move from the panel lands where the grid shows it', async () => {
+    const { apiRef } = mount({ saved: { currentPreference: null, gridState: {
+        columns: { orderedFields: ['name', 'statusId', 'id'], columnVisibilityModel: {}, dimensions: {} }
+    } } });
+    await ready();
+    await waitFor(() => expect(fields(apiRef)).toEqual(['name', 'statusId', 'id']));
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    const panel = await waitFor(() => {
+        const found = document.querySelector('.df-grid-columns');
+        if (!found) throw new Error('column panel did not open');
+        return found;
+    });
+    const rows = [...panel.querySelectorAll('.df-grid-columns-row')];
+    expect(rows.map(row => row.querySelector('label').textContent)).toEqual(['name', 'statusId', 'id']);
+    // Moving the first row down swaps the two columns the grid actually shows first.
+    fireEvent.click([...rows[0].querySelectorAll('button')].find(button => button.title === 'Move down'));
+    await waitFor(() => expect(fields(apiRef)).toEqual(['statusId', 'name', 'id']));
 });

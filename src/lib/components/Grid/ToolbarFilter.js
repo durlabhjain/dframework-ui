@@ -1,8 +1,7 @@
 import { useCallback, useMemo } from 'react';
-import { TextField, FormControl, Select, MenuItem, InputLabel, Tooltip } from '@mui/material';
-import { DatePicker, DateTimePicker } from '@mui/x-date-pickers';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { TextInput, NativeSelect } from '@mantine/core';
+import { DatePicker, DateTimePicker } from '../../optional/CalendarField';
+import { LookupSelect } from '../../optional/LookupSelect';
 import dayjs from 'dayjs';
 import utcPlugin from 'dayjs/plugin/utc.js';
 import { useStateContext } from '../useRouter/StateProvider';
@@ -133,180 +132,36 @@ const ToolbarFilter = ({
             ? (column.type === 'number' ? `${operatorLabel} ${baseLabel}` : `${baseLabel} (${operatorLabel})`)
             : baseLabel;
 
+        const fieldLabel = tTranslate(label, tOpts);
+        // Capped as well as floored, so one multi-select holding a long value does not
+        // stretch far past the fields beside it.
+        const common = { label: fieldLabel, size: 'xs', miw: 150, maw: 240 };
         switch (column.type) {
-            case 'string':
-                return (
-                    <TextField
-                        variant="standard"
-                        label={tTranslate(label, tOpts)}
-                        value={filterValue}
-                        onChange={(e) => handleFilterChange(e.target.value)}
-                        type="text"
-                        size="small"
-                        sx={{ minWidth: 150 }}
-                    />
-                );
-
-            case 'number':
-                return (
-                    <TextField
-                        variant="standard"
-                        label={tTranslate(label, tOpts)}
-                        value={filterValue}
-                        onChange={(e) => handleFilterChange(e.target.value)}
-                        type="text"
-                        inputProps={{ inputMode: 'numeric' }}
-                        size="small"
-                        sx={{ minWidth: 150 }}
-                    />
-                );
-
-            case 'boolean': {
-                const booleanSelectValue =
-                    filterValue === '' || filterValue === undefined || filterValue === null
-                        ? ''
-                        : filterValue === true || filterValue === 'true'
-                            ? 'true'
-                            : filterValue === false || filterValue === 'false'
-                                ? 'false'
-                                : '';
-
-                return (
-                    <FormControl variant="standard" sx={{ minWidth: 150 }}>
-                        <InputLabel>{tTranslate(label, tOpts)}</InputLabel>
-                        <Select
-                            value={booleanSelectValue}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                let newValue;
-                                if (val === '') {
-                                    newValue = '';
-                                } else if (val === 'true') {
-                                    newValue = true;
-                                } else if (val === 'false') {
-                                    newValue = false;
-                                } else {
-                                    newValue = val;
-                                }
-                                handleFilterChange(newValue);
-                            }}
-                            size="small"
-                        >
-                            <MenuItem value="">{tTranslate('All', tOpts)}</MenuItem>
-                            <MenuItem value="true">{tTranslate('True', tOpts)}</MenuItem>
-                            <MenuItem value="false">{tTranslate('False', tOpts)}</MenuItem>
-                        </Select>
-                    </FormControl>
-                );
-            }
-
+            case 'boolean':
+                return <NativeSelect {...common} value={String(filterValue ?? '')}
+                    data={['All', 'True', 'False'].map((key, idx) => ({ label: tTranslate(key, tOpts), value: idx ? key.toLowerCase() : '' }))}
+                    onChange={({ currentTarget: { value } }) => handleFilterChange(value === '' ? '' : value === 'true')} />;
             case 'select':
             case 'singleSelect':
             case 'lookup': {
                 const options = column.customLookup || lookupData?.[column.lookup] || [];
-                const normalizedOptions = typeof column.lookup === 'string'
-                    ? options.map((option) => ({
-                        label: option?.label || '',
-                        value: option?.value ?? ''
-                    }))
-                    : options;
-
-                const selectValue = utils.normalizeFilterValue({ value: filterValue, operator, isMultiple });
-                const displayLimit = 1;
-
-                return (
-                    <FormControl variant="standard" sx={{ minWidth: 150 }}>
-                        <InputLabel>{tTranslate(label, tOpts)}</InputLabel>
-                        <Select
-                            value={selectValue}
-                            onChange={(e) => handleFilterChange(e.target.value)}
-                            multiple={isMultiple}
-                            size="small"
-                            renderValue={(selected) => {
-                                // Normalize selected to array of values
-                                const values = Array.isArray(selected) ? selected : (selected != null && selected !== '' ? [selected] : []);
-                                const labels = values.flatMap((v) => {
-                                    // If the selected item is already an object with a label, use it
-                                    if (v && typeof v === 'object' && 'label' in v) return [tTranslate(v.label, tOpts)];
-                                    // Compare option values loosely (stringified) to handle type differences
-                                    const opt = normalizedOptions.find((o) => String(o.value) === String(v));
-                                    return opt ? [tTranslate(opt.label, tOpts)] : [];
-                                });
-
-                                if (labels.length === 0) return '';
-                                if (labels.length <= displayLimit) return labels.join(', ');
-
-                                const firstTwo = labels.slice(0, displayLimit).join(', ');
-                                const remaining = labels.length - displayLimit;
-                                const full = labels.join(', ');
-
-                                return (
-                                    <Tooltip title={full} placement="top">
-                                        <span>{`${firstTwo} +${remaining}`}</span>
-                                    </Tooltip>
-                                );
-                            }}
-                        >
-                            {normalizedOptions.map((option) => (
-                                <MenuItem key={option.value} value={option.value}>
-                                    {tTranslate(option.label, tOpts)}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                );
+                return <LookupSelect {...common}
+                    styles={{ input: { fontSize: 'var(--df-grid-font-size, var(--mantine-font-size-sm))' },
+                        option: { fontSize: 'var(--df-grid-font-size, var(--mantine-font-size-sm))' } }} multiple={isMultiple} onChange={handleFilterChange}
+                    value={utils.normalizeFilterValue({ value: filterValue, operator, isMultiple })}
+                    options={options.map(option => ({ ...option, label: tTranslate(option.label ?? '', tOpts) }))} />;
             }
-
             case 'date':
             case 'dateTime': {
-                const columnType = column.type;
-                const filterFormat = fixedFilterFormat[columnType];
-                const format = systemDateTimeFormat(columnType === 'date', false, stateData.dateTime);
-                const DateComponent = columnType === 'dateTime' ? DateTimePicker : DatePicker;
-
-                // Parse and validate date value once
-                let dateValue = null;
-                if (filterValue) {
-                    const parsedDate = dayjs(filterValue);
-                    dateValue = parsedDate.isValid() ? parsedDate : null;
-                }
-
-                return (
-                    <LocalizationProvider dateAdapter={AdapterDayjs}>
-                        <DateComponent
-                            label={tTranslate(label, tOpts)}
-                            format={format}
-                            value={dateValue}
-                            onChange={(newValue) => {
-                                if (!newValue || !newValue.isValid()) {
-                                    handleFilterChange(null);
-                                } else {
-                                    handleFilterChange(newValue.format(filterFormat));
-                                }
-                            }}
-                            slotProps={{
-                                textField: {
-                                    variant: "standard",
-                                    size: "small",
-                                    sx: { minWidth: 150 }
-                                }
-                            }}
-                        />
-                    </LocalizationProvider>
-                );
+                const Picker = column.type === 'dateTime' ? DateTimePicker : DatePicker;
+                const format = systemDateTimeFormat(column.type === 'date', false, stateData.dateTime);
+                return <Picker label={fieldLabel} format={format} value={filterValue || null}
+                    slotProps={{ textField: { size: 'small', style: { minWidth: 150 } } }}
+                    onChange={value => handleFilterChange(value?.isValid() ? value.format(fixedFilterFormat[column.type]) : null)} />;
             }
-
             default:
-                return (
-                    <TextField
-                        variant="standard"
-                        label={tTranslate(label, tOpts)}
-                        value={filterValue}
-                        onChange={(e) => handleFilterChange(e.target.value)}
-                        size="small"
-                        sx={{ minWidth: 150 }}
-                    />
-                );
+                return <TextInput {...common} value={filterValue} inputMode={column.type === 'number' ? 'numeric' : undefined}
+                    onChange={event => handleFilterChange(event.currentTarget.value)} />;
         }
     };
 

@@ -1,8 +1,10 @@
+import { selectionChange } from '../selection';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
-import * as yup from 'yup';
+import { z } from 'zod';
 import Form from '../src/lib/components/Form/Form.js';
+import { MantineProvider } from '@mantine/core';
 import FormLayout from '../src/lib/components/Form/field-mapper.js';
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +21,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getRecord: mocks.getRecord, saveRecord: mocks.saveRecord, deleteRecord: mocks.deleteRecord, getLookups: mocks.getLookups }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: vi.fn(), transport: mocks.transport, DATA_PARSERS: { json: x => x } }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('../src/lib/components/Dialog', () => ({ DialogComponent: (props) => { mocks.dialogs.push(props); return null; } }));
+vi.mock('../src/lib/components/Dialog', () => ({ ConfirmDialog: (props) => { mocks.dialogs.push(props); return null; } }));
 vi.mock('../src/lib/components/Form/relations', () => ({ default: ({ readOnly }) => <div data-testid="relations" data-readonly={String(readOnly)} /> }));
 
 const model = {
@@ -28,6 +30,8 @@ const model = {
     formConfig: {}, tabs: { main: 'Main' }, getValidationSchema: () => undefined, navigateBack: false
 };
 beforeEach(() => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     vi.clearAllMocks();
     mocks.dialogs.length = 0;
     mocks.router.useParams = () => ({ id: '7' });
@@ -36,7 +40,7 @@ beforeEach(() => {
     mocks.saveRecord.mockResolvedValue(true);
     mocks.getLookups.mockResolvedValue([]);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); delete HTMLElement.prototype.scrollIntoView; vi.unstubAllGlobals(); });
 
 it('delete-only tabbed forms cannot submit through Finish', async () => {
     render(<Form model={{ ...model, formConfig: { showTabbed: true }, columns: [{ ...model.columns[0], tab: 'main' }] }} />);
@@ -48,7 +52,7 @@ it('delete-only tabbed forms cannot submit through Finish', async () => {
 
 it.each(['handleSubmit', 'submitForm'])('guards custom layout submission via %s', async (method) => {
     const beforeSubmit = vi.fn();
-    const Layout = ({ handleSubmit, formik }) => <button onClick={() => (method === 'handleSubmit' ? handleSubmit : formik.submitForm)()}>Custom form</button>;
+    const Layout = ({ handleSubmit, form }) => <button onClick={() => (method === 'handleSubmit' ? handleSubmit : form.submitForm)()}>Custom form</button>;
     render(<Form model={model} Layout={Layout} beforeSubmit={beforeSubmit} />);
     await screen.findByText('Custom form');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Custom form' })); });
@@ -108,51 +112,58 @@ it('record locks prevent editing while allowing authorized deletion', async () =
 });
 
 function mountField(type, value, extraColumn = {}, readOnly = true) {
-    const formik = { values: { value }, touched: {}, errors: {}, setFieldValue: vi.fn(), handleChange: vi.fn(), handleBlur: vi.fn(), getFieldProps: () => ({ value }) };
-    const view = render(<FormLayout model={{ ...model, columns: [{ field: 'value', type, label: 'Value', lookup: 'options', ...extraColumn }] }} formik={formik} fieldConfigs={{}} lookups={{ options: [{ value: 1, label: 'One', ParentId: 1, ParentName: 'Group' }] }} id="7" readOnly={readOnly} />);
-    return { formik, ...view };
+    const form = { values: { value }, touched: {}, errors: {}, setFieldValue: vi.fn(), handleChange: vi.fn(), handleBlur: vi.fn(), getFieldProps: () => ({ value }) };
+    const view = render(<MantineProvider><FormLayout model={{ ...model, columns: [{ field: 'value', type, label: 'Value', lookup: 'options', ...extraColumn }] }} form={form} fieldConfigs={{}} lookups={{ options: [{ value: 1, label: 'One', ParentId: 1, ParentName: 'Group' }] }} id="7" readOnly={readOnly} /></MantineProvider>);
+    return { form, ...view };
 }
 
 it.each(['autocomplete', 'chipInput'])('%s cannot edit or clear read-only values', (type) => {
-    const { formik } = mountField(type, type === 'autocomplete' ? [1] : ['tag']);
+    const { form } = mountField(type, type === 'autocomplete' ? [1] : ['tag']);
     const input = screen.getByRole('combobox');
     expect(input.disabled).toBe(true);
     fireEvent.change(input, { target: { value: 'new' } });
     fireEvent.blur(input);
-    expect(formik.setFieldValue).not.toHaveBeenCalled();
+    expect(form.setFieldValue).not.toHaveBeenCalled();
 });
 
 it('read-only JSON stays unmodified after debounce', async () => {
-    const { formik } = mountField('json', '{ "key": "original" }');
+    const { form } = mountField('json', '{ "key": "original" }');
     const input = screen.getByRole('textbox');
     expect(input.readOnly).toBe(true);
     fireEvent.change(input, { target: { value: 'changed' } });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
-    expect(formik.setFieldValue).not.toHaveBeenCalled();
+    expect(form.setFieldValue).not.toHaveBeenCalled();
 });
 
 it('read-only day selection blocks presets and day avatars', () => {
-    const { formik, container } = mountField('dayRadio', '0111110');
+    const { form, container } = mountField('dayRadio', '0111110');
     for (const radio of screen.getAllByRole('radio')) expect(radio.disabled).toBe(true);
     fireEvent.click(container.querySelector('[aria-disabled="true"]'));
-    expect(formik.setFieldValue).not.toHaveBeenCalled();
+    expect(form.setFieldValue).not.toHaveBeenCalled();
 });
 
 it('read-only tree selection disables its checkbox', () => {
-    const { formik } = mountField('treeCheckbox', '1');
+    const { form } = mountField('treeCheckbox', '1');
     const checkbox = screen.getAllByRole('checkbox', { hidden: true })[0];
     expect(checkbox.disabled).toBe(true);
-    expect(screen.getByRole('treeitem').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('Group')).toBeTruthy();
     fireEvent.click(checkbox);
-    expect(formik.setFieldValue).not.toHaveBeenCalled();
+    expect(form.setFieldValue).not.toHaveBeenCalled();
 });
 
 it('read-only file picker cannot replace a file', () => {
-    const { formik } = mountField('filePicker', 'existing.pdf');
+    const { form } = mountField('filePicker', 'existing.pdf');
     const input = screen.getByLabelText('Choose File');
     expect(input.disabled).toBe(true);
     fireEvent.change(input, { target: { files: [new File(['data'], 'new.txt')] } });
-    expect(formik.setFieldValue).not.toHaveBeenCalled();
+    expect(form.setFieldValue).not.toHaveBeenCalled();
+});
+
+it('evaluates disabled callbacks against current values for Mantine number inputs', () => {
+    const { container } = mountField('number', 2, { disabled: form => form.values.value < 1 }, false);
+    const input = container.querySelector('input');
+    expect(input.disabled).toBe(false);
+    expect(input.getAttribute('aria-label')).toBe('Value');
 });
 
 it('evaluates column read-only callbacks instead of treating functions as true', () => {
@@ -170,10 +181,10 @@ it('disables Save throughout beforeSubmit, validation and saving', async () => {
     let finishBeforeSubmit, finishValidation, finishSave;
     const beforeSubmit = vi.fn(() => new Promise(resolve => { finishBeforeSubmit = resolve; }));
     const validate = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finishValidation = resolve; })).mockResolvedValue(true);
-    const schema = yup.object({ name: yup.string().test('pending', 'Invalid name', validate) });
+    const schema = z.object({ name: z.string().refine(validate, 'Invalid name') });
     mocks.saveRecord.mockReturnValue(new Promise(resolve => { finishSave = resolve; }));
     render(<Form model={{ ...model, permissions: { edit: true }, getValidationSchema: () => schema }} beforeSubmit={beforeSubmit} />);
-    // Wait for Formik to apply the loaded record before testing submission state.
+    // Wait for form to apply the loaded record before testing submission state.
     await screen.findByDisplayValue('Example');
     const save = await screen.findByRole('button', { name: 'Save' });
     fireEvent.click(save);
@@ -200,15 +211,18 @@ it('prevents changing an open remote-select portal during save', async () => {
     mocks.saveRecord.mockReturnValue(new Promise(resolve => { finishSave = resolve; }));
     mocks.getLookups.mockResolvedValue([{ value: '1', label: 'One' }, { value: '2', label: 'Two' }]);
     const Layout = props => {
-        useEffect(() => { formState = props.formik; }, [props.formik]);
+        useEffect(() => { formState = props.form; }, [props.form]);
         return <FormLayout {...props} />;
     };
     const { container } = render(<Form model={{
         ...model, permissions: { edit: true },
         columns: [{ field: 'choice', type: 'remoteSelect', label: 'Choice', lookup: 'choices' }],
     }} Layout={Layout} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
-    const option = await screen.findByRole('option', { name: 'Two' });
+    const lookup = await screen.findByRole('combobox');
+    fireEvent.focus(lookup);
+    fireEvent.click(lookup);
+    const option = (await screen.findByText('Two')).closest('[role=option]');
+    expect(option).toBeTruthy();
     expect(container.querySelector('form').contains(option)).toBe(false);
     fireEvent.submit(container.querySelector('form'));
     await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledTimes(1));
@@ -217,6 +231,27 @@ it('prevents changing an open remote-select portal during save', async () => {
     expect(formState.values.choice).toBe('1');
     await act(async () => { finishSave(true); });
     expect(screen.getByRole('combobox').disabled).toBe(false);
+});
+
+it('passes the loaded options to a remote select onChange so it can copy lookup fields', async () => {
+    let formState;
+    mocks.getLookups.mockResolvedValue([{ value: '1', label: 'One', SKU: 'A' }, { value: '2', label: 'Two', SKU: 'B' }]);
+    const Layout = props => {
+        useEffect(() => { formState = props.form; }, [props.form]);
+        return <FormLayout {...props} />;
+    };
+    render(<Form model={{
+        ...model, permissions: { edit: true },
+        columns: [{
+            field: 'choice', type: 'remoteSelect', label: 'Choice', lookup: 'choices',
+            onChange: selectionChange({ copy: { code: 'SKU' } })
+        }],
+    }} Layout={Layout} />);
+    const lookup = await screen.findByRole('combobox');
+    fireEvent.focus(lookup);
+    fireEvent.click(lookup);
+    fireEvent.click((await screen.findByText('Two')).closest('[role=option]'));
+    await waitFor(() => expect(formState.values.code).toBe('B'));
 });
 
 it('allows retry after beforeSubmit rejects', async () => {
@@ -239,7 +274,7 @@ it('allows retry after beforeSubmit rejects', async () => {
 
 it('re-enables Save after validation fails so the user can correct and retry', async () => {
     const validate = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
-    const schema = yup.object({ name: yup.string().test('retry', 'Invalid name', validate) });
+    const schema = z.object({ name: z.string().refine(validate, 'Invalid name') });
     render(<Form model={{ ...model, permissions: { edit: true }, getValidationSchema: () => schema }} />);
     const save = await screen.findByRole('button', { name: 'Save' });
     fireEvent.click(save);
@@ -270,7 +305,7 @@ it.each([
         ],
     };
     const Layout = (props) => {
-        useEffect(() => { formState = props.formik; }, [props.formik]);
+        useEffect(() => { formState = props.form; }, [props.form]);
         return <FormLayout {...props} />;
     };
     const onSaveSuccess = vi.fn();
@@ -279,7 +314,9 @@ it.each([
     await waitFor(() => expect(mocks.getLookups).toHaveBeenCalledTimes(1));
     expect(listRequests).toHaveBeenCalledTimes(2);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Changed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // Going back to the list is Save & Close's job; plain Save keeps the record open.
+    const saveButton = navigateBack === false ? 'Save' : 'Save & Close';
+    fireEvent.click(screen.getByRole('button', { name: saveButton }));
     await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledTimes(1));
     expect(screen.getByText('Available members')).toBeTruthy();
     expect(screen.getByText('Assigned members')).toBeTruthy();
@@ -287,7 +324,7 @@ it.each([
     for (const name of ['Save', 'Cancel', 'Copy', 'Delete']) {
         expect(screen.getByRole('button', { name, hidden: true }).disabled).toBe(true);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: saveButton, hidden: true }));
     expect(mocks.saveRecord).toHaveBeenCalledTimes(1);
     await act(async () => {
         if (outcome === 'error') rejectSave(new Error('Save failed'));
@@ -342,7 +379,7 @@ it.each([
         ],
     };
     const Layout = (props) => {
-        useEffect(() => { formState = props.formik; }, [props.formik]);
+        useEffect(() => { formState = props.form; }, [props.form]);
         return <FormLayout {...props} />;
     };
     const onCancel = vi.fn();

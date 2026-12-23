@@ -1,7 +1,5 @@
 import React, { useState } from "react";
-import Box from "@mui/material/Box";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
+import ViewTabs from '../ViewTabs';
 import { ChildGrid, CustomTabPanel, a11yProps } from "../Form/relations";
 
 const EMPTY_WHERE = [];
@@ -29,17 +27,17 @@ const EMPTY_WHERE = [];
  * @param {Object} [props.childGridStyle] - Style applied to every child grid container; also enables fill-height tab panels
  * @param {boolean} [props.showChildHeaderFilters] - Overrides showHeaderFilters on every child grid
  * @param {Object} [props.extraParams] - Extra request parameters merged into every child grid's list/export calls
- * @param {Object} [props.sx] - MUI sx prop forwarded to every child grid
+ * @param {Object} [props.childGridClassName] - CSS class forwarded to every child grid
  * @param {boolean} [props.collapsed] - Set by GridBase once the splitter is dragged down to the tab strip; drops the panels
  * @param {Function} [props.onExpandRequest] - Called when a tab is picked while collapsed, so the caller can reopen the panel
  * @param {React.ReactNode} [props.emptyMessage] - Shown in place of the child grids when no row is selected
  * @param {Function} [props.tTranslate] - Translation function used for tab labels
  * @param {Object} [props.tOpts] - Options passed to tTranslate
  */
-const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, where = EMPTY_WHERE, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, sx, collapsed = false, onExpandRequest, emptyMessage, tTranslate = (key) => key, tOpts = {} }) => {
+const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, where = EMPTY_WHERE, readOnly, disableCellRedirect, onCellClick, childGridStyle, showChildHeaderFilters, extraParams, childGridClassName, collapsed = false, onExpandRequest, emptyMessage, tTranslate = (key) => key, tOpts = {} }) => {
   const [tabIndex, setTabIndex] = useState(0);
 
-  const handleChange = (_, newValue) => {
+  const handleChange = (newValue) => {
     setTabIndex(newValue);
     // Picking a tab while the panel is dragged shut is a request to see that grid, so reopen it.
     if (collapsed) onExpandRequest?.();
@@ -53,16 +51,14 @@ const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, 
   const fillHeight = !!childGridStyle && showPanels;
 
   return (
-    <Box sx={{ width: '100%', minWidth: 0, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', minWidth: 0, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-        <Tabs value={tabIndex} onChange={handleChange} aria-label="child grid tabs" variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ flex: 1, minWidth: 0 }}>
-          {relations.map((relation, idx) => {
-            const childModel = models.find(({ name }) => name === relation) || {};
-            const label = childModel.listTitle || childModel.title || relation;
-            return <Tab key={relation} label={tTranslate(label, tOpts)} {...a11yProps(idx)} />;
-          })}
-        </Tabs>
-      </Box>
+    <div style={{ width: '100%', minWidth: 0, ...(fillHeight && { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }) }}>
+      <ViewTabs aria-label="child grid tabs" compact value={collapsed ? null : tabIndex} onChange={handleChange}
+        options={relations.map((relation, idx) => {
+          const child = models.find(({ name }) => name === relation);
+          const attributes = a11yProps(idx);
+          return { key: relation, value: idx, label: tTranslate(child?.listTitle || child?.title || relation, tOpts),
+            id: attributes.id, panelId: attributes['aria-controls'] };
+        })} />
       {showPanels
         ? relations.map((relation, idx) => (
           <CustomTabPanel value={tabIndex} index={idx} key={relation} fillHeight={fillHeight}>
@@ -78,12 +74,12 @@ const ChildGridTabs = React.memo(({ relations, models, parent, relationFilters, 
               gridStyle={childGridStyle}
               showHeaderFilters={showChildHeaderFilters}
               extraParams={extraParams}
-              sx={sx}
+              childGridClassName={childGridClassName}
             />
           </CustomTabPanel>
         ))
-        : !collapsed && <Box sx={{ p: 3 }}>{emptyMessage}</Box>}
-    </Box>
+        : !collapsed && <div style={{ padding: 24 }}>{emptyMessage}</div>}
+    </div>
   );
 });
 

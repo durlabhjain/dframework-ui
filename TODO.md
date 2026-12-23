@@ -6,7 +6,7 @@ Reviewed against the current source on October 22, 2026. Completed work has been
 
 - [ ] Validate malformed `baseData` URL JSON in `src/lib/components/Form/Form.js` without crashing the form. Record identifiers may be strings; do not assume all valid IDs are numeric.
 - [ ] Add client-side file size/type feedback in `Form/fields/fileUpload.js`, matching the model's `maxSize` and `formats`. Verify actual content and authorization on the server; an input's MIME value is not a security boundary.
-- [ ] Decide whether JSON fields need a model-supplied schema and chip fields need additional value validation. Number/string min/max and custom Yup validation already exist in `Grid/ui-models.js`.
+- [ ] Decide whether JSON fields need a model-supplied schema and chip fields need additional value validation. Number/string min/max and custom Zod validation already exist in `Grid/ui-models.js`.
 - [ ] Expand consistent user-facing error codes/messages and verify server details do not leak. The transport already filters long/HTML error messages.
 - [ ] Review component prop contracts and JSDoc/types for public APIs. A TypeScript migration remains an optional design decision, not a prerequisite for the JavaScript package.
 
@@ -21,12 +21,11 @@ Reviewed against the current source on October 22, 2026. Completed work has been
 ## Grid and form improvements
 
 - [ ] Review remaining Grid/Form complexity when changing those paths; several helpers, preferences, toolbar, child-grid, and panel components have already been extracted.
-- [ ] Review column memoization and processing cost with profiling. Grid requests already cancel superseded work, filter updates are debounced, remote lookups support lazy paging/search, and JSON edits are debounced.
+- [ ] Review column memoization and processing cost with profiling. Grid requests already cancel superseded work, filter updates are debounced, and remote lookups support lazy paging/search.
 - [ ] Consider lazy field/locale loading where consumer bundle analysis shows a benefit. Locale modules are still imported eagerly in `components/mui/locale/localization.js`.
 - [ ] Improve empty/loading states and mobile usability where the consuming app needs them.
 - [ ] Add upload progress feedback, richer field hints, or validation summaries where requested.
 - [ ] Document/export/import preference files if that workflow is required. Saved grid layouts, column order, list-state restoration, and reset already exist; see [GridPreferences](docs/GridPreferences.md).
-- [ ] Review remaining legacy MUI export APIs when upgrading MUI X.
 
 ## Documentation and maintenance
 
@@ -43,7 +42,6 @@ These remain proposals, not scheduled defects or a promised version roadmap.
 
 - [ ] Bulk editing/deletion and shared filter URLs; row selection, export, filters, saved preferences, and grouping already exist.
 - [ ] Inline editing, draft autosave/restore, reusable form templates, or richer conditional/dependent field configuration.
-- [ ] Optional Community/lite package or alternate module formats, if a concrete consumer needs them. The supported distribution remains ESM with Premium peers.
 - [ ] Shared dark-mode/RTL theming contracts, audit-log UI, offline synchronization, or realtime/collaboration features.
 - [ ] Storybook, contribution templates, or changelog automation if the team adopts those workflows.
 

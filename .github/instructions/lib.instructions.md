@@ -20,8 +20,7 @@ files and existing tests before changing behavior. README and
 - Group external imports before internal components/hooks/utilities. Use the
   existing `@/` source alias or established relative imports. Prefer default
   component exports and named utility exports, matching surrounding code.
-- Prefer MUI `sx`, theme spacing and `styled()` for reusable styles; reserve inline
-  styles for genuinely dynamic values. Check responsive behavior and accessibility.
+- Use FrameworkProvider and Mantine tokens for shared styling. Use CSS classes for nested selectors and style for dynamic values.
 - Add intended public APIs in `src/lib/index.js`; verify actual exports rather
   than assuming an internal component is public. Keep assets and external peers
   consistent with `vite.config.ts` and the release distribution contract.
@@ -47,7 +46,7 @@ files and existing tests before changing behavior. README and
 ## Forms and relationships
 
 - `components/Form/Form.js` is internal, not a public Form export; `Relations` is
-  exported. Preserve Formik state, model-derived/custom Yup validation, conditional
+  exported. Preserve TanStack Form state, model-derived/custom Zod validation, conditional
   fields, dependent lookups, permissions and relationship behavior.
 - `field-mapper.js` is authoritative for supported fields (including child grids,
   remote selects, upload/picker, JSON, tree, date/time and relationship fields).
@@ -67,7 +66,7 @@ files and existing tests before changing behavior. README and
   Custom hooks live under `hooks/`; `useMobile` lives under `components/`.
 - Use existing i18next/model translation helpers for user-facing text, dayjs for
   existing date behavior and StateProvider's configured timezone utilities.
-- Locale data follows MUI's structure under `components/mui/locale/`. Preserve all
+- Locale data lives under `components/locale/`. Preserve all
   current locales: English, Turkish, Spanish, Danish, German, Greek, French,
   Portuguese and Italian. Verify affected translations and formatting.
 

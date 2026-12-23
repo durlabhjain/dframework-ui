@@ -14,13 +14,12 @@ vi.mock('../src/lib/components/SnackBar', () => ({ useSnackbar: () => mocks.snac
 vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: () => mocks.translation }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: x => x } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
+vi.mock('../src/lib/components/Grid/TanStackGrid', async (importOriginal) => {
     const actual = await importOriginal();
-    return { ...actual, DataGridPremium: props => {
+    return { ...actual, default: props => {
         mocks.gridProps = props;
-        return <actual.DataGridPremium {...props} disableVirtualization />;
+        return <actual.default {...props} disableVirtualization />;
     } };
 });
 
@@ -50,7 +49,7 @@ async function click(record = row, field = 'name', action) {
 
 it.each(['grid', 'form', 'both'])('copy-only users can open records with %s actions', async (actions) => {
     await mount({ actions, permissions: { add: true, copy: true, edit: false, delete: false } });
-    expect(mocks.gridProps.columns.find(col => col.field === 'name').cellClassName).toBe('mui-grid-linkColumn');
+    expect(mocks.gridProps.columns.find(col => col.field === 'name').cellClassName).toBe('df-grid-link');
     await click();
     expect(mocks.router.navigate).toHaveBeenCalledWith('/items/7');
 });
@@ -77,7 +76,7 @@ it('users without record actions see plain text and cannot open the form', async
 
 it('detail panel links remain styled and toggle without mutation permissions', async () => {
     await mount({ getDetailPanelContent: () => <div>Details</div> });
-    expect(mocks.gridProps.columns.find(col => col.field === 'name').cellClassName).toBe('mui-grid-linkColumn');
+    expect(mocks.gridProps.columns.find(col => col.field === 'name').cellClassName).toBe('df-grid-link');
     await click();
     expect(mocks.gridProps.detailPanelExpandedRowIds.has(7)).toBe(true);
     expect(mocks.router.navigate).not.toHaveBeenCalled();

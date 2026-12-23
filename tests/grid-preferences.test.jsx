@@ -1,7 +1,11 @@
+import { FrameworkProvider } from '../src/lib/theme';
+import TanStackGrid from '../src/lib/components/Grid/TanStackGrid.js';
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import Grid from '../src/lib/components/Grid/index.js';
+
+const TestTheme = ({ children }) => <FrameworkProvider env="test">{children}</FrameworkProvider>;
 
 const mocks = vi.hoisted(() => ({
     request: vi.fn(),
@@ -26,12 +30,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: mocks.request, DATA_PARSERS: { json: (value) => value } }));
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getList: mocks.getList, getRecord: vi.fn(), deleteRecord: vi.fn(), saveRecord: vi.fn() }));
 // Avoid loading the entire icon catalog through the export menu's barrel import.
-vi.mock('@mui/icons-material', () => ({ GridOn: () => null, Code: () => null, Language: () => null, TableChart: () => null, DataObject: () => null }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('@mui/x-data-grid-premium', async (importOriginal) => {
-    const actual = await importOriginal();
-    return { ...actual, DataGridPremium: (props) => <actual.DataGridPremium {...props} disableVirtualization /> };
-});
 
 const model = {
     title: 'Items', preferenceId: 'items', api: '/items', readOnly: true,
@@ -73,7 +72,7 @@ function mount({ saved, overrides, strict = false, gridProps = {} } = {}) {
     }
     const apiRef = { current: null };
     const element = <Grid model={{ ...model, ...overrides }} apiRef={apiRef} preserveListState {...gridProps} />;
-    const view = render(strict ? <StrictMode>{element}</StrictMode> : element);
+    const view = render(strict ? <StrictMode>{element}</StrictMode> : element, { wrapper: TestTheme });
     return { ...view, apiRef };
 }
 
@@ -84,13 +83,13 @@ function openPreferences() {
     fireEvent.click(screen.getByRole('button', { name: /^Preferences/ }));
 }
 
-it('applies a default once and reset restores the model layout and controlled models', async () => {
-    const { apiRef } = mount();
+it.each([['TanStack', TanStackGrid]])('applies the default and resets layout and models with renderer %s', async (_engine, gridRenderer) => {
+    const { apiRef } = mount({ gridProps: { gridRenderer } });
     await ready();
     expect(apiRef.current.exportState().columns.columnVisibilityModel.name).toBe(false);
     expect(apiRef.current.getSortModel()).toMatchObject([{ field: 'id', sort: 'desc' }]);
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.getSortModel()).toEqual([]));
     expect(apiRef.current.exportState().columns.columnVisibilityModel).toEqual({});
     expect(mocks.request).toHaveBeenCalledTimes(1);
@@ -161,7 +160,7 @@ it('does not revive a restored preference label after reset and a toolbar remoun
     const { apiRef, rerender } = mount({ saved: snapshot });
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     rerender(<Grid model={{ ...model, showToolbar: false }} apiRef={apiRef} preserveListState />);
     rerender(<Grid model={model} apiRef={apiRef} preserveListState />);
     await waitFor(() => expect(screen.getByRole('button', { name: /^Preferences/ }).disabled).toBe(false));
@@ -184,7 +183,7 @@ it('applying a partial preference resets controlled models omitted from it', asy
     const { apiRef } = mount();
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Other'));
+    fireEvent.click(await screen.findByText('Other'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Preferences (Other)' })).toBeTruthy());
     expect(apiRef.current.getSortModel()).toEqual([]);
 });
@@ -204,7 +203,7 @@ it('keeps a pristine reset baseline across Strict Mode effects and snapshot rest
     const { apiRef } = mount({ saved: snapshot, strict: true });
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.getColumn('name').width).toBe(150));
     expect(apiRef.current.getSortModel()).toEqual([]);
     expect(apiRef.current.exportState().pagination.paginationModel).toEqual({ page: 0, pageSize: 50 });
@@ -229,7 +228,7 @@ it('offers reset for a restored snapshot without a saved preference and restores
     const originalWidth = apiRef.current.getColumn('id').width;
     act(() => apiRef.current.setColumnWidth('id', 250));
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.getColumn('id').width).toBe(originalWidth));
 });
 
@@ -241,7 +240,7 @@ it('applying another preference clears widths left over from the previous one', 
     await ready();
     expect(apiRef.current.getColumn('id').width).toBe(260);
     openPreferences();
-    fireEvent.click(screen.getByText('Other'));
+    fireEvent.click(await screen.findByText('Other'));
     await waitFor(() => expect(apiRef.current.getColumn('id').width).toBe(100));
     expect(screen.getByRole('button', { name: 'Preferences (Other)' })).toBeTruthy();
 });
@@ -276,8 +275,8 @@ it('saving a new default refreshes the menu without applying it', async () => {
     act(() => apiRef.current.setColumnWidth('id', 225));
     mocks.request.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ preferences: [preference, { prefId: 2, prefName: 'New', isDefault: true }] });
     openPreferences();
-    fireEvent.click(screen.getByText('Add Preference'));
-    fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'New' } });
+    fireEvent.click(await screen.findByText('Add Preference'));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Preference Name/ }), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Default' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
@@ -293,13 +292,34 @@ it('renaming the active preference updates its label without reapplying the defa
     act(() => apiRef.current.setColumnWidth('id', 225));
     mocks.request.mockResolvedValueOnce(true).mockResolvedValueOnce({ preferences: [{ ...preference, prefName: 'Renamed' }] });
     openPreferences();
-    fireEvent.click(screen.getByText('Manage Preferences'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
-    fireEvent.change(screen.getByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Renamed' } });
+    fireEvent.click(await screen.findByText('Manage Preferences'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Preference Name/ }), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Preferences (Renamed)' })).toBeTruthy());
     expect(mocks.request.mock.calls[1][0].params).toMatchObject({ action: 'save', prefId: 1, prefName: 'Renamed' });
     expect(apiRef.current.getColumn('id').width).toBe(225);
+});
+
+it('translates the preference dialog titles and the pager of its grid', async () => {
+    const tTranslate = mocks.translation.tTranslate;
+    mocks.translation.tTranslate = text => `[${text}]`;
+    try {
+        mount();
+        await ready();
+        fireEvent.click(screen.getByRole('button', { name: /Preferences/ }));
+        fireEvent.click(await screen.findByText('[Manage Preferences]'));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.textContent).toContain('[Manage Preferences]');
+        // The saved preferences fit one page, where the footer offers no jump box, so rows-per-page
+        // is the pager control on screen to check the translation through.
+        expect(within(dialog).queryByRole('button', { name: '[Go]' })).toBe(null);
+        expect(within(dialog).getByLabelText('[Rows per page]')).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole('button', { name: '[Edit]' }));
+        await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('[Edit] [Preference]'));
+    } finally {
+        mocks.translation.tTranslate = tTranslate;
+    }
 });
 
 it('deleting the active preference uses prefId and clears its label without changing the layout', async () => {
@@ -307,8 +327,8 @@ it('deleting the active preference uses prefId and clears its label without chan
     await ready();
     mocks.request.mockResolvedValueOnce(true).mockResolvedValueOnce({ preferences: [] });
     openPreferences();
-    fireEvent.click(screen.getByText('Manage Preferences'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    fireEvent.click(await screen.findByText('Manage Preferences'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     const dialog = (await screen.findByText('Confirm delete')).closest('[role="dialog"]');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
@@ -325,7 +345,7 @@ it('preserves column widths while applying a grouping preference', async () => {
     } }] });
     const { apiRef } = mount({ overrides: { disableRowGrouping: false } });
     await ready();
-    expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']);
+    await waitFor(() => expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']));
     expect(apiRef.current.getColumn('id').width).toBe(260);
 });
 
@@ -336,7 +356,7 @@ it('resets restored aggregation to the empty model baseline', async () => {
     });
     await ready();
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.exportState().aggregation).toBeUndefined());
 });
 
@@ -397,12 +417,12 @@ it('preserves the existing reference-triggered refresh contract by default', asy
     expect(mocks.getList).toHaveBeenCalledTimes(1);
 });
 
-it('cancels an in-flight list on explicit refresh and ignores its late result', async () => {
+it.each([['TanStack', TanStackGrid]])('cancels refresh and ignores the stale result with %s', async (_engine, gridRenderer) => {
     const paramsModel = { ...model, preferenceId: undefined };
     const apiRef = { current: null };
     let resolveOld;
     mocks.getList.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
-    const element = (refreshKey) => <Grid model={paramsModel} apiRef={apiRef}
+    const element = (refreshKey) => <Grid gridRenderer={gridRenderer} model={paramsModel} apiRef={apiRef}
         extraParamsComparison="value" extraParams={{ status: 0 }} refreshKey={refreshKey} />;
     const { rerender } = render(element(0));
     await ready();
@@ -416,10 +436,10 @@ it('cancels an in-flight list on explicit refresh and ignores its late result', 
     expect(apiRef.current.getRow(2).name).toBe('fresh');
 });
 
-it('coalesces a parameter change with refresh and preserves paging and sorting', async () => {
+it.each([['TanStack', TanStackGrid]])('coalesces refresh and preserves paging and sorting with %s', async (_engine, gridRenderer) => {
     const paramsModel = { ...model, preferenceId: undefined };
     const apiRef = { current: null };
-    const element = (status, refreshKey) => <Grid model={paramsModel} apiRef={apiRef}
+    const element = (status, refreshKey) => <Grid gridRenderer={gridRenderer} model={paramsModel} apiRef={apiRef}
         extraParamsComparison="value" extraParams={{ status }} refreshKey={refreshKey} />;
     const { rerender } = render(element(0, 0));
     await ready();
@@ -436,6 +456,105 @@ it('coalesces a parameter change with refresh and preserves paging and sorting',
         sortModel: [{ field: 'name', sort: 'asc' }], extraParams: { status: 1 } });
 });
 
+it.each([
+    ['static rows', {}, { staticData: [{ id: 1, name: 'Local' }] }],
+    ['local sorting and filtering', { localSortAndFilter: true }, {}]
+])('offers the browser CSV and Excel downloads, and no server format, for %s', async (_mode, overrides, gridProps) => {
+    const { apiRef } = mount({
+        overrides: { ...overrides, preferenceId: undefined, permissions: { ...model.permissions, export: true }, pivotApi: '/pivot' },
+        gridProps
+    });
+    await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
+    expect(screen.getByText('CSV')).toBeTruthy();
+    expect(screen.getByText('Excel')).toBeTruthy();
+    expect(screen.queryByText(/^(Excel With Pivot|HTML|XML|JSON)$/)).toBeNull();
+    expect(apiRef.current).not.toHaveProperty('exportDataAsExcel');
+});
+
+it('writes the same rows as a workbook when the Excel item is chosen', async () => {
+    const blobs = [];
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { blobs.push(blob); return 'blob:grid'; });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => { });
+    const downloads = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { downloads.push(this.download); });
+    const { apiRef } = mount({
+        overrides: { preferenceId: undefined, permissions: { ...model.permissions, export: true },
+            columns: [{ field: 'id', type: 'number' }, { field: 'name', label: 'Name', type: 'string' }] },
+        gridProps: { staticData: [{ id: 1, name: 'Pear & "ripe"' }, { id: 2, name: 'Apple' }] }
+    });
+    await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
+    fireEvent.click(screen.getByText('Excel'));
+    expect(mocks.getList).not.toHaveBeenCalled();
+    expect(downloads).toEqual(['Items.xlsx']);
+    const bytes = new Uint8Array(await new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsArrayBuffer(blobs[0]);
+    }));
+    // A zip of the workbook parts: the signature, then the first entry's name.
+    expect(Array.from(bytes.subarray(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain('[Content_Types].xml');
+    expect(text).toContain('xl/worksheets/sheet1.xml');
+    expect(text).toContain('<t xml:space="preserve">Pear &amp; "ripe"</t>');
+    expect(text).toContain('<c r="A2"><v>1</v></c>');
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:grid'));
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+    click.mockRestore();
+});
+
+it('downloads the filtered and sorted rows and the visible columns of a static grid as CSV', async () => {
+    const blobs = [];
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { blobs.push(blob); return 'blob:grid'; });
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => { });
+    const downloads = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { downloads.push(this.download); });
+    const { apiRef } = mount({
+        overrides: { preferenceId: undefined, permissions: { ...model.permissions, export: true },
+            columns: [{ field: 'id', type: 'number' }, { field: 'name', label: 'Name', type: 'string' },
+                { field: 'share', label: 'Share', type: 'percentage' }, { field: 'secret', type: 'string', exportable: false }] },
+        gridProps: { staticData: [
+            { id: 1, name: 'Pear, "ripe"', share: 12.34, secret: 'x' }, { id: 2, name: '=SUM(A1)', share: -5, secret: 'x' },
+            { id: 3, name: 'Apple', share: null, secret: 'x' }, { id: 4, name: 'Zucchini', share: 1, secret: 'x' }] }
+    });
+    await waitFor(() => expect(apiRef.current?.getColumn('name')).toBeTruthy());
+    act(() => {
+        apiRef.current.setColumnVisibility('id', false);
+        apiRef.current.setSortModel([{ field: 'name', sort: 'asc' }]);
+        apiRef.current.setFilterModel({ items: [{ field: 'name', operator: 'doesNotContain', value: 'zucc' }] });
+    });
+    await waitFor(() => expect(apiRef.current.getSortedRowIds()).toEqual([2, 3, 1]));
+    fireEvent.click(screen.getByText('CSV'));
+    expect(mocks.getList).not.toHaveBeenCalled();
+    expect(downloads).toEqual(['Items.csv']);
+    const bytes = new Uint8Array(await new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsArrayBuffer(blobs[0]);
+    }));
+    expect(Array.from(bytes.subarray(0, 3))).toEqual([0xEF, 0xBB, 0xBF]);
+    expect(new TextDecoder().decode(bytes.slice(3))).toBe(
+        ['Name,Share', "'=SUM(A1),-5.0%", 'Apple,', '"Pear, ""ripe""",12.3%'].join('\r\n'));
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:grid'));
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
+    click.mockRestore();
+});
+
+it('routes pivot exports to the server with template, configuration and active parameters', async () => {
+    const pivot = { ...model, preferenceId: undefined, pivotApi: '/reports/pivot',
+        exportTemplate: 'sales-history-pivot', configFileName: 'sales-history' };
+    render(<Grid model={pivot} gridRenderer={TanStackGrid} extraParams={{ status: 2 }} />);
+    await ready();
+    fireEvent.click(screen.getByText('Excel With Pivot'));
+    await waitFor(() => expect(mocks.getList).toHaveBeenCalledTimes(2));
+    expect(mocks.getList.mock.calls[1][0]).toMatchObject({
+        api: pivot.pivotApi, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        extraParams: { status: 2, template: pivot.exportTemplate, configFileName: pivot.configFileName }
+    });
+});
+
 it('exports current parameters without cancelling an in-flight list request', async () => {
     const paramsModel = { ...model, preferenceId: undefined };
     mocks.getList.mockReturnValueOnce(new Promise(() => {}));
@@ -443,7 +562,7 @@ it('exports current parameters without cancelling an in-flight list request', as
     await ready();
     const listSignal = mocks.getList.mock.calls[0][0].signal;
     mocks.getList.mockResolvedValue(undefined);
-    fireEvent.click(screen.getByRole('button', { name: /export/i }));
+    fireEvent.click(screen.getByText('CSV').closest('details').querySelector('summary'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(mocks.getList).toHaveBeenCalledTimes(2));
     expect(mocks.getList.mock.calls[1][0]).toMatchObject({ contentType: 'text/csv', extraParams: { status: 2 }, signal: null });
@@ -458,8 +577,76 @@ it('reset reads the latest defaults after a rerender', async () => {
     defaultName = 'after';
     rerender(<Grid model={{ ...model, defaultFilters }} apiRef={apiRef} preserveListState />);
     openPreferences();
-    fireEvent.click(screen.getByText('Reset to Default'));
+    fireEvent.click(await screen.findByText('Reset to Default'));
     await waitFor(() => expect(apiRef.current.exportState().filter.filterModel.items).toMatchObject([
         { field: 'name', operator: 'contains', value: 'after' }
     ]));
+});
+
+it('sorts and filters local records and preserves typed selection without a list request', async () => {
+    const onRowClick = vi.fn();
+    const staticData = [{ id: 2, name: 'Bravo' }, { id: 0, name: 'Alpha' }];
+    const { apiRef } = mount({
+        overrides: { preferenceId: null, showHeaderFilters: true, checkboxSelection: true, debounceTimeOut: 0 },
+        gridProps: { gridRenderer: TanStackGrid, staticData, onRowClick }
+    });
+    await screen.findByText('Alpha');
+    fireEvent.click(screen.getByRole('checkbox', { name: '0' }));
+    expect([...apiRef.current.getSelectedRows().keys()]).toEqual([0]);
+    fireEvent.click(screen.getByText('Alpha'));
+    expect(onRowClick.mock.calls[0][0].id).toBe(0);
+    const row = screen.getByText('Alpha').closest('tr');
+    fireEvent.keyDown(row, { key: 'ArrowRight' });
+    expect(document.activeElement.dataset.field).toBe('id');
+    fireEvent.keyDown(document.activeElement, { key: 'Enter' });
+    expect(onRowClick).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'name' }), { key: 'ArrowRight' });
+    expect(apiRef.current.getColumn('name').width).toBe(160);
+    fireEvent.click(screen.getByRole('button', { name: 'name' }));
+    expect(screen.getAllByRole('row')[1].textContent).toContain('Alpha');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'name' }), { target: { value: 'Br' } });
+    await waitFor(() => expect(screen.queryByText('Alpha')).toBeNull());
+    expect(screen.getByText('Bravo')).toBeTruthy();
+    expect(mocks.getList).not.toHaveBeenCalled();
+});
+
+it('uses the configured date operator input and keeps prohibited actions out of the candidate toolbar', async () => {
+    const operator = { value: 'is', InputComponent: ({ colDef }) => <input aria-label={colDef.field} /> };
+    const { apiRef } = mount({
+        overrides: {
+            preferenceId: null, showHeaderFilters: true, columns: [
+                ...model.columns, { field: 'created', type: 'date', filterOperators: [operator] }
+            ],
+            permissions: { ...model.permissions, export: false }
+        },
+        gridProps: { gridRenderer: TanStackGrid }
+    });
+    await ready();
+    expect(screen.getByRole('textbox', { name: 'created' })).toBeTruthy();
+    expect(screen.queryByText('CSV')).toBeNull();
+    expect(screen.queryByText('Add Items')).toBeNull();
+    act(() => apiRef.current.setColumnVisibility('created', false));
+    expect(screen.queryByRole('textbox', { name: 'created' })).toBeNull();
+    expect(apiRef.current.exportState().columns.columnVisibilityModel.created).toBe(false);
+});
+
+it('groups filtered client rows and computes independent subtotals and a custom grand total', async () => {
+    const { container, apiRef } = mount({
+        overrides: { preferenceId: null, disableRowGrouping: false,
+            columns: [...model.columns, { field: 'qty', type: 'number' }] },
+        gridProps: { gridRenderer: TanStackGrid, rowGroupingField: ['name'],
+            gridProps: { disableAggregation: false, aggregationModel: { id: 'caption', qty: 'avg' },
+                aggregationFunctions: { caption: { apply: () => 'Total' } } },
+            staticData: [{ id: 1, name: 'East', qty: 2 }, { id: 2, name: 'East', qty: 4 }, { id: 3, name: 'West', qty: 9 }] }
+    });
+    const east = await screen.findByRole('button', { name: 'East' });
+    expect(east.textContent).toContain('(2)');
+    expect(east.closest('tr').querySelector('[data-field="qty"]').textContent).toBe('3');
+    expect(container.querySelector('tfoot [data-field="qty"]').textContent).toBe('5');
+    expect(container.querySelector('tfoot [data-field="id"]').textContent).toBe('Total');
+    fireEvent.click(east);
+    expect(container.querySelector('tr[data-id="1"]')).toBeTruthy();
+    act(() => apiRef.current.setFilterModel({ items: [{ field: 'qty', operator: '>', value: 3 }] }));
+    await waitFor(() => expect(container.querySelector('tfoot [data-field="qty"]').textContent).toBe('6.5'));
+    await waitFor(() => expect(apiRef.current.exportState().rowGrouping.model).toEqual(['name']));
 });

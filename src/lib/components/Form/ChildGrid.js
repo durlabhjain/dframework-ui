@@ -15,9 +15,9 @@ import { UiModel } from '../Grid/ui-models';
  * @param {Function} [params.onCellClick] - Cell click handler
  * @param {Object} [params.gridStyle] - Style applied to the child grid container (also toggles fill-height layout)
  * @param {boolean} [params.showHeaderFilters] - Overrides the model's showHeaderFilters setting for this child grid
- * @param {Object} [params.sx] - MUI sx prop forwarded to the child grid
+ * @param {Object} [params.childGridClassName] - CSS class forwarded to the child grid
  */
-const ChildGrid = memo(({ relation, parentFilters, extraParams, parent, where, models, readOnly, disableCellRedirect, onCellClick, gridStyle, showHeaderFilters, sx }) => {
+const ChildGrid = memo(({ relation, parentFilters, extraParams, parent, where, models, readOnly, disableCellRedirect, onCellClick, gridStyle, showHeaderFilters, childGridClassName }) => {
   const modelConfigOfChildGrid = models.find(({ name }) => name === relation);
   // Child grids need their own hideBreadcrumb/showHeaderFilters even when several tabs share the
   // same underlying model, so we can't set those directly on modelConfigOfChildGrid - that instance
@@ -56,7 +56,7 @@ const ChildGrid = memo(({ relation, parentFilters, extraParams, parent, where, m
       disableCellRedirect={disableCellRedirect}
       onCellClick={onCellClick}
       gridStyle={gridStyle}
-      sx={sx}
+      className={childGridClassName}
     />
   );
 });

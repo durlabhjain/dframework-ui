@@ -1,5 +1,3 @@
-import Box from '@mui/material/Box';
-
 function CustomTabPanel(props) {
   const { children, value, index, fillHeight, ...other } = props;
   const isActive = value === index;
@@ -12,7 +10,7 @@ function CustomTabPanel(props) {
       style={fillHeight && isActive ? { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } : undefined}
       {...other}
     >
-      {isActive && <Box sx={fillHeight ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : { p: 3 }}>{children}</Box>}
+      {isActive && <div style={fillHeight ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : { padding: 24 }}>{children}</div>}
     </div>
   );
 }

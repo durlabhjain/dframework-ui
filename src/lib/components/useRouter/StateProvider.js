@@ -1,8 +1,8 @@
 import { createContext, use, useRef, useState, useCallback, useMemo } from 'react';
-import { locales } from '../mui/locale/localization';
+import { locales } from '../locale/localization';
 import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '../SnackBar';
 
@@ -126,10 +126,9 @@ const StateProvider = ({ children, apiEndpoints: initialApiEndpoints = EMPTY_API
    * @returns {Object} An object with a getLocalizedString function.
    */
   const useLocalization = useCallback(() => {
-    const currentLocaleData = locale;
-    const localeData = locales[currentLocaleData];
+    const localeData = locales[locale === 'ptPT' ? 'pt-PT' : locale];
     function getLocalizedString(key) {
-      return currentLocaleData === 'pt-PT' || currentLocaleData === 'ptPT' ? localeData.components.MuiDataGrid.defaultProps.localeText[key] || key : localeData[key] || key;
+      return localeData?.[key] || key;
     }
     return { getLocalizedString };
   }, [locale]);

@@ -1,31 +1,10 @@
-import { useMemo } from 'react';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import { FormHelperText } from '@mui/material';
-import Checkbox from '@mui/material/Checkbox';
+import { Checkbox } from '@mantine/core';
 
-const Field = ({ column, field, formik, otherProps }) => {
-    const handleChange = (event) => {
-        formik.setFieldValue(field, event.target.checked);
-    }
-    const fieldValue = formik.values[field];
-    const checked = useMemo(() => fieldValue ?? !!column.defaultValue, [fieldValue, column.defaultValue]);
-    const isDisabled = typeof column.readOnly === 'function' ? column.readOnly(formik) : column.readOnly; 
-    return <div key={field}>
-        <FormControlLabel
-            control={
-                <Checkbox
-                    {...otherProps}
-                    name={field}
-                    disabled={isDisabled || column.disabled === true}
-                    checked={checked}
-                    onChange={handleChange}
-                    onBlur={formik.handleBlur}
-                    defaultChecked={column.defaultValue}
-                />
-            }
-        />
-        <FormHelperText error={formik.touched[field] && Boolean(formik.errors[field])} >{formik.touched[field] && formik.errors[field]}</FormHelperText>
-    </div>
-}
+const Field = ({ column, field, form }) => (
+    <Checkbox name={field} aria-label={column.accessibleLabel} disabled={column.readOnly || column.disabled === true}
+        checked={Boolean(form.values[field] ?? column.defaultValue)}
+        onChange={form.handleChange} onBlur={form.handleBlur}
+        error={form.touched[field] && form.errors[field]} />
+);
 
 export default Field;

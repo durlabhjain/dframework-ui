@@ -1,58 +1,21 @@
-import * as React from 'react';
-import { FormHelperText } from '@mui/material';
-import FormControl from '@mui/material/FormControl';
-import Autocomplete from '@mui/material/Autocomplete';
-import TextField from '@mui/material/TextField';
+import { MultiSelect } from '@mantine/core';
 import useCascadingLookup from '../../../hooks/useCascadingLookup';
+import { layers } from '../../../layers';
+import { optionsById, typedValue } from '../../options';
 
-const consts = {
-    limitTags: 5
+export default function Field({ column, field, form, lookups, dependsOn = [], fieldConfigs = {}, mode, model }) {
+    const { options } = useCascadingLookup({ column, form, lookups, dependsOn, model, isAutoComplete: true });
+    const byId = optionsById(options);
+    const raw = form.values[field] ?? [];
+    const selected = Array.isArray(raw) ? raw.map(String) : String(raw).split(/,\s*/).filter(Boolean);
+    const disabled = column.readOnly || (mode !== 'copy' && fieldConfigs.disabled);
+    return <MultiSelect searchable clearable disabled={disabled} aria-label={column.accessibleLabel}
+        comboboxProps={{ zIndex: layers.popover }} value={selected}
+        data={Array.from(byId, ([value, item]) => ({ value, label: String(item.label), disabled: item.isDisabled }))}
+        error={form.touched[field] && form.errors[field]}
+        onChange={ids => {
+            if (disabled) return;
+            const values = ids.map(id => typedValue(byId, id));
+            form.setFieldValue(field, column.dataFormat === 'array' ? values : values.join(', '));
+        }} />;
 }
-
-const Field = React.memo(({ column, field, formik, lookups, dependsOn = [], fieldConfigs = {}, mode, model, ...otherProps }) => {
-    const { options } = useCascadingLookup({ column, formik, lookups, dependsOn, model, isAutoComplete: true });
-    let inputValue = formik.values[field] || [];
-    if (!Array.isArray(inputValue)) {
-        inputValue = inputValue.split(", ").map(Number);
-    }
-    const selectedValues = new Set(inputValue);
-    const filteredCombos = options.filter(option => selectedValues.has(option.value)) || [];
-    const isDisabled = column.readOnly || (mode !== 'copy' && fieldConfigs.disabled);
-    const handleAutoCompleteChange = (_, newValue) => {
-        if (isDisabled) return;
-        let toSave = newValue?.map(val => val.value) || [];
-        // multi-select values are stored as array or as comma-separated-string based on dataFormat
-        if (column.dataFormat !== 'array') {
-            toSave = toSave.length ? toSave.join(', ') : '';
-        }
-        formik.setFieldValue(field, toSave);
-    };
-
-    return (
-        <FormControl
-            fullWidth
-            key={field}
-            variant="standard"
-            error={formik.touched[field] && Boolean(formik.errors[field])}
-        >
-            <Autocomplete
-                {...otherProps}
-                multiple
-                id={field}
-                limitTags={column.limitTags || consts.limitTags}
-                options={options || []}
-                getOptionLabel={(option) => option.label || ''}
-                defaultValue={filteredCombos}
-                renderInput={(params) => <TextField {...params} variant="standard" />}
-                onChange={handleAutoCompleteChange}
-                value={filteredCombos}
-                size="small"
-                disabled={isDisabled}
-            />
-            {formik.touched[field] && formik.errors[field] && <FormHelperText>{formik.errors[field]}</FormHelperText>}
-        </FormControl>
-    )
-});
-
-export default Field;
-

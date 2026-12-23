@@ -1,9 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
-import * as yup from 'yup';
+import { z } from 'zod';
 import Form from '../src/lib/components/Form/Form.js';
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +16,7 @@ vi.mock('../src/lib/hooks/useModelTranslation', () => ({ useModelTranslation: ()
 vi.mock('../src/lib/components/Grid/crud-helper', () => ({ getRecord: mocks.getRecord, saveRecord: mocks.saveRecord, deleteRecord: mocks.deleteRecord, getLookups: mocks.getLookups }));
 vi.mock('../src/lib/components/Grid/httpRequest', () => ({ default: vi.fn(), transport: mocks.transport, DATA_PARSERS: { json: x => x } }));
 vi.mock('../src/lib/components/PageTitle', () => ({ default: () => null }));
-vi.mock('../src/lib/components/Dialog', () => ({ DialogComponent: () => null }));
+vi.mock('../src/lib/components/Dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('../src/lib/components/Form/relations', () => ({ default: () => null }));
 
 const name = { field: 'name', type: 'string', label: 'Name', required: true };
@@ -29,15 +26,15 @@ const model = {
     columns: [name, startDate],
     initialValues: { name: '', startDate: '', notes: '' },
     permissions: { add: true, edit: true, delete: false, copy: true },
-    getValidationSchema: () => yup.object({
-        name: yup.string().required('Name: required'),
-        startDate: yup.date().nullable().transform((value, original) => (original ? value : null)).required('Start Date: required')
+    getValidationSchema: () => z.object({
+        name: z.string().min(1, 'Name: required'),
+        startDate: z.unknown().refine(Boolean, 'Start Date: required')
     }),
     navigateBack: false
 };
 const stepped = (...tabbedColumns) => ({ ...model, formConfig: { showTabbed: true }, tabs: { first: 'First', second: 'Second' }, columns: tabbedColumns });
 
-const renderForm = (override) => render(<LocalizationProvider dateAdapter={AdapterDayjs}><Form model={override || model} /></LocalizationProvider>);
+const renderForm = (override) => render(<Form model={override || model} />);
 const findInput = (field) => waitFor(() => { const input = document.querySelector(`input[name="${field}"]`); expect(input).toBeTruthy(); return input; });
 const shownFields = () => [...document.querySelectorAll('input')].map(input => input.name);
 const click = async (label) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: label })); }); };
@@ -88,10 +85,10 @@ it('read-only forms can navigate past invalid values', async () => {
 it('a failed Finish returns to the earlier error and keeps Next available', async () => {
     renderForm({
         ...stepped({ ...name, tab: 'first' }, { field: 'notes', type: 'string', label: 'Notes', tab: 'second' }),
-        getValidationSchema: () => yup.object({
-            name: yup.string().when('notes', ([notes], schema) => notes === 'require name' ? schema.required('Name: required') : schema),
-            notes: yup.string()
-        })
+        getValidationSchema: () => z.object({
+            name: z.string(),
+            notes: z.string()
+        }).refine(data => data.notes !== 'require name' || data.name.length > 0, { path: ['name'], message: 'Name: required' })
     });
     await screen.findByRole('button', { name: 'Next' });
     await click('Next');
@@ -113,10 +110,10 @@ it('waits for asynchronous validation before allowing Next or Back', async () =>
     renderForm({
         ...stepped({ ...name, tab: 'first' }, { field: 'notes', type: 'string', label: 'Notes', tab: 'second' }),
         tabs: { first: 'First', second: 'Second', third: 'Third' },
-        getValidationSchema: () => yup.object({
-            name: yup.string().test('slow', 'Invalid', () => pauseValidation
+        getValidationSchema: () => z.object({
+            name: z.string().refine(() => pauseValidation
                 ? new Promise(resolve => { releaseValidation = resolve; })
-                : true)
+                : true, 'Invalid')
         })
     });
     await screen.findByRole('button', { name: 'Next' });
@@ -140,7 +137,7 @@ it('Next skips a configured step without validating its fields', async () => {
         ),
         tabs: { first: 'First', second: 'Second', third: 'Third' },
         initialValues: { skipNotes: true, name: '', notes: '' },
-        getValidationSchema: () => yup.object({ notes: yup.string().required('Notes: required') })
+        getValidationSchema: () => z.object({ notes: z.string().min(1, 'Notes: required') })
     });
     await screen.findByRole('button', { name: 'Next' });
     await click('Next');
@@ -168,25 +165,41 @@ it('editing the original keeps its saved date', async () => {
     mocks.getRecord.mockResolvedValue({ id: '7', record: { name: 'Weekly check', startDate: '2020-01-15T12:00:00.000Z' }, lookups: {} });
     renderForm();
     await screen.findByRole('button', { name: 'Save' });
-    expect((await findInput('startDate')).value).toBe('15-Jan-2020');
+    expect((await screen.findByDisplayValue('15-Jan-2020')).value).toBe('15-Jan-2020');
 });
 
-it('an unparseable date clears the field instead of crashing Next', async () => {
+it('an unparseable date keeps the saved date instead of crashing Next', async () => {
     mocks.router.useParams = () => ({ id: '7' });
     mocks.getRecord.mockResolvedValue({ id: '7', record: { startDate: '2026-03-10T12:00:00.000Z' }, lookups: {} });
     renderForm(stepped({ ...startDate, tab: 'first' }, { field: 'notes', type: 'string', label: 'Notes', tab: 'second' }));
     await screen.findByRole('button', { name: 'Next' });
 
-    // 31-Feb fills every section, so MUI hands handleChange an invalid Dayjs rather than holding it back.
-    const user = userEvent.setup({ document });
-    await user.click(await findInput('startDate'));
-    await user.keyboard('31');
-    await user.keyboard('Feb');
-    await user.keyboard('2026');
+    const input = await screen.findByDisplayValue('10-Mar-2026');
+    fireEvent.change(input, { target: { value: '31-Feb-2026' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('10-Mar-2026');
     await click('Next');
+    expect(shownFields()).toEqual(['notes']);
+});
 
-    expect(document.querySelector('input[name="startDate"]').value).toBe('');
-    expect(shownFields()).toContain('startDate');
-    // Rendered through the textField slot with error:true, so it is red like every other field's message.
-    expect(screen.getByText('Start Date: required').classList).toContain('Mui-error');
+it.each(['resolve', 'reject'])('ignores a late record %s after navigating to another id', async outcome => {
+    const first = Promise.withResolvers();
+    mocks.getRecord.mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce({ id: '2', record: { name: 'Second' }, lookups: {} });
+    mocks.router.useParams = () => ({ id: '1' });
+    const view = renderForm();
+    const { signal } = mocks.getRecord.mock.calls[0][0];
+    mocks.router.useParams = () => ({ id: '2' });
+    view.rerender(<Form model={model} />);
+    expect(signal.aborted).toBe(true);
+    await screen.findByDisplayValue('Second');
+    await act(async () => {
+        if (outcome === 'reject') first.reject(new Error('Old record failed'));
+        else first.resolve({ id: '1', record: { name: 'First' }, lookups: {} });
+    });
+    expect(screen.getByDisplayValue('Second')).toBeTruthy();
+    expect(mocks.snackbar.showErrorCode).not.toHaveBeenCalled();
+    expect(mocks.router.navigate).not.toHaveBeenCalled();
+    view.unmount();
+    expect(mocks.getRecord.mock.calls[1][0].signal.aborted).toBe(true);
 });

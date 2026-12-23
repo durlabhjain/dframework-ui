@@ -1,6 +1,4 @@
-import Box from '@mui/material/Box';
-import { SimpleTreeView } from '@mui/x-tree-view/SimpleTreeView';
-import { TreeItem } from '@mui/x-tree-view/TreeItem';
+import { Checkbox, Stack } from '@mantine/core';
 
 /**
  * Builds a tree structure from a flat array of data.
@@ -40,7 +38,7 @@ const buildTree = (data = []) => {
  * @param {Object} props - The properties passed to the component.
  * @param {Object} props.column - The column metadata, including lookup information.
  * @param {string} props.field - The name of the field in the form to bind.
- * @param {Object} props.formik - The Formik instance for managing form state.
+ * @param {Object} props.form - The form instance for managing form state.
  * @param {Object} props.lookups - The lookup data for populating tree items.
  * @param {Array<Object>} props.data - Additional data for the tree.
  * @param {Object} props.otherProps - Other props for customization.
@@ -49,31 +47,26 @@ const buildTree = (data = []) => {
  * @param {string} props.mode - The mode of the form, such as 'edit' or 'copy'.
  * @returns {JSX.Element} The rendered tree view component.
  */
-export default function treeCheckBox({ column, field, formik, lookups, fieldConfigs, mode }) {
+export default function treeCheckBox({ column, field, form, lookups, fieldConfigs, mode }) {
   const options = lookups ? lookups[column.lookup] : [];
   const tree = buildTree(options);
-  const inputValue = formik.values[field]?.length ? formik.values[field].split(", ") : [];
+  const inputValue = form.values[field]?.length ? form.values[field].split(", ") : [];
   const isDisabled = column.readOnly || (mode !== 'copy' && fieldConfigs?.disabled);
-  const handleChange = (_, newValue) => {
-    if (isDisabled) return;
-    formik.setFieldValue(field, newValue?.join(', ') || '');
-  };
-  return (
-    <Box sx={{ minHeight: 350 }}>
-      <SimpleTreeView
-        selectedItems={inputValue}
-        onSelectedItemsChange={handleChange}
-        multiSelect
-        checkboxSelection
-      >
-        {tree.map((node) => (
-          <TreeItem key={node.value} itemId={node.value} label={node.label} disabled={isDisabled}>
-            {node.children.map((child) => (
-              <TreeItem key={child.value} itemId={child.value} label={child.label} disabled={isDisabled} />
-            ))}
-          </TreeItem>
-        ))}
-      </SimpleTreeView>
-    </Box>
+  const choice = node => (
+    <Checkbox label={node.label} checked={inputValue.includes(node.value)} disabled={isDisabled}
+      onChange={event => {
+        if (isDisabled) return;
+        const ids = event.currentTarget.checked ? [...inputValue, node.value] : inputValue.filter(id => id !== node.value);
+        form.setFieldValue(field, ids.join(', '));
+      }} />
   );
+
+  return <Stack gap="xs" mih={350}>
+    {tree.map(node => <details key={node.value}>
+        <summary style={{ cursor: "pointer" }}><span style={{ display: "inline-block" }}>{choice(node)}</span></summary>
+        <Stack pl="lg" gap="xs">
+          {node.children.map(child => <div key={child.value}>{choice(child)}</div>)}
+        </Stack>
+    </details>)}
+  </Stack>;
 }

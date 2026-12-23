@@ -1,20 +1,15 @@
-import { useFormik } from "formik";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import ThemeBoundary from '../ThemeBoundary';
+import { Button, Paper, Group, Center, Loader, Tooltip, Divider } from '@mantine/core';
+import { useModelForm } from '../../hooks/useModelForm';
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   getRecord,
   saveRecord,
   deleteRecord
 } from "../Grid/crud-helper";
-import Button from "@mui/material/Button";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
-import Divider from "@mui/material/Divider";
-import Tooltip from "@mui/material/Tooltip";
-import CircularProgress from "@mui/material/CircularProgress";
-import Box from "@mui/material/Box";
 import FormLayout from "./field-mapper";
 import { useSnackbar } from "../SnackBar";
-import { DialogComponent } from "../Dialog";
+import { ConfirmDialog } from "../Dialog";
 import { useStateContext, useRouter } from "../useRouter/StateProvider";
 import { LIST_STATE_PARAM, currentSearchParams } from "../Grid/listState";
 import PageTitle from "../PageTitle";
@@ -37,6 +32,8 @@ const consts = {
   copy: "Copy",
   edit: "Edit",
   number: "number",
+  save: "save",
+  saveAndClose: "saveAndClose",
   loadIdIndex: 1,
   editIdIndex: 0
 };
@@ -49,7 +46,7 @@ const Form = ({
   permissions = DEFAULT_PERMISSIONS,
   Layout = FormLayout,
   baseSaveData = DEFAULT_BASE_SAVE_DATA,
-  sx,
+  style,
   readOnly,
   beforeSubmit,
   deletePromptText,
@@ -77,6 +74,11 @@ const Form = ({
   const [data, setData] = useState({});
   const [lookups, setLookups] = useState({});
   const [isDeleting, setIsDeleting] = useState(false);
+  // Carries the clicked button's intent into the submit handler, which takes no arguments.
+  const closeAfterSave = useRef(false);
+  const recordSignal = useRef(null);
+  // Which save button is in flight, so only that one spins while the rest simply wait.
+  const [submittingAction, setSubmittingAction] = useState(null);
   const snackbar = useSnackbar();
   const [activeStep, setActiveStep] = useState(0);
   const activeStepContextValue = useMemo(() => ({ activeStep, setActiveStep }), [activeStep, setActiveStep]);
@@ -98,6 +100,9 @@ const Form = ({
   });
   const { hideBreadcrumb = false, navigateBack, actions: actionsMode = 'grid' } = model;
   const showFormActions = actionsMode === 'form' || actionsMode === 'both';
+  // A detail panel has no list route of its own and navigateBack false keeps the form
+  // open by design, so neither can offer "Save & Close".
+  const canClose = navigateBack !== false && !detailPanelId;
 
   const handleNavigation = useCallback(() => {
     let navigatePath;
@@ -123,6 +128,28 @@ const Form = ({
     navigate(navigatePath);
   }, [navigateBack, navigate, params, data, pathname]);
 
+  // Moves the route from the add URL onto the saved record so its tabs and child grids,
+  // which need a real id, open without leaving the form.
+  const navigateToRecord = useCallback((recordId) => {
+    const basePath = pathname.substring(0, pathname.lastIndexOf("/") + 1);
+    const listStateId = currentSearchParams().get(LIST_STATE_PARAM);
+    const listState = listStateId ? `?${LIST_STATE_PARAM}=${encodeURIComponent(listStateId)}` : "";
+    navigate(`${basePath}${recordId}${listState}`);
+  }, [pathname, navigate]);
+
+  // Id of the record a save created. Models whose API answers differently override it
+  // with getSavedRecordId(response).
+  const savedRecordId = useCallback((response) => {
+    if (typeof model.getSavedRecordId === consts.function) {
+      return model.getSavedRecordId(response);
+    }
+    const record = response?.data || response?.record || response;
+    // Some APIs answer with the bare id.
+    if (/^[1-9]\d*$/.test(String(record))) return record;
+    if (!record || typeof record !== consts.object) return null;
+    return record[model.idProperty] ?? record.Id ?? record.id ?? null;
+  }, [model]);
+
   const initialValues = useMemo(() => isNew
     ? { ...model.initialValues, ...data, ...baseSaveData }
     // oxlint-disable-next-line react/exhaustive-deps -- id kept as a dep so a route change forces recompute even though isNew already derives from it
@@ -136,25 +163,30 @@ const Form = ({
     const options = idWithOptions.split("-");
     return options.length > 1 ? options[consts.loadIdIndex] : id;
   }, [detailPanelId, idWithOptions, id]);
-  const loadRecord = useCallback(async () => {
+  const loadRecord = useCallback(async (signal) => {
     setIsLoading(true);
     try {
       const data = await getRecord({
         api: formApi,
         model,
         id: idToLoad,
+        signal,
       });
-      setActiveRecord(data);
+      if (!signal.aborted) setActiveRecord(data);
     } catch (error) {
-      errorOnLoad(error);
+      if (!signal.aborted) errorOnLoad(error);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
     // oxlint-disable-next-line react/exhaustive-deps -- errorOnLoad/setActiveRecord deliberately excluded: including them recreates loadRecord on every load (both depend transitively on `data`), retriggering the load effect and causing an infinite reload loop. idWithOptions is included on top of idToLoad so switching between edit and copy of the same record (idToLoad stays the same, only the "0-" prefix changes) still rebuilds the closure that isCopy is computed from.
   }, [formApi, model, idToLoad, idWithOptions]);
   
   useEffect(() => {
-    loadRecord();
+    const controller = new AbortController();
+    // Ignore late save results after switching records without cancelling a write already sent.
+    recordSignal.current = controller.signal;
+    loadRecord(controller.signal);
+    return () => controller.abort();
   }, [id, idToLoad, model, formApi, loadRecord]);
 
   const validationSchema = useMemo(
@@ -163,18 +195,24 @@ const Form = ({
     [id, model, translate, tOpts, tTranslate]
   );
 
-  const formik = useFormik({
-    enableReinitialize: true,
+  const form = useModelForm({
     initialValues,
     validationSchema: validationSchema,
     validateOnBlur: model?.validateOnBlur ?? false,
     onSubmit: async (values, { resetForm }) => {
-      if (!access.canSave) return;
+      const signal = recordSignal.current;
+      if (!access.canSave || !signal || signal.aborted) return;
       Object.keys(values).forEach(key => {
         if (typeof values[key] === consts.string) {
           values[key] = values[key].trim();
         }
       });
+      // The number input reports text such as "1." or "-0" while it is being edited.
+      for (const { field, type } of model.columns) {
+        if (type !== consts.number || values[field] === undefined) continue;
+        const number = values[field] === null || values[field] === "" ? null : Number(values[field]);
+        values[field] = Number.isFinite(number) ? number || 0 : null;
+      }
       // Keep fields mounted while saving so their grids and lookups do not reload.
       return saveRecord({
         id,
@@ -184,31 +222,40 @@ const Form = ({
       })
         .then((success) => {
           if (!success) return;
-          if (model.reloadOnSave) {
+          if (model.reloadOnSave && !signal.aborted) {
             return window.location.reload();
           }
           if (typeof onSaveSuccess === consts.function) {
             onSaveSuccess();
           }
-          const message = success.info ? success.info : `Record ${id === 0 ? "Added" : "Updated"} Successfully.`;
+          const message = success.info ? success.info : `Record ${isNew ? "Added" : "Updated"} Successfully.`;
           snackbar.showMessage(tTranslate(message, tOpts));
-          /**
-          * Handle navigation after form operations
-          * By default, the form navigates back to the grid after save/cancel operations.
-          * This behavior can be controlled by setting navigateBack "false" / false in model config which disables navigation completely.
-          */
-          if (navigateBack !== false) {
+          // The record on screen is no longer the one that was saved: leave the form and route alone.
+          if (signal.aborted) return;
+          // Only "Save & Close" returns to the list; navigateBack false (or a detail panel)
+          // keeps the form open for every save.
+          if (closeAfterSave.current && canClose) {
             handleNavigation();
-          } else {
-            resetForm({ values });
+            return;
           }
+          resetForm({ values });
+          // Without pointing the add route at the saved id the record stays "new": its
+          // tabs remain hidden and the next save would insert a second record.
+          if (isNew && canClose) {
+            const recordId = savedRecordId(success);
+            if (recordId) navigateToRecord(recordId);
+            else handleNavigation();
+            return;
+          }
+          // The initial values are rebuilt from data, so it has to hold what was just saved.
+          setData(previous => ({ ...previous, ...values }));
         })
         .catch((err) => {
           snackbar.showErrorCode(
             ERROR_CODES.AN_ERROR_OCCURRED,
             tTranslate(err?.message, tOpts)
           );
-          if (model.reloadOnSave) {
+          if (model.reloadOnSave && !signal.aborted) {
             resetForm();
           }
         });
@@ -226,9 +273,9 @@ const Form = ({
     if (navigateBack !== false) {
       handleNavigation();
     } else {
-      formik.resetForm();
+      form.resetForm();
     }
-  }, [formik, onCancel, navigateBack, handleNavigation]);
+  }, [form, onCancel, navigateBack, handleNavigation]);
 
   const errorOnLoad = useCallback((error) => {
     setIsLoading(false);
@@ -250,6 +297,7 @@ const Form = ({
         record[item.field] = "";
       }
     });
+    form.resetForm({ values: isNew || isCopy ? { ...model.initialValues, ...record, ...baseSaveData } : { ...baseSaveData, ...model.initialValues, ...record } });
     setData(record);
     setLookups(lookups);
     setIsLoading(false);
@@ -262,7 +310,7 @@ const Form = ({
     });
   };
   const handleFormCancel = useCallback((event) => {
-    if (formik.dirty && access.canSave) {
+    if (form.dirty && access.canSave) {
       setIsDiscardDialogOpen(true);
     } else {
       if (typeof onCancel === consts.function) {
@@ -271,7 +319,7 @@ const Form = ({
       if (navigateBack !== false) handleNavigation();
     }
     event.preventDefault();
-  }, [formik.dirty, access.canSave, onCancel, navigateBack, handleNavigation]);
+  }, [form.dirty, access.canSave, onCancel, navigateBack, handleNavigation]);
   const handleDelete = useCallback(async () => {
     if (!access.canDelete) return;
     try {
@@ -305,22 +353,28 @@ const Form = ({
     setData({ ...data, [name]: value });
   }, [data]);
 
-  const handleSubmit = useCallback(async (e) => {
+  const handleSubmit = useCallback(async (e, { close = false } = {}) => {
+    if (e?.type === "submit" && e.target !== e.currentTarget) return;
     if (e) e.preventDefault();
-    if (!access.canSave) return;
-    formik.setSubmitting(true);
+    if (!access.canSave || form.isSubmitting) return;
+    const signal = recordSignal.current;
+    closeAfterSave.current = close;
+    setSubmittingAction(close ? consts.saveAndClose : consts.save);
+    form.setSubmitting(true);
     try {
       if (typeof beforeSubmit === consts.function) {
-        await beforeSubmit({ formik , model });
+        await beforeSubmit({ form , model });
       }
-      const errors = await formik.validateForm();
+      if (signal.aborted) return;
+      const errors = await form.validateForm();
+      if (signal.aborted) return;
       if (Object.keys(errors).length > 0) {
-        formik.setTouched(Object.keys(errors).reduce((acc, key) => {
+        form.setTouched(Object.keys(errors).reduce((acc, key) => {
           acc[key] = true;
           return acc;
         }, {}), false);
       } else {
-        await formik.submitForm();
+        await form.submitForm();
       }
       const fieldName = model.columns.find((col) => errors[col.field])?.field || Object.keys(errors)[0];
       const errorMessage = errors[fieldName];
@@ -334,9 +388,11 @@ const Form = ({
         setActiveStep(Object.keys(model.tabs).indexOf(fieldConfig.tab));
       }
     } finally {
-      formik.setSubmitting(false);
+      closeAfterSave.current = false;
+      form.setSubmitting(false);
+      setSubmittingAction(null);
     }
-  }, [access.canSave, beforeSubmit, formik, model, snackbar, setActiveStep]);
+  }, [access.canSave, beforeSubmit, form, model, snackbar, setActiveStep]);
 
   const breadcrumbs = [
     { text: tTranslate(formTitle, tOpts) },
@@ -345,11 +401,24 @@ const Form = ({
   const showRelations = Number(id) !== 0 && Boolean(relations.length);
   const deleteRecordName = model.linkColumn ? data[model.linkColumn] : undefined;
   const { showPageTitle = true } = model;
+  // The sticky action row offsets itself by the app header only when the page itself scrolls.
+  // Inside a detail panel or any other scrolling box it pins to that box's own top edge, or the
+  // offset would leave a dead band that swallows the first field.
+  const stickyActions = useCallback(node => {
+    if (!node) return;
+    for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      const { overflowY } = getComputedStyle(parent);
+      if (overflowY === 'auto' || overflowY === 'scroll') {
+        node.style.setProperty('--df-form-actions-top', '0px');
+        return;
+      }
+    }
+  }, []);
   const showCopyButton = showFormActions && access.canCopy;
   const showDeleteButton = showFormActions && access.canDelete;
   const hasFormHeaderActions = showCopyButton || showDeleteButton;
   return (
-    <>
+    <ThemeBoundary>
       {showPageTitle && (
         <PageTitle
           navigate={navigate}
@@ -361,60 +430,66 @@ const Form = ({
         />
       )}
       <ActiveStepContext.Provider value={activeStepContextValue}>
-        <Paper sx={{ padding: 2, ...sx }}>
+        <Paper p={16} shadow="xs" style={style}>
           {isLoading ? (
-            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-              <CircularProgress />
-            </Box>
+            <Center py={32}>
+              <Loader />
+            </Center>
           ) : (
-          <form onSubmit={handleSubmit} noValidate inert={formik.isSubmitting} aria-busy={formik.isSubmitting}>
-            <Stack
-              direction="row"
-              spacing={2}
-              justifyContent="flex-end"
-              alignItems="center"
-              mb={1}
-            >
+          <form className="df-form" onSubmit={handleSubmit} noValidate inert={form.isSubmitting} aria-busy={form.isSubmitting}>
+            <Group className="df-form-actions" ref={stickyActions} justify="flex-end">
               {showCopyButton && (
                 <Button
-                  variant="contained"
-                  color="primary"
-                  disabled={formik.isSubmitting}
+                  variant="filled"
+                  color="blue"
+                  disabled={form.isSubmitting}
                   onClick={handleCopy}
                 >{tTranslate("Copy", tOpts)}</Button>
               )}
               {showDeleteButton && (
                 <Button
-                  variant="contained"
-                  color="error"
-                  disabled={formik.isSubmitting}
-                  sx={{ bgcolor: 'error.dark', '&:hover': { bgcolor: 'error.dark' } }}
+                  variant="filled"
+                  color="red.8"
+                  disabled={form.isSubmitting}
                   onClick={() => setIsDeleting(true)}
                 >{tTranslate("Delete", tOpts)}</Button>
               )}
               {showFormActions && hasFormHeaderActions && (
-                <Divider orientation="vertical" flexItem />
+                <Divider orientation="vertical" />
               )}
               {access.canSave && (
                 <Button
-                  variant="contained"
+                  // One green, two endings: Save & Close carries the fill, so Save is the
+                  // lower-emphasis outline - unless it is the only save button on the form.
+                  variant={canClose ? "outline" : "filled"}
                   type="submit"
-                  color="success"
-                  disabled={formik.isSubmitting}
-                  loading={formik.isSubmitting}
+                  color="green"
+                  disabled={form.isSubmitting}
+                  loading={submittingAction === consts.save}
                 >{tTranslate("Save", tOpts)}</Button>
               )}
+              {access.canSave && canClose && (
+                <Button
+                  variant="filled"
+                  type="button"
+                  color="green"
+                  disabled={form.isSubmitting}
+                  loading={submittingAction === consts.saveAndClose}
+                  onClick={(event) => handleSubmit(event, { close: true })}
+                >{tTranslate("Save & Close", tOpts)}</Button>
+              )}
               <Button
-                variant="contained"
+                variant="filled"
+               
                 type="button"
-                color="error"
-                disabled={formik.isSubmitting}
+                color="red"
+                disabled={form.isSubmitting}
                 onClick={handleFormCancel}
               >{tTranslate("Cancel", tOpts)}</Button>
-            </Stack>
+            </Group>
             <Layout
               model={model}
-              formik={formik}
+              form={form}
               data={data}
               fieldConfigs={fieldConfigs}
               onChange={handleChange}
@@ -422,13 +497,13 @@ const Form = ({
               id={id}
               handleSubmit={handleSubmit}
               mode={mode}
-              readOnly={access.fieldsReadOnly || formik.isSubmitting}
-              canSubmit={access.canSave && !formik.isSubmitting}
+              readOnly={access.fieldsReadOnly || form.isSubmitting}
+              canSubmit={access.canSave && !form.isSubmitting}
             />
           </form>
           )}
           {errorMessage && (
-            <DialogComponent
+            <ConfirmDialog
               open={!!errorMessage}
               onConfirm={clearError}
               onCancel={clearError}
@@ -437,9 +512,9 @@ const Form = ({
             >
               {" "}
               {errorMessage}
-            </DialogComponent>
+            </ConfirmDialog>
           )}
-          <DialogComponent
+          <ConfirmDialog
             open={isDiscardDialogOpen}
             onConfirm={handleDiscardChanges}
             onCancel={() => setIsDiscardDialogOpen(false)}
@@ -448,8 +523,8 @@ const Form = ({
             cancelText={tTranslate("Continue", tOpts)}
           >
             {tTranslate("Would you like to continue to edit or discard changes?", tOpts)}
-          </DialogComponent>
-          <DialogComponent
+          </ConfirmDialog>
+          <ConfirmDialog
             open={isDeleting}
             onConfirm={handleDelete}
             onCancel={() => {
@@ -461,13 +536,13 @@ const Form = ({
             <>
               {tTranslate("Are you sure you want to delete", tOpts)}{" "}
               {deleteRecordName && (
-                <Tooltip title={deleteRecordName} arrow>
+                <Tooltip label={deleteRecordName} withArrow>
                   <span>{String(deleteRecordName).length > 30 ? `${String(deleteRecordName).slice(0, 30)}...` : deleteRecordName}</span>
                 </Tooltip>
               )}
               ?
             </>
-          )}</DialogComponent>
+          )}</ConfirmDialog>
           {showRelations ? (
             <Relations
               readOnly={access.relationsReadOnly}
@@ -481,7 +556,7 @@ const Form = ({
           ) : null}
         </Paper>
       </ActiveStepContext.Provider>
-    </>
+    </ThemeBoundary>
   );
 };
 export default Form;

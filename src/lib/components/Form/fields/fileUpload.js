@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, RadioGroup, FormControlLabel, Radio, TextField, Button, Typography, Tooltip, CircularProgress } from "@mui/material";
+import { Box, Radio, TextInput, Button, Text, Tooltip, Loader, Group } from '@mantine/core';
 import { useRouter, useStateContext } from "../../useRouter/StateProvider";
 import { transport } from "../../Grid/httpRequest";
 import { useSnackbar } from "../../SnackBar";
@@ -8,12 +8,15 @@ import utils from "../../utils";
 const consts = { maxLength: 500 }; // Default max length for document link
 const { errorMapping } = utils;
 const MB = 1024 * 1024;
-function FileUpload({ column, field, formik }) {
-    const inputValue = formik.values[field] || "";
+function FileUpload({ column, field, form, tTranslate = (key) => key, tOpts }) {
+    const inputValue = form.values[field] || "";
     const { getApiEndpoint } = useStateContext();
-    const { maxSize, formats, readOnly } = column;
-    const uploadApi = getApiEndpoint("upload");
-    const mediaApi = getApiEndpoint("media");
+    // The upload contract is column configuration; the defaults are the original document-link form.
+    const { maxSize, formats, readOnly, uploadEndpoint = "upload", mediaEndpoint = "media",
+        groupField = "DocumentGroupId", associationField = "AssociationId", associationParam = "associationId" } = column;
+    const translated = (text, tags) => utils.replaceTags(tTranslate(text, tOpts), tags);
+    const uploadApi = getApiEndpoint(uploadEndpoint);
+    const mediaApi = getApiEndpoint(mediaEndpoint);
     const url = getApiEndpoint();
     const [formState, setFormState] = useState({
         isExternal: "no",
@@ -22,23 +25,22 @@ function FileUpload({ column, field, formik }) {
     const [loading, setLoading] = useState(false); // Add loading state
     const snackbar = useSnackbar();
     const { getParams, useParams } = useRouter();
-    const { associationId } = useParams() || getParams;
+    const associationId = (useParams() || getParams)[associationParam];
     const id = associationId?.split("-")[0] || 1;
 
-    const handleRadioChange = (event) => {
+    const handleRadioChange = (isExternal) => {
         if (readOnly) return;
-        const isExternal = event.target.value;
         setFormState({
             ...formState,
             isExternal,
             selectedFile: null
         });
-        formik.setFieldValue(field, formik.values[field]); // Reset form field value
+        form.setFieldValue(field, form.values[field]); // Reset form field value
     };
 
     const handleInputChange = (e) => {
         if (readOnly) return;
-        formik.setFieldValue(field, e.target.value);
+        form.setFieldValue(field, e.target.value);
     };
 
     const handleFileChange = (event) => {
@@ -46,11 +48,11 @@ function FileUpload({ column, field, formik }) {
         const selectedFile = event.target.files[0];
         if (!selectedFile) return;
         if (maxSize && selectedFile.size > maxSize * MB) {
-            snackbar.showError(`File size exceeds the maximum limit of ${maxSize} MB.`);
+            snackbar.showError(translated("File size exceeds the maximum limit of ${maxSize} MB.", { maxSize }));
             return;
         }
         if (Array.isArray(formats) && !formats.includes(selectedFile.type)) {
-            snackbar.showError(`Invalid file format. Allowed formats: ${formats.join(", ")}.`);
+            snackbar.showError(translated("Invalid file format. Allowed formats: ${formats}.", { formats: formats.join(", ") }));
             return;
         }
         setFormState((prev) => ({ ...prev, selectedFile }));
@@ -63,8 +65,8 @@ function FileUpload({ column, field, formik }) {
         try {
             const formData = new FormData();
             formData.append("file", formState.selectedFile);
-            formData.append("DocumentGroupId", formik.values.DocumentGroupId); // Doc group ID
-            formData.append("AssociationId", id); // Association ID
+            formData.append(groupField, form.values[groupField]);
+            formData.append(associationField, id);
             const response = await transport({
                 method: 'POST',
                 url: uploadApi,
@@ -74,11 +76,11 @@ function FileUpload({ column, field, formik }) {
             });
             const data = response.data || {};
             if (!data.success) {
-                snackbar.showError(data.message || "Upload failed");
+                snackbar.showError(data.message || translated("Upload failed"));
                 return;
             }
             const fileUrl = mediaApi + '/' + data.filePath;
-            formik.setFieldValue(field, fileUrl);
+            form.setFieldValue(field, fileUrl);
         } catch (error) {
             const statusCode = (error.message.match(/status code (\d{3})/) || [])[1];
             snackbar.showError(errorMapping[statusCode]);
@@ -97,89 +99,77 @@ function FileUpload({ column, field, formik }) {
         }));
     }
 
-    const isLengthExceeded = formik.values[field]?.length > (column.max || consts.maxLength);
+    const isLengthExceeded = form.values[field]?.length > (column.max || consts.maxLength);
     const colorScheme = isLengthExceeded ? 'red' : '';
 
     return (
         <Box>
             {/* Radio group */}
-            <Box sx={{ display: "flex", alignItems: "center", marginBottom: 2 }}>
-                <Typography variant="body1" sx={{ width: "150px", marginRight: 2 }}>
-                    External Link?
-                </Typography>
-                <RadioGroup
-                    row
-                    value={formState.isExternal}
-                    onChange={handleRadioChange}
-                    aria-label="is-external-link"
-                    name="is-external-link"
-                >
-                    <FormControlLabel value="yes" control={<Radio />} label="Yes" disabled={readOnly} />
-                    <FormControlLabel value="no" control={<Radio />} label="No" disabled={readOnly} />
-                </RadioGroup>
+            <Box style={{ display: "flex", alignItems: "center", marginBottom: 16 }}>
+                <Text style={{ width: "150px", marginRight: 16 }}>
+                    {translated("External Link?")}
+                </Text>
+                <Radio.Group value={formState.isExternal} onChange={handleRadioChange}>
+                    <Group><Radio value="yes" label={translated("Yes")} disabled={readOnly} />
+                        <Radio value="no" label={translated("No")} disabled={readOnly} /></Group>
+                </Radio.Group>
             </Box>
 
             {/* Document link */}
-            <Box sx={{ display: "flex", alignItems: "center", marginBottom: 2 }}>
-                <Typography variant="body1" sx={{ width: "150px", marginRight: 2 }}>
-                    Document Link
-                </Typography>
-                <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
+            <Box style={{ display: "flex", alignItems: "center", marginBottom: 16 }}>
+                <Text style={{ width: "150px", marginRight: 16 }}>
+                    {translated("Document Link")}
+                </Text>
+                <Box style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     {formState.isExternal === "yes" ? (
-                        <TextField
-                            fullWidth
+                        <TextInput
+                            w="100%"
                             value={inputValue}
-                            sx={{
-                                "& .MuiOutlinedInput-root": {
-                                    "& fieldset": { borderColor: colorScheme },
-                                    "&.Mui-focused fieldset": { borderColor: colorScheme },
-                                    "&:hover fieldset": { borderColor: colorScheme }
-                                }
-                            }}
+                            styles={{ input: { borderColor: colorScheme } }}
                             onChange={handleInputChange}
-                            InputProps={{ readOnly }}
-                            placeholder="Enter external link"
+                            readOnly={readOnly}
+                            placeholder={translated("Enter external link")}
                         />
                     ) : (
-                        <TextField
-                            fullWidth
+                        <TextInput
+                            w="100%"
                             value={inputValue}
-                            placeholder="Link autopopulated once uploaded"
-                            InputProps={{ readOnly: true }}
+                            placeholder={translated("Link autopopulated once uploaded")}
+                            readOnly
                         />
                     )}
-                    {isLengthExceeded && <Typography sx={{ color: 'red' }}>Maximum allowed length for the document link is {column.max} characters.</Typography>}
+                    {isLengthExceeded && <Text style={{ color: 'red' }}>{translated("Maximum allowed length for the document link is ${max} characters.", { max: column.max || consts.maxLength })}</Text>}
                 </Box>
             </Box>
 
             {/* File upload */}
             {formState.isExternal === "no" && (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <Box style={{ display: "flex", alignItems: "center", gap: 16 }}>
                     <Button
-                        variant="outlined"
+                        variant="outline"
                         component="label"
                         disabled={readOnly || loading}
                     >
-                        Choose File
-                        <input type="file" hidden aria-label="Choose file" disabled={readOnly} onChange={handleFileChange} />
+                        {translated("Choose File")}
+                        <input type="file" hidden aria-label={translated("Choose file")} disabled={readOnly} onChange={handleFileChange} />
                     </Button>
                     {formState.selectedFile && (
-                        <Tooltip title={formState.selectedFile.name} arrow>
-                            <Typography variant="body2">
+                        <Tooltip label={formState.selectedFile.name} withArrow>
+                            <Text size="sm">
                                 {formState.selectedFile.name.length > 20
                                     ? `${formState.selectedFile.name.substring(0, 20)}...`
                                     : formState.selectedFile.name}
-                            </Typography>
+                            </Text>
                         </Tooltip>
                     )}
 
                     <Button
-                        variant="contained"
-                        color="primary"
+                        variant="filled"
+
                         onClick={handleFileUpload}
                         disabled={readOnly || !formState.selectedFile || loading}
                     >
-                        {loading ? <CircularProgress size={24} color="inherit" /> : "Upload File"}
+                        {loading ? <Loader size={24} color="inherit" /> : translated("Upload File")}
                     </Button>
                 </Box>
             )}

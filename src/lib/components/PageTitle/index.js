@@ -1,13 +1,11 @@
+import { Box, Breadcrumbs, Text, Anchor, Button, ActionIcon, Paper, Flex } from '@mantine/core';
+import ThemeBoundary from '../ThemeBoundary';
 import { useEffect, useMemo } from "react";
 
-import { Box } from "@mui/material";
 import { withTranslation } from "react-i18next";
-import MuiTypography from "../Typography";
+import Typography from "../Typography";
 import useMobile from "../useMobile";
-import { Breadcrumbs, Typography, Link as MuiLink, Button, IconButton, Grid } from "@mui/material";
-import HelpIcon from '@mui/icons-material/Help';
 import HelpModal from "../HelpModal";
-import { Card, CardContent } from '@mui/material';
 import { useTranslation } from "react-i18next";
 
 const EMPTY_BREADCRUMBS = [];
@@ -46,39 +44,39 @@ function PageTitle({
   }, [title]);
 
   return (
-    <>
-      <MuiTypography className="print-only" text={tTranslate(titleHeading, tOpts)} />
+    <ThemeBoundary>
+      <Typography className="print-only" text={tTranslate(titleHeading, tOpts)} />
       {needToShowBreadcrumbs && (<>
-        <Card sx={{ mb: 3 }}>
-          <CardContent sx={{ backgroundColor: breadcrumbColor || '#fff' }}>
+        <Paper mb={24} shadow="xs">
+          <Box p={16} style={{ backgroundColor: breadcrumbColor || '#fff' }}>
             {/* Add BreadCrumbs  */}
-            <Grid container>
-              <Grid sx={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                <Breadcrumbs variant="h5" aria-label="breadcrumb" separator=">" className={`${titleClass} breadcrumbs-text-title text-max-width`}>
+            <Flex gap="sm">
+              <Flex style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+                <Breadcrumbs aria-label="breadcrumb" separator=">" className={`${titleClass} breadcrumbs-text-title text-max-width`}>
                   {breadcrumbs.map((breadcrumb, index) => index < breadcrumbsLasIndex ? (
-                    <MuiLink onClick={handleBack} key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`} variant="inherit" sx={{ textDecoration: 'none', color: '#1976d2' }}>
+                    <Anchor component="button" type="button" onClick={handleBack} key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`} style={{ textDecoration: 'none', color: 'var(--mantine-primary-color-filled)' }}>
                       {breadcrumb.text}
-                    </MuiLink>
-                  ) : <Typography key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`} variant="inherit">
+                    </Anchor>
+                  ) : <Text key={breadcrumbs.slice(0, index + 1).map(item => item.text).join('/')} className={`${titleClass} breadcrumbs-text-title text-max-width`}>
                     {breadcrumb.text}
-                  </Typography>)}
+                  </Text>)}
                 </Breadcrumbs>
-              </Grid>
-              {(enableBackButton) && <Grid sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                <Button variant="contained" onClick={handleBack}>{tTranslate('Back', tOpts)}</Button>
-              </Grid>}
-              {showHelpButton && <Grid sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-                <IconButton color="primary" title={tTranslate('Help', tOpts)} size="large">
-                  <HelpIcon fontSize="inherit" />
-                </IconButton>
-              </Grid>}
-            </Grid>
+              </Flex>
+              {(enableBackButton) && <Flex style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <Button variant="filled" onClick={handleBack}>{tTranslate('Back', tOpts)}</Button>
+              </Flex>}
+              {showHelpButton && <Flex style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <ActionIcon variant="subtle" title={tTranslate('Help', tOpts)} size="lg">
+                  ?
+                </ActionIcon>
+              </Flex>}
+            </Flex>
             {/* Title render */}
             <Box className="app-page-title--first">
               <div>
                 <div style={{ display: isMobile ? 'block' : "flex", alignItems: "center" }}>
                   <div style={{ flex: "1 0 auto" }}>
-                    <MuiTypography
+                    <Typography
                       className={`${titleClass} page-text-title`}
                       variant="p"
                       text={tTranslate(titleHeading, tOpts)}
@@ -95,11 +93,11 @@ function PageTitle({
                 <Box> {mobileRightComponent} </Box>
               </>
             )}
-          </CardContent>
-        </Card>
+          </Box>
+        </Paper>
         <HelpModal />
       </>)}
-    </>
+    </ThemeBoundary>
   );
 }
 
