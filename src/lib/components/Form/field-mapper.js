@@ -80,14 +80,20 @@ const StepMarker = ({ index, current, done }) => (
 );
 
 // The rule tying each marker to the one before it, so the row reads as a sequence of steps rather
-// than as separate discs. It is drawn inside the step it leads into and spans the gap behind it.
+// than as separate discs. It is drawn inside the step it leads into and spans the space behind it:
+// over the marker in a compact step, whose label sits underneath, and across the whole gap to the
+// previous step's title in a row, where a fixed-length dash left most of that gap empty.
 const stepGap = 16;
 const StepConnector = ({ compact, done }) => (
     <Box component="span" aria-hidden="true" style={{
-        position: 'absolute', height: 2, borderRadius: 2,
-        top: compact ? stepMarkerSize / 2 - 1 : 'calc(50% - 1px)',
-        left: compact ? `calc(-50% - ${stepGap - stepMarkerSize / 2}px)` : -stepGap,
-        width: compact ? `calc(100% + ${stepGap - stepMarkerSize}px)` : stepGap,
+        height: 2, borderRadius: 2,
+        ...(compact
+            ? {
+                position: 'absolute', top: stepMarkerSize / 2 - 1,
+                left: `calc(-50% - ${stepGap - stepMarkerSize / 2}px)`,
+                width: `calc(100% + ${stepGap - stepMarkerSize}px)`
+            }
+            : { flex: '1 1 auto', minWidth: stepGap }),
         background: done ? 'var(--df-primary)' : 'var(--mantine-color-gray-4)'
     }} />
 );
@@ -164,7 +170,12 @@ const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups,
             <ol data-compact={compact || undefined} style={{ display: 'flex', overflowX: 'auto', gap: stepGap, padding: 0, marginBottom: 20 }}>
                 {tabColumns.map(({ title, key }, index) => (
                     <li key={key} aria-current={index === activeStep ? 'step' : undefined}
-                        style={{ display: 'flex', flexDirection: compact ? 'column' : 'row', flex: 1, alignItems: 'center', gap: 6, position: 'relative' }}>
+                        style={{
+                            display: 'flex', flexDirection: compact ? 'column' : 'row', alignItems: 'center', gap: 6, position: 'relative',
+                            // A row's first step is as wide as its title; the rest share the space, and each one's
+                            // share is taken up by the rule running into it.
+                            flex: compact || index > 0 ? 1 : '0 0 auto'
+                        }}>
                         {index > 0 && <StepConnector compact={compact} done={index <= activeStep} />}
                         <StepMarker index={index} current={index === activeStep} done={index !== activeStep && (index < activeStep || isStepSkipped(index))} />
                         <Text component="span" fz={compact ? stepLabelFontSize.compact : stepLabelFontSize.default}>{tTranslate(title, tOpts)}</Text>

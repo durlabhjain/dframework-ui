@@ -214,7 +214,7 @@ export default function GridStyles() {
   font-size:1rem; line-height:1; color:var(--mantine-color-text); cursor:pointer;
 }
 [data-grid-engine] tbody button.df-grid-detail-toggle:hover { background:var(--mantine-color-default-hover) }
-/* Destructive icon action - clearing every filter condition at once. */
+/* Destructive action - clearing every filter condition at once. */
 [data-grid-engine] .df-grid-panel button.df-grid-danger { color:var(--df-danger); border-color:var(--df-danger) }
 [data-grid-engine] .df-grid-panel button.df-grid-danger:hover:not(:disabled) {
   background:var(--df-danger); border-color:var(--df-danger); color:var(--mantine-color-white);

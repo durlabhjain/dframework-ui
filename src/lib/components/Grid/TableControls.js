@@ -206,10 +206,9 @@ export function FilterPanel({ columns, toolbar, filters, locale, change }) {
                 ...model, items: [...model.items, build(choices[0], crypto.randomUUID())]
             })}>{locale.filterPanelAddFilter}</button>
             <span className="df-grid-dialog-spacer" />
+            <button className="df-grid-danger" type="button"
+                onClick={() => change({ ...model, items: [] })}>{locale.filterPanelRemoveAll}</button>
             <button className="df-grid-primary" type="button" onClick={apply}>{label('Apply')}</button>
-            {/* Drops every condition at once, rather than deleting them one row at a time. */}
-            <button className="df-grid-icon-btn df-grid-danger" type="button" title={locale.filterPanelRemoveAll}
-                aria-label={locale.filterPanelRemoveAll} onClick={() => change({ ...model, items: [] })}>×</button>
         </div>
     </PopupSurface>;
 }
