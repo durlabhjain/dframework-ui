@@ -18,7 +18,7 @@ record open, and a second button, **Save & Close**, does what Save used to do.
   supply `getSavedRecordId(response)` so a new record still reopens on its id.
   Without an id in the answer, Save returns to the list.
 
-## Version 2 - Mantine, TanStack and Zod
+## Version 3.0.0 - Mantine, TanStack and Zod
 
 Migrate the application together with this version. To roll back, revert the framework pin and the application callbacks together.
 
@@ -53,7 +53,7 @@ Migrate the application together with this version. To roll back, revert the fra
 
 - Replace `sx` with `style` for CSS properties and `className` for selectors, on `Form` (`style`), `GridBase` (`gridStyle`, `childGridClassName`) and `Typography`.
 - Remote select `getOptionSx` is now `getOptionStyle` and returns React CSS properties.
-- `DialogComponent`: see "Version 2 dialog changes" below.
+- `DialogComponent`: see "Version 3 dialog changes" below.
 - `fileUpload` columns can set `uploadEndpoint`, `mediaEndpoint`, `groupField`, `associationField` and `associationParam`. The defaults are the earlier fixed names. Its labels and the `dayRadio` labels go through the model translator; add the English text as keys if the translator does not return unknown keys unchanged.
 
 ### Removed exports
@@ -399,6 +399,6 @@ const { isLoading } = useFramework();
 
 ---
 
-## Version 2 dialog changes
+## Version 3 dialog changes
 
 DialogComponent keeps open, title, children, onConfirm, onCancel, yesNo, okText, cancelText, maxWidth and fullWidth. MUI slots, PaperProps, sx and transition props are retired. Use AppModal with contentProps, bodyProps, overlayProps, styles and classNames for custom surfaces. Supply actions for a custom footer or use compound sections when the layout owns scrolling. Dismiss callbacks take no MUI event or reason. Use closeOnEscape and closeOnClickOutside to control dismissal. Missing or false onCancel keeps a confirmation open until an explicit action. The grid preference dialog still uses the private grid renderer.

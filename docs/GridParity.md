@@ -1,4 +1,4 @@
-# Grid migration for 2.0
+# Grid migration for 3.0
 
 Model grids and GridBase use TanStack Table and TanStack Virtual. Install both React peers. Remove MUI Grid and its license initialization.
 
@@ -19,7 +19,7 @@ GridBase still owns the model, permissions, request cancellation, server paramet
 
 Run yarn test with tests/grid-server-grouping.test.jsx, tests/grid-preferences.test.jsx and tests/tanstack-grid.test.jsx. The shared cases cover the server total across pages. In the consuming application, verify authenticated actions, cross-page preferences, localized filters, backend exports and representative large records before release. The adapter targets the application contracts exercised here. Third-party grid slots, styling selectors and the full Premium imperative API are outside the compatibility guarantee.
 
-## Styling in 2.0
+## Styling in 3.0
 
 Mount FrameworkProvider above the app and load Mantine core and dates styles once. Pass Mantine theme overrides and locale there. Configure semantic palette names through theme.other (secondary, success, danger, warning, info). Use designColors for drawing APIs that require resolved colors. Use Mantine font, spacing, radius and color variables in CSS, including portaled controls.
 

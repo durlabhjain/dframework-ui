@@ -1345,7 +1345,7 @@ produce one list request. Existing list cancellation and export behavior apply.
 />
 ```
 
-## Selection validation in v2
+## Selection validation in v3
 
 Use `validate: 'selection'` on a `select` or `remoteSelect` to validate the original selection without casting numeric IDs to strings. The rule checks presence only. The server still verifies the ID, permissions and tenant scope.
 
@@ -1361,11 +1361,11 @@ Required single selections reject null, undefined, the empty string, 0 and '0'. 
 
 `UiModel.mapLookupItem(record)` normalizes a two-element tuple or an object to a new option. Object keys use the first non-nullish value from `LookupId`, `value`, `id` and the first non-nullish label from `DisplayValue`, `label`, `name`. Other object properties survive. Keep numeric coercion, request scoping and response envelopes in the consuming adapter.
 
-## Optional v2 modules
+## Optional v3 modules
 
 ### Model forms
 
-Breaking changes from version 1 are listed in [migration.md](migration.md). Import @mantine/core/styles.layer.css and @mantine/dates/styles.layer.css once in the host. Model forms, grid filters and date inputs use Mantine; a host FrameworkProvider or MantineProvider is reused when present.
+Breaking changes from version 2 are listed in [migration.md](migration.md). Import @mantine/core/styles.layer.css and @mantine/dates/styles.layer.css once in the host. Model forms, grid filters and date inputs use Mantine; a host FrameworkProvider or MantineProvider is reused when present.
 
 - Layouts, column callbacks and beforeSubmit receive `form`. Read `form.values`, `form.errors`, `form.touched` and `form.dirty`. Use `form.setFieldValue(name, value)` for edits. The underlying TanStack Form instance is `form.api`. Select callbacks receive the original typed value and options.
 - UiModel.getValidationSchema returns a Zod 4 object. Supply Zod field schemas in validationSchema overrides. A field override replaces its generated rules.
