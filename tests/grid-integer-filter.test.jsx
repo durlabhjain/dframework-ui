@@ -163,6 +163,22 @@ describe('a precision: 0 column', () => {
         await waitFor(() => expect(input.value).toBe('-4'));
     });
 
+    // A number box draws no clear cross of its own and the grid hides its spinner, so the cross is
+    // rendered beside it. It stays a number box: a search box holds the exact string it is handed
+    // and so threw away half-typed numbers as they were parsed.
+    it('clears a number header filter from the cross beside the box', async () => {
+        const { apiRef } = await mount({ showHeaderFilters: true });
+        const input = document.querySelector('thead input[type="number"]');
+        expect(document.querySelector('thead .df-grid-number-filter .df-grid-filter-clear')).toBeNull();
+        fireEvent.change(input, { target: { value: '4' } });
+        await waitFor(() => expect(filterValue(apiRef)).toBe(4));
+        const clear = document.querySelector('thead .df-grid-number-filter .df-grid-filter-clear');
+        expect(clear).not.toBeNull();
+        fireEvent.click(clear);
+        await waitFor(() => expect(filterValue(apiRef)).toBeUndefined());
+        expect(document.querySelector('thead input[type="number"]').value).toBe('');
+    });
+
     it('wraps every value-taking operator and leaves the valueless ones alone', async () => {
         const { apiRef } = await mount();
         const operators = apiRef.current.getColumn('Size').filterOperators;

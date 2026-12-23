@@ -79,6 +79,8 @@ function TableView(props) {
     // without it such a cell sizes the row itself and the rows come out several times too tall.
     const rowHeight = props.rowHeight || defaultRowHeight;
     const [activeRow, setActiveRow] = useState(null);
+    // Which column the toolbar's filter panel is open on, so a column menu can open it.
+    const [filterPanel, setFilterPanel] = useState(null);
     const [layout, setLayout] = useState(() => layoutFrom(initialState));
     const scroll = useRef(null);
     const [viewportWidth, setViewportWidth] = useState(0);
@@ -213,7 +215,7 @@ function TableView(props) {
     const { api, notify } = useTableApi(table, props, setLayout, view);
     const rightDetail = detailToggle && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
     const leftDetail = detailToggle && !rightDetail;
-    const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detailToggle));
+    const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
     // oxlint-disable-next-line react/incompatible-library
     const virtualized = records.length > 40 && !props.disableVirtualization && !props.getRowHeight;
     const virtual = useVirtualizer({
@@ -252,7 +254,8 @@ function TableView(props) {
     };
     const spacer = height => height > 0 && <tr aria-hidden="true"><td colSpan={count} style={{ height, padding: 0 }} /></tr>;
     const headers = table.getFlatHeaders();
-    const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view} />;
+    const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view}
+        panel={filterPanel} setPanel={setFilterPanel} />;
     const summaryCells = values => visible.map(column => {
         const def = column.columnDef.meta;
         const value = values?.[column.id];
@@ -292,6 +295,7 @@ function TableView(props) {
                     {checkboxSelection && <col style={{ width: 44 }} />}
                     {visible.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
                     {rightDetail && <col style={{ width: 48 }} />}
+                    <col data-grid-filler="" />
                 </colgroup>
                 {/* The header carries the body's own background: tinting it made the titles read as a
                     bar sitting on the grid rather than its first row. A rule under it does the dividing.
@@ -305,6 +309,7 @@ function TableView(props) {
                         {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
                             style={cellStyle}>{node?.headerName ?? node?.groupId}</th>)}
                         {rightDetail && <th />}
+                        <th data-grid-filler="" />
                     </tr>)}
                     <tr style={{ background: 'inherit' }}>
                         {grouped && <th style={{ width: groupWidth }}>{groupHeader}</th>}
@@ -333,10 +338,13 @@ function TableView(props) {
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
                                     style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
-                                {/* The column's own settings, on the column. */}
+                                {/* The column's own settings, on the column. Without a header filter row the
+                                    operator it picks has no box to take a value, so openFilterPanel hands
+                                    the column to the toolbar's filter panel instead. */}
                                 {!props.disableColumnMenu && <ColumnMenu column={column} def={def} toolbar={toolbar} locale={localeText}
                                     filterModel={filterModel} firstPage={firstPage}
                                     filterUi={!props.disableColumnFilter && toolbar.effectivePermissions?.filter !== false}
+                                    openFilterPanel={!headerFilters && showToolbar ? setFilterPanel : undefined}
                                     grouping={{
                                         enabled: !props.disableRowGrouping && def.groupable,
                                         active: fields.includes(column.id),
@@ -368,6 +376,7 @@ function TableView(props) {
                             </th>;
                         })}
                         {rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
+                        <th data-grid-filler="" />
                     </tr>
                 </thead>
                 <tbody>
@@ -383,6 +392,7 @@ function TableView(props) {
                                 <span className="df-grid-skeleton" />
                             </td>)}
                             {rightDetail && <td style={cellStyle} />}
+                            <td data-grid-filler="" />
                         </tr>)}
                     {spacer(before)}
                     {rendered.map((record, offset) => {
@@ -398,6 +408,7 @@ function TableView(props) {
                             {leftDetail && <td />}{checkboxSelection && <td />}
                             {summaryCells(record.summary)}
                             {rightDetail && <td />}
+                            <td data-grid-filler="" />
                         </tr>;
                         }
                         const params = paramsFor(record);
@@ -425,6 +436,7 @@ function TableView(props) {
                             {visible.map(column => <DataCell key={column.id} record={record} column={column}
                                 props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
                             {rightDetail && panelButton(params)}
+                            <td data-grid-filler="" />
                         </tr>
                         {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr data-grid-detail-row=""><td colSpan={count}><div data-grid-detail="">
                             {props.getDetailPanelContent(params)}
@@ -438,7 +450,7 @@ function TableView(props) {
                 {totals && <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     fontWeight: 600, color: 'var(--mantine-primary-color-filled)' }}>
                     <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td />}
-                        {summaryCells(totals)}{rightDetail && <td />}</tr>
+                        {summaryCells(totals)}{rightDetail && <td />}<td data-grid-filler="" /></tr>
                 </tfoot>}
             </table>
             {loading ? null : !visible.length ? <div role="status" className="df-grid-empty">{localeText.noColumnsOverlayLabel}</div>

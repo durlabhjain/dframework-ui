@@ -94,7 +94,7 @@ export default function GridStyles() {
    stays put while the header is stuck to the top of a scrolling grid. */
 [data-grid-engine] thead th {
   font-weight:500;
-  border-top:1px solid var(--df-ctl-border); border-bottom:1px solid var(--df-ctl-border);
+  border-bottom:1px solid var(--df-ctl-border);
 }
 /* The names and the filters under them are two bands, so a rule closes the titles off as well
    as the header as a whole. The cell holds both, so the line sits on the title's own row and
@@ -170,7 +170,23 @@ export default function GridStyles() {
   background:color-mix(in srgb,var(--mantine-primary-color-filled) 10%,var(--mantine-color-body,#fff)) !important;
   box-shadow:inset 3px 0 0 0 var(--mantine-primary-color-filled);
 }
-[data-grid-engine] .child-grid-selected-row td:first-child { font-weight:600 }
+
+/* A number filter and the cross that empties it read as one control: the box takes the room it
+   can and the cross sits at its trailing end, outside the box rather than over its last digit. */
+[data-grid-engine] .df-grid-number-filter { display:flex; align-items:center; gap:2px; width:100% }
+[data-grid-engine] .df-grid-number-filter > input { flex:1 1 auto; min-width:0; width:auto }
+/* The sign itself, in the colour the search box's own cross uses: the button chrome boxed it into
+   something heavier than the cross sitting one column over. */
+[data-grid-engine] .df-grid-number-filter > .df-grid-filter-clear {
+  flex:0 0 auto; background:none; border:0; padding:0; width:1rem; min-width:1rem; height:1rem;
+  font-size:0.875rem; line-height:1; cursor:pointer; color:var(--mantine-primary-color-filled);
+}
+
+/* The trailing column takes whatever width the real columns leave, so they keep the widths they
+   were given instead of being stretched across the grid. It holds nothing and is never a target,
+   but it draws its neighbours' rules so the header and row lines run the grid's full width. */
+[data-grid-engine] [data-grid-filler] { padding:0 }
+[data-grid-engine] tbody td[data-grid-filler] { border-bottom:1px solid var(--mantine-color-default-border,#ddd) }
 
 /* Export: one button with its caret on the trailing edge, and a card of formats below it. */
 [data-grid-engine] .df-grid-export-menu { position:relative }

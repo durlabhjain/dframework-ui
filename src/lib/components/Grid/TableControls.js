@@ -36,7 +36,43 @@ export const headerOperatorLabel = (op, locale = {}) => {
     return op.headerLabel ?? locale[operatorKey('headerFilterOperator', op.value)] ?? capitalizeFirst(operatorLabel(op, locale));
 };
 
-export function ColumnControls({ table, toolbar, view, props }) {
+// A number box has no clear control of its own: the browser draws its cross only on a search box,
+// and the spinner a number box offers instead is hidden by the grid's styles. A search box cannot
+// stand in, because it holds the exact string it is given and so discards half-typed numbers as
+// they are parsed. The cross therefore sits beside the box, outside it, and empties the filter.
+export const ClearableNumber = ({ value, onClear, clearLabel, ...rest }) => (
+    <span className="df-grid-number-filter">
+        <input type="number" value={value} {...rest} />
+        {value !== '' && value != null && <button className="df-grid-filter-clear" type="button"
+            aria-label={clearLabel ?? 'Clear'} title={clearLabel ?? 'Clear'} onClick={onClear}>×</button>}
+    </span>
+);
+
+// Leaf columns in the order the grid draws them, hidden ones included. The table's own ordered
+// lists leave hidden columns out, and getAllLeafColumns answers in definition order.
+const orderedColumns = (columns, order) => {
+    if (!order?.length) return columns;
+    const byId = new Map(columns.map(column => [column.id, column]));
+    const placed = order.map(id => byId.get(id)).filter(Boolean);
+    const placedIds = new Set(placed.map(column => column.id));
+    return [...placed, ...columns.filter(column => !placedIds.has(column.id))];
+};
+
+// Picking an operator keeps the value where the new operator still takes one, so switching from
+// "contains" to "equals" refines the search instead of clearing it. Shared by the column menu and
+// the filter panel it opens, so a column reads the same whichever of the two set its operator.
+export const withOperator = (items, { field, type }, operator) => {
+    const current = items.find(item => item.field === field);
+    const keep = operator.requiresFilterValue !== false && !['isEmpty', 'isNotEmpty'].includes(operator.value);
+    const previous = keep ? current?.value : undefined;
+    const value = operator.value === 'isAnyOf'
+        ? (Array.isArray(previous) ? previous : previous == null || previous === '' ? [] : [previous])
+        : (Array.isArray(previous) ? previous[0] ?? '' : previous ?? '');
+    const item = { id: current?.id ?? field, field, type, operator: operator.value, value };
+    return current ? items.map(entry => entry.field === field ? item : entry) : [...items, item];
+};
+
+export function ColumnControls({ table, toolbar, view, props, panel, setPanel }) {
     const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, model } = toolbar;
     const label = key => tTranslate(key, tOpts);
     // What the badge reports: the conditions actually filtering the rows, as the panel and the
@@ -49,10 +85,17 @@ export function ColumnControls({ table, toolbar, view, props }) {
         return operator?.requiresFilterValue === false || hasValue(item.value);
     }).length;
     const [open, setOpen] = useState(false);
-    const [filtersOpen, setFiltersOpen] = useState(false);
+    // Held by the grid, not here: a column's own menu opens this panel when the grid has no
+    // header filter row for the operator it picked.
+    const filtersOpen = Boolean(panel);
+    const setFiltersOpen = next => setPanel(next ? {} : null);
     const [search, setSearch] = useState('');
     const [dragIndex, setDragIndex] = useState(null);
-    const movable = table.getAllLeafColumns();
+    // getAllLeafColumns answers in the order the columns were defined, not the order the grid
+    // draws them, so a column an applied order had already moved sat somewhere else in this list
+    // and every move was measured from the wrong place. Order it the way the rows are ordered,
+    // keeping hidden columns, which the visible-column lists leave out.
+    const movable = orderedColumns(table.getAllLeafColumns(), table.getState().columnOrder);
     // The panel lists columns down the page, so its own order is what a reader moves a column through;
     // where that lands it left to right in the grid is the same order read the other way.
     const reorder = (from, to) => {
@@ -143,14 +186,14 @@ export function ColumnControls({ table, toolbar, view, props }) {
                 withinPortal zIndex={layers.popover} shadow="md" trapFocus returnFocus
                 middlewares={{ flip: true, shift: { padding: 8 } }}>
                 <Popover.Target>
-                    <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(open => !open)}>
+                    <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
                         <IconFilter size={16} aria-hidden="true" />{label('Filters')}
                         {activeFilterCount > 0 && <span className="df-grid-badge" aria-hidden="true">{activeFilterCount}</span>}
                     </button>
                 </Popover.Target>
                 <Popover.Dropdown p={0}>
-                    <FilterPanel key={String(filtersOpen) + JSON.stringify(props.filterModel.items)}
-                        columns={props.columns} toolbar={toolbar} filters={props.filterModel} locale={props.localeText}
+                    <FilterPanel key={String(filtersOpen) + (panel?.field ?? '') + (panel?.operator ?? '') + JSON.stringify(props.filterModel.items)}
+                        columns={props.columns} toolbar={toolbar} filters={props.filterModel} locale={props.localeText} focus={panel}
                         change={next => { props.onFilterModelChange(next); view.firstPage(); setFiltersOpen(false); }} />
                 </Popover.Dropdown>
             </Popover>
@@ -172,14 +215,23 @@ export function ColumnControls({ table, toolbar, view, props }) {
     </>;
 }
 
-export function FilterPanel({ columns, toolbar, filters, locale, change }) {
+export function FilterPanel({ columns, toolbar, filters, locale, change, focus }) {
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
     const choices = columns.filter(column => column.type !== 'actions' && column.filterable !== false);
     const build = (column, id, operator = toolbar.resolveFilterOperators(column)[0]?.value) =>
         ({ id, field: column.field, type: column.type, operator, value: operator === 'isAnyOf' ? [] : '' });
-    // Opening the dialog on an unfiltered grid offers the first condition rather than an empty box.
-    const [model, setModel] = useState(() => filters.items.length || !choices.length
-        ? filters : { ...filters, items: [build(choices[0], crypto.randomUUID())] });
+    // Opened from a column's own menu, the panel starts on that column and the operator it picked,
+    // which is the condition the reader was already setting; otherwise an unfiltered grid offers
+    // the first condition rather than an empty box.
+    const [model, setModel] = useState(() => {
+        const column = focus?.field && choices.find(col => col.field === focus.field);
+        if (column) {
+            const operator = toolbar.resolveFilterOperators(column).find(op => op.value === focus.operator);
+            if (operator) return { ...filters, items: withOperator(filters.items, column, operator) };
+        }
+        return filters.items.length || !choices.length
+            ? filters : { ...filters, items: [build(choices[0], crypto.randomUUID())] };
+    });
     const replace = (index, item) => setModel({ ...model, items: model.items.map((entry, i) => i === index ? item : entry) });
     const remove = index => setModel({ ...model, items: model.items.filter((_, i) => index !== i) });
     const apply = () => change({ ...model, items: model.items.filter(item => {
@@ -309,7 +361,11 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
             }}
             onChange={next => apply(next)} />;
     }
-    return <input type={type === 'number' ? 'number' : 'search'} aria-label={headerName ?? field} style={{ width: '100%' }}
+    if (type === 'number') return <ClearableNumber aria-label={headerName ?? field} clearLabel={locale.filterPanelDeleteIconLabel}
+        placeholder={headerOperatorLabel(operator, locale)} title={headerOperatorLabel(operator, locale)}
+        value={Array.isArray(shown) ? shown.join(', ') : shown} onBlur={flush} onKeyDown={event => { if (event.key === 'Enter') flush(); }}
+        onChange={event => apply(event.target.value)} onClear={() => commit('')} />;
+    return <input type="search" aria-label={headerName ?? field} style={{ width: '100%' }}
         placeholder={headerOperatorLabel(operator, locale)} title={headerOperatorLabel(operator, locale)}
         value={Array.isArray(shown) ? shown.join(', ') : shown} onBlur={flush} onKeyDown={event => { if (event.key === 'Enter') flush(); }}
         onChange={event => apply(event.target.value)} />;
@@ -318,7 +374,7 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
 // The three-dot menu on a column header: sorting, which operator its filter uses, hiding and
 // pinning. Every one of these was reachable only from the toolbar once the header menu was
 // dropped, which left a column's own settings with no home on the column itself.
-export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, grouping, filterUi = true }) {
+export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, grouping, filterUi = true, openFilterPanel }) {
     const [open, setOpen] = useState(false);
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
     // A grid whose toolbar offers no filter controls filters by each column's default operator
@@ -333,20 +389,16 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
     const sorted = column.getIsSorted();
     const pinned = column.getIsPinned();
     const close = () => setOpen(false);
-    // Changing the operator keeps the value where the new operator still takes one, so switching
-    // from "contains" to "equals" refines the search instead of clearing it.
+    // Where the column has a header filter box, the operator lands in it and the reader types the
+    // value there. Where the grid has no such row, the choice would be invisible and unusable, so
+    // the toolbar's filter panel opens on this column instead and takes the value.
     const setOperator = value => {
         const operator = operators.find(op => op.value === value);
-        const keep = operator?.requiresFilterValue !== false && !['isEmpty', 'isNotEmpty'].includes(value);
-        const multiple = value === 'isAnyOf';
-        const previous = keep ? current?.value : undefined;
-        const next = multiple
-            ? (Array.isArray(previous) ? previous : previous == null || previous === '' ? [] : [previous])
-            : (Array.isArray(previous) ? previous[0] ?? '' : previous ?? '');
-        const item = { id: current?.id ?? column.id, field: column.id, type: def.type, operator: value, value: next };
-        const rest = items.filter(entry => entry.field !== column.id);
-        onFilterModelChange({ ...filterModel, items: [...rest, item] });
-        firstPage?.();
+        if (openFilterPanel) openFilterPanel({ field: column.id, operator: value });
+        else {
+            onFilterModelChange({ ...filterModel, items: withOperator(items, { field: column.id, type: def.type }, operator) });
+            firstPage?.();
+        }
         close();
     };
     const action = run => () => { run(); close(); };

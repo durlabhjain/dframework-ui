@@ -11,7 +11,7 @@ const rows = [{ id: 0, product: 'Apple', units: 3, status: 1 }, { id: 1, product
 const statuses = [{ value: 1, label: 'Open' }, { value: 2, label: 'Closed' }];
 const columns = [{ field: 'product', headerName: 'Product', width: 180 }, { field: 'units', headerName: 'Units', type: 'number', width: 90 },
     { field: 'status', headerName: 'Status', type: 'singleSelect', valueOptions: statuses, editable: true, width: 120 }];
-const widths = container => [...container.querySelectorAll('colgroup col')].map(col => col.style.width);
+const widths = container => [...container.querySelectorAll('colgroup col:not([data-grid-filler])')].map(col => col.style.width);
 
 it('renders bare, without the toolbar contract', () => {
     render(<TanStackGrid rows={rows} columns={columns} />);
@@ -35,7 +35,7 @@ it('drops the detail toggle column entirely, so no column takes its neighbour wi
     const hidden = render(<StandaloneGrid rows={rows} columns={columns} {...panel} hideDetailPanelToggle />);
     expect(widths(hidden.container)).toEqual(['180px', '90px', '120px']);
     expect(hidden.container.querySelector('[data-field="__detail_panel_toggle__"]')).toBe(null);
-    const header = [...hidden.container.querySelectorAll('thead tr:last-child th')];
+    const header = [...hidden.container.querySelectorAll('thead tr:last-child th:not([data-grid-filler])')];
     expect(header.map(cell => cell.dataset.field)).toEqual(['product', 'units', 'status']);
 });
 

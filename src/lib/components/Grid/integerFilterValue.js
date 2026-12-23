@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { splitFilterValues } from './gridOperators';
+import { ClearableNumber } from './TableControls';
 // undefined for anything that isn't a number at all, so it is left out instead of filtered on;
 // an isAnyOf list is coerced entry by entry
 export const toIntegerFilterValue = (value) => {
@@ -14,8 +15,9 @@ export const toIntegerFilterValue = (value) => {
 };
 
 const NumberInput = ({ item, applyValue, colDef }) => (
-    <input aria-label={colDef.headerName ?? item.field} type="number" style={{ width: '100%' }}
-        value={item.value ?? ''} onChange={event => applyValue({ ...item, value: event.target.value })} />
+    <ClearableNumber aria-label={colDef.headerName ?? item.field} style={{ width: '100%' }}
+        value={item.value ?? ''} onChange={event => applyValue({ ...item, value: event.target.value })}
+        onClear={() => applyValue({ ...item, value: '' })} />
 );
 function NumberList({ item, applyValue, colDef }) {
     const [draft, setDraft] = useState('');

@@ -245,3 +245,25 @@ it('reorders columns by dropping one row onto another', async () => {
     fireEvent.drop(rows[0], { dataTransfer });
     await waitFor(() => expect(fields(apiRef)).toEqual(['statusId', 'id', 'name']));
 });
+
+// The panel used to list columns in the order they were defined, so once an applied order had moved
+// one the list disagreed with the grid and every move was measured from the wrong row - the moved
+// column looked like the one column that would not move.
+it('lists columns in the applied order, so a move from the panel lands where the grid shows it', async () => {
+    const { apiRef } = mount({ saved: { currentPreference: null, gridState: {
+        columns: { orderedFields: ['name', 'statusId', 'id'], columnVisibilityModel: {}, dimensions: {} }
+    } } });
+    await ready();
+    await waitFor(() => expect(fields(apiRef)).toEqual(['name', 'statusId', 'id']));
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    const panel = await waitFor(() => {
+        const found = document.querySelector('.df-grid-columns');
+        if (!found) throw new Error('column panel did not open');
+        return found;
+    });
+    const rows = [...panel.querySelectorAll('.df-grid-columns-row')];
+    expect(rows.map(row => row.querySelector('label').textContent)).toEqual(['name', 'statusId', 'id']);
+    // Moving the first row down swaps the two columns the grid actually shows first.
+    fireEvent.click([...rows[0].querySelectorAll('button')].find(button => button.title === 'Move down'));
+    await waitFor(() => expect(fields(apiRef)).toEqual(['statusId', 'name', 'id']));
+});

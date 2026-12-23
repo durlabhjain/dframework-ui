@@ -604,7 +604,7 @@ it('sorts and filters local records and preserves typed selection without a list
     expect(apiRef.current.getColumn('name').width).toBe(160);
     fireEvent.click(screen.getByRole('button', { name: 'name' }));
     expect(screen.getAllByRole('row')[1].textContent).toContain('Alpha');
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Br' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'name' }), { target: { value: 'Br' } });
     await waitFor(() => expect(screen.queryByText('Alpha')).toBeNull());
     expect(screen.getByText('Bravo')).toBeTruthy();
     expect(mocks.getList).not.toHaveBeenCalled();
