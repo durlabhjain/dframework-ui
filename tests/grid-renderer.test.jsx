@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import TanStackGrid, { StandaloneGrid } from '../src/lib/components/Grid/TanStackGrid';
 import { groupRows } from '../src/lib/components/Grid/tableGroups';
@@ -259,4 +259,42 @@ it('names the active operator on the header filter box', () => {
     const { container } = render(<StandaloneGrid rows={rows} columns={columns} headerFilters
         filterModel={{ items: [{ field: 'product', operator: 'equals', value: '' }] }} onFilterModelChange={() => { }} />);
     expect(container.querySelector('th[data-field="product"] input').placeholder).toBe('Equals');
+});
+
+it('keeps filters, inline saves and page jumps inside a child grid', async () => {
+    const submit = vi.fn(event => event.preventDefault());
+    const save = vi.fn(async next => next);
+    const { container } = render(<form onSubmit={submit}>
+        <StandaloneGrid rows={rows} columns={columns} processRowUpdate={save} pagination headerFilters
+            initialState={{ pagination: { paginationModel: { page: 0, pageSize: 2 } } }} />
+    </form>);
+    expect(fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Product' }), { key: 'Enter' })).toBe(false);
+    const body = within(container.querySelector('tbody'));
+    fireEvent.doubleClick(body.getByText('Open'));
+    fireEvent.change(body.getByRole('combobox', { name: 'Status' }), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    const jump = screen.getByLabelText('Jump to page');
+    expect(jump.form).toBeNull();
+    fireEvent.change(jump, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(await screen.findByText('Fig')).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+    expect(container.querySelector('form form')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Jump to page'), { target: { value: '1' } });
+    fireEvent.keyDown(screen.getByLabelText('Jump to page'), { key: 'Enter' });
+    expect(await screen.findByText('Apple')).toBeTruthy();
+});
+
+it('reports default expansion and explicit collapse through getRowNode', () => {
+    const apiRef = { current: null };
+    render(<StandaloneGrid rows={rows} columns={columns} apiRef={apiRef}
+        rowGroupingModel={['status']} defaultGroupingExpansionDepth={-1} />);
+    const toggle = screen.getByRole('button', { name: 'Open' });
+    const id = toggle.closest('tr').dataset.id;
+    expect(screen.getByText('Apple')).toBeTruthy();
+    expect(apiRef.current.getRowNode(id).childrenExpanded).toBe(true);
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Apple')).toBeNull();
+    expect(apiRef.current.getRowNode(id).childrenExpanded).toBe(false);
 });
