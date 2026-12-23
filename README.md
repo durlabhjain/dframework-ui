@@ -1401,7 +1401,7 @@ For useLookup supply a queryKey array including endpoint identity, tenant, scope
 
 VirtualList isolates TanStack Virtual's mutable instance with the React Compiler use-no-memo directive. Its callbacks expose row data and the scroll element, never the instance. Use stable item keys for changing data and measure for variable heights.
 
-For a v2 select callback use `onChange: selectionChange({ reset: { childId: null }, copy: { code: 'sku' } })` from the selection entry. Resets skip immediate validation. Copies run only for a matching option and retain zero. Supply afterChange for domain work that must run last. Remote fields without an options array support resets and afterChange.
+For a v3 select callback use `onChange: selectionChange({ reset: { childId: null }, copy: { code: 'sku' } })` from the selection entry. Resets skip immediate validation. Copies run only for a matching option and retain zero. Supply afterChange for domain work that must run last. Remote selects pass the options loaded so far, which include the picked one.
 
 
 ### Model control migration

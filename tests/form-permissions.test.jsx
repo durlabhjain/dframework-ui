@@ -1,3 +1,4 @@
+import { selectionChange } from '../selection';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
@@ -230,6 +231,27 @@ it('prevents changing an open remote-select portal during save', async () => {
     expect(formState.values.choice).toBe('1');
     await act(async () => { finishSave(true); });
     expect(screen.getByRole('combobox').disabled).toBe(false);
+});
+
+it('passes the loaded options to a remote select onChange so it can copy lookup fields', async () => {
+    let formState;
+    mocks.getLookups.mockResolvedValue([{ value: '1', label: 'One', SKU: 'A' }, { value: '2', label: 'Two', SKU: 'B' }]);
+    const Layout = props => {
+        useEffect(() => { formState = props.form; }, [props.form]);
+        return <FormLayout {...props} />;
+    };
+    render(<Form model={{
+        ...model, permissions: { edit: true },
+        columns: [{
+            field: 'choice', type: 'remoteSelect', label: 'Choice', lookup: 'choices',
+            onChange: selectionChange({ copy: { code: 'SKU' } })
+        }],
+    }} Layout={Layout} />);
+    const lookup = await screen.findByRole('combobox');
+    fireEvent.focus(lookup);
+    fireEvent.click(lookup);
+    fireEvent.click((await screen.findByText('Two')).closest('[role=option]'));
+    await waitFor(() => expect(formState.values.code).toBe('B'));
 });
 
 it('allows retry after beforeSubmit rejects', async () => {

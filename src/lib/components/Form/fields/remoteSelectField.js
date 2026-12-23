@@ -143,10 +143,10 @@ const RemoteSelectField = React.memo(function RemoteSelectField({
         } else if (form) {
             form.setFieldValue(field, val);
             if (typeof column.onChange === 'function') {
-                column.onChange({ form, value: val, t: tTranslate, tOpts });
+                column.onChange({ form, value: val, options, t: tTranslate, tOpts });
             }
         }
-    }, [filterMode, onFilterChange, form, field, column, tTranslate, tOpts]);
+    }, [filterMode, onFilterChange, form, field, column, options, tTranslate, tOpts]);
 
     // Mirrors select.js: an option carrying isDisabled is unselectable. A column can also derive it
     // from the lookup row (e.g. an inactive record) - skipped in filterMode, where filtering by an
