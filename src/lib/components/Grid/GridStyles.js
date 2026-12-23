@@ -106,6 +106,15 @@ export default function GridStyles() {
   border-radius:0; font-size:var(--mantine-font-size-xs);
   border:0; border-bottom:1px solid var(--df-ctl-border); background:transparent;
 }
+/* A placeholder wider than its column ran to the edge of the padding, which is the room held for
+   the calendar icon, so the two were drawn one on top of the other. Clip the text at its own box:
+   a typed field by its overflow, a picker on the placeholder element it renders instead. */
+[data-grid-engine] thead :is(.mantine-Input-input,.mantine-InputBase-input) {
+  overflow:hidden; text-overflow:ellipsis;
+}
+[data-grid-engine] thead .mantine-Input-placeholder {
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
 [data-grid-engine] thead :is(.mantine-Input-input,.mantine-InputBase-input):hover:not(:disabled) {
   border-bottom-color:var(--mantine-color-text);
 }
