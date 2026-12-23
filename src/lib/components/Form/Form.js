@@ -76,6 +76,7 @@ const Form = ({
   const [isDeleting, setIsDeleting] = useState(false);
   // Carries the clicked button's intent into the submit handler, which takes no arguments.
   const closeAfterSave = useRef(false);
+  const recordSignal = useRef(null);
   // Which save button is in flight, so only that one spins while the rest simply wait.
   const [submittingAction, setSubmittingAction] = useState(null);
   const snackbar = useSnackbar();
@@ -182,6 +183,8 @@ const Form = ({
   
   useEffect(() => {
     const controller = new AbortController();
+    // Ignore late save results after switching records without cancelling a write already sent.
+    recordSignal.current = controller.signal;
     loadRecord(controller.signal);
     return () => controller.abort();
   }, [id, idToLoad, model, formApi, loadRecord]);
@@ -197,7 +200,8 @@ const Form = ({
     validationSchema: validationSchema,
     validateOnBlur: model?.validateOnBlur ?? false,
     onSubmit: async (values, { resetForm }) => {
-      if (!access.canSave) return;
+      const signal = recordSignal.current;
+      if (!access.canSave || !signal || signal.aborted) return;
       Object.keys(values).forEach(key => {
         if (typeof values[key] === consts.string) {
           values[key] = values[key].trim();
@@ -217,14 +221,14 @@ const Form = ({
         model
       })
         .then((success) => {
-          if (!success) return;
+          if (!success || signal.aborted) return;
           if (model.reloadOnSave) {
             return window.location.reload();
           }
           if (typeof onSaveSuccess === consts.function) {
             onSaveSuccess();
           }
-          const message = success.info ? success.info : `Record ${id === 0 ? "Added" : "Updated"} Successfully.`;
+          const message = success.info ? success.info : `Record ${isNew ? "Added" : "Updated"} Successfully.`;
           snackbar.showMessage(tTranslate(message, tOpts));
           // Only "Save & Close" returns to the list; navigateBack false (or a detail panel)
           // keeps the form open for every save.
@@ -245,6 +249,7 @@ const Form = ({
           setData(previous => ({ ...previous, ...values }));
         })
         .catch((err) => {
+          if (signal.aborted) return;
           snackbar.showErrorCode(
             ERROR_CODES.AN_ERROR_OCCURRED,
             tTranslate(err?.message, tOpts)
@@ -350,7 +355,8 @@ const Form = ({
   const handleSubmit = useCallback(async (e, { close = false } = {}) => {
     if (e?.type === "submit" && e.target !== e.currentTarget) return;
     if (e) e.preventDefault();
-    if (!access.canSave) return;
+    if (!access.canSave || form.isSubmitting) return;
+    const signal = recordSignal.current;
     closeAfterSave.current = close;
     setSubmittingAction(close ? consts.saveAndClose : consts.save);
     form.setSubmitting(true);
@@ -358,7 +364,9 @@ const Form = ({
       if (typeof beforeSubmit === consts.function) {
         await beforeSubmit({ form , model });
       }
+      if (signal.aborted) return;
       const errors = await form.validateForm();
+      if (signal.aborted) return;
       if (Object.keys(errors).length > 0) {
         form.setTouched(Object.keys(errors).reduce((acc, key) => {
           acc[key] = true;
@@ -379,6 +387,7 @@ const Form = ({
         setActiveStep(Object.keys(model.tabs).indexOf(fieldConfig.tab));
       }
     } finally {
+      closeAfterSave.current = false;
       form.setSubmitting(false);
       setSubmittingAction(null);
     }
