@@ -1,8 +1,8 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { IconArrowBarToLeft, IconArrowBarToRight, IconArrowDown, IconArrowUp, IconColumns3,
     IconDotsVertical, IconDownload, IconEyeOff, IconFilter, IconFilterOff, IconGripVertical,
     IconLayoutRows, IconSortAscending, IconSortDescending } from '@tabler/icons-react';
-import { Popover } from '@mantine/core';
+import { MultiSelect, Popover, TagsInput } from '@mantine/core';
 import ThemeBoundary from '../ThemeBoundary';
 import { layers } from '../../layers';
 import { columnOptions, optionKey, optionLabel, parseFilterValue } from './tableLayout';
@@ -62,6 +62,23 @@ export function ColumnControls({ table, toolbar, view, props }) {
         table.setColumnOrder(order);
     };
     const move = (index, delta) => reorder(index, index + delta);
+    // A value picker's list is portaled out of the filter panel, so the press that chooses an
+    // option counts as a press outside it. Dismissing on that press closed the panel and threw
+    // away the condition being edited, which is why only mouse picks were lost and arrow keys
+    // and Enter worked. The mark clears on the next tick, right after the dismiss it guards.
+    const pickerPress = useRef(false);
+    useEffect(() => {
+        const mark = event => {
+            pickerPress.current = !!event.target?.closest?.('[role=listbox],[role=option],.mantine-Popover-dropdown');
+            if (pickerPress.current) setTimeout(() => { pickerPress.current = false; }, 0);
+        };
+        document.addEventListener('mousedown', mark, true);
+        document.addEventListener('touchstart', mark, true);
+        return () => {
+            document.removeEventListener('mousedown', mark, true);
+            document.removeEventListener('touchstart', mark, true);
+        };
+    }, []);
     return <>
         {permissions.showColumnsOrder && !props.disableColumnSelector &&
             // Anchored and narrow: a row is a name and its controls, not a line of labelled buttons.
@@ -122,7 +139,7 @@ export function ColumnControls({ table, toolbar, view, props }) {
         {permissions.filter && !props.disableColumnFilter && <>
             {/* The list hangs off this button and floats over the rows, so adding conditions never
                 pushes the grid down the page. */}
-            <Popover opened={filtersOpen} onDismiss={() => setFiltersOpen(false)} position="bottom-start" offset={4}
+            <Popover opened={filtersOpen} onDismiss={() => { if (!pickerPress.current) setFiltersOpen(false); }} position="bottom-start" offset={4}
                 withinPortal zIndex={layers.popover} shadow="md" trapFocus returnFocus
                 middlewares={{ flip: true, shift: { padding: 8 } }}>
                 <Popover.Target>
@@ -216,15 +233,18 @@ export function FilterPanel({ columns, toolbar, filters, locale, change }) {
 export function HeaderFilter({ column, model, change, delay, toolbar, locale, index }) {
     const { field, type, headerName } = column;
     const position = index ?? model.items.findIndex(item => item.field === field);
-    const current = model.items[position];
+    const item = model.items[position];
     const operators = toolbar.resolveFilterOperators(column);
+    // A list of chosen values belongs to the filter panel, where there is room to read and change
+    // it. In the header row (no index) such a condition leaves the column's own box as it was
+    // before: the default operator, empty, rather than a stack of clipped chips.
+    const listedElsewhere = index == null && item?.operator === 'isAnyOf';
+    const current = listedElsewhere ? undefined : item;
     const operator = operators.find(op => op.value === current?.operator) ?? operators[0];
     const value = current?.value ?? '';
     const multiple = operator?.value === 'isAnyOf';
     // A header filter waits for the debounce; the filter panel has its own Apply button (index is set there).
     const [pending, setPending] = useState(null);
-    // What was typed into a multi-value box, separators included, until the filter changes from elsewhere.
-    const [text, setText] = useState(null);
     const commit = next => {
         const items = [...model.items];
         const item = { ...current, id: current?.id ?? field, field, type, operator: operator.value, value: parseFilterValue(column, next) };
@@ -249,36 +269,45 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
     if (!operator || operator.requiresFilterValue === false) return null;
     const shown = pending ? pending.value : value;
     const Input = operator.InputComponent;
+    // Named like every other box: a custom input still says which operator it is applying until
+    // it holds a value, so picking one from the column menu visibly changes the box.
     if (Input) return <Input {...operator.InputComponentProps} item={{ field, operator: operator.value, ...current, value: pending ? pending.value : current?.value }}
-        colDef={column} applyValue={item => apply(item.value)} />;
+        colDef={column} placeholder={Array.isArray(shown) && shown.length ? undefined : headerOperatorLabel(operator, locale)}
+        applyValue={item => apply(item.value)} />;
     if (type === 'boolean' || type === 'singleSelect') {
         const options = type === 'boolean' ? [true, false] : columnOptions(column);
-        return <select multiple={multiple} aria-label={headerName ?? field} style={{ width: '100%' }}
-            value={multiple ? (Array.isArray(shown) ? shown.map(String) : []) : String(shown)}
-            onChange={event => commit(multiple
-                ? [...event.target.selectedOptions].map(option => optionKey(options[option.index]))
-                : event.target.selectedIndex ? optionKey(options[event.target.selectedIndex - 1]) : '')}>
-            {!multiple && <option value="" />}
+        // "is any of" names several choices at once. A multiple select sizes itself to its options
+        // and hides what is chosen once the list scrolls; pills keep every choice in view.
+        if (multiple) {
+            const data = options.map(item => ({ value: String(optionKey(item)),
+                label: type === 'boolean' ? (item ? locale.filterValueTrue : locale.filterValueFalse) : String(optionLabel(item)) }));
+            const chosen = Array.isArray(shown) ? shown.map(String) : [];
+            return <MultiSelect aria-label={headerName ?? field} data={data} value={chosen} searchable clearable
+                hidePickedOptions comboboxProps={{ withinPortal: true, zIndex: layers.popover }}
+                placeholder={chosen.length ? undefined : headerOperatorLabel(operator, locale)}
+                onChange={next => commit(next.map(entry => optionKey(options[data.findIndex(item => item.value === entry)])))} />;
+        }
+        return <select aria-label={headerName ?? field} style={{ width: '100%' }}
+            value={String(shown)}
+            onChange={event => commit(event.target.selectedIndex ? optionKey(options[event.target.selectedIndex - 1]) : '')}>
+            <option value="" />
             {options.map(item => <option key={String(optionKey(item))} value={String(optionKey(item))}>
                 {type === 'boolean' ? (item ? locale.filterValueTrue : locale.filterValueFalse) : optionLabel(item)}</option>)}
         </select>;
     }
     if (multiple) {
-        const joined = Array.isArray(value) ? value.join(', ') : value;
-        const typed = text != null && String(parseFilterValue(column, split(text))) === String(Array.isArray(value) ? value : []);
-        // Blur and Enter apply at once and show the list as it was understood.
-        const finish = () => {
-            flush();
-            setText(null);
-        };
-        return <input type="search" aria-label={headerName ?? field} style={{ width: '100%' }}
-            placeholder={headerOperatorLabel(operator, locale)} title={headerOperatorLabel(operator, locale)}
-            value={pending ? text ?? '' : typed ? text : joined} onBlur={finish}
-            onKeyDown={event => { if (event.key === 'Enter') finish(); }}
-            onChange={event => {
-                setText(event.target.value);
-                apply(split(event.target.value));
-            }} />;
+        // One pill per value, so a long list stays readable and any single value can be dropped
+        // on its own - a comma-joined box made the reader count separators to see what it held.
+        const chosen = Array.isArray(shown) ? shown.map(String) : shown ? [String(shown)] : [];
+        return <TagsInput aria-label={headerName ?? field} value={chosen} splitChars={[',', ';']}
+            placeholder={chosen.length ? undefined : headerOperatorLabel(operator, locale)}
+            onPaste={event => {
+                const values = split(event.clipboardData.getData('text'));
+                if (!values.length) return;
+                event.preventDefault();
+                apply([...new Set([...chosen, ...values])]);
+            }}
+            onChange={next => apply(next)} />;
     }
     return <input type={type === 'number' ? 'number' : 'search'} aria-label={headerName ?? field} style={{ width: '100%' }}
         placeholder={headerOperatorLabel(operator, locale)} title={headerOperatorLabel(operator, locale)}
@@ -289,11 +318,15 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
 // The three-dot menu on a column header: sorting, which operator its filter uses, hiding and
 // pinning. Every one of these was reachable only from the toolbar once the header menu was
 // dropped, which left a column's own settings with no home on the column itself.
-export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, grouping }) {
+export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, grouping, filterUi = true }) {
     const [open, setOpen] = useState(false);
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
-    const filterable = def.filterable !== false && def.type !== 'actions';
-    const operators = filterable ? toolbar.resolveFilterOperators(def) : [];
+    // A grid whose toolbar offers no filter controls filters by each column's default operator
+    // alone, so the menu has no operator to offer either.
+    const filterable = filterUi && def.filterable !== false && def.type !== 'actions';
+    // "Is any of" collects several values, which the header box has no room to show; it is set in
+    // the filter panel, so offering it here would only empty the column's box.
+    const operators = filterable ? toolbar.resolveFilterOperators(def).filter(op => op.value !== 'isAnyOf') : [];
     const items = filterModel?.items ?? [];
     const current = items.find(item => item.field === column.id);
     const active = operators.find(op => op.value === current?.operator) ?? operators[0];
@@ -317,7 +350,9 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
         close();
     };
     const action = run => () => { run(); close(); };
-    return <Popover opened={open} onDismiss={close} position="bottom-end" offset={2} withinPortal
+    // Opens rightward from the button: end-aligned, the first column's menu hung off the grid's
+    // left edge and over the page beside it, which shift only keeps inside the window.
+    return <Popover opened={open} onDismiss={close} position="bottom-start" offset={2} withinPortal
         zIndex={layers.popover} shadow="md" trapFocus returnFocus middlewares={{ flip: true, shift: { padding: 8 } }}>
         <Popover.Target>
             <button type="button" className="df-grid-column-menu-btn" aria-expanded={open} aria-haspopup="menu"
@@ -340,9 +375,9 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
                     </button>}
                     <hr />
                 </>}
-                {/* Which operator this column filters by. Offered on every grid, not only the ones
-                    that draw the header filter row: without the row there was nowhere at all to say
-                    whether a column should match, start with or equal what is being searched for. */}
+                {/* Which operator this column filters by, where the grid offers filtering at all:
+                    the header filter row alone gives no way to say whether a column should match,
+                    start with or equal what is being searched for. */}
                 {operators.length > 1 && <>
                     <span className="df-grid-column-menu-head">{locale.filterPanelOperator ?? label('Operator')}</span>
                     {operators.map(op => <button key={op.value} type="button" aria-pressed={op.value === active?.value}

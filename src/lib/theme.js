@@ -57,7 +57,10 @@ function cssVariablesResolver(theme) {
             ...Object.fromEntries(Object.entries(colors).map(([role, color]) => ['--df-' + role, color])),
             '--df-font-size-compact': 'calc(var(--mantine-font-size-xs) - 0.0625rem)',
             '--df-font-size-label': 'calc((var(--mantine-font-size-xs) + var(--mantine-font-size-sm)) / 2)',
-            '--df-font-size-display': 'calc(var(--mantine-h1-font-size) * 1.15)'
+            '--df-font-size-display': 'calc(var(--mantine-h1-font-size) * 1.15)',
+            // Mantine scopes --input-height-* to the input wrapper, so a caption or button
+            // beside a field cannot line up with it. Republish the default size at the root.
+            '--df-input-height': 'calc(2.25rem * var(--mantine-scale))'
         },
         light: { '--df-text': 'var(--mantine-color-text)', '--df-muted': 'var(--mantine-color-dimmed)' },
         dark: { '--df-text': 'var(--mantine-color-text)', '--df-muted': 'var(--mantine-color-dimmed)' }

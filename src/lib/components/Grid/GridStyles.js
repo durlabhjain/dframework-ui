@@ -16,6 +16,10 @@ export default function GridStyles() {
 /* Mantine sizes its own controls, and its pill and clear icons scale with their font. */
 [data-grid-engine] :is(button,select,input,textarea):not([class*=mantine]) { font:inherit }
 
+/* Add, Assign, Select All and whatever the host puts beside them face the grid's own controls
+   across one bar, so they round to the same radius rather than Mantine's smaller default. */
+[data-grid-engine] [data-grid-actions] .mantine-Button-root { border-radius:var(--df-ctl-radius) }
+
 /* Controls in the toolbar, the filter/column panels and the footer share one look. */
 [data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel) :is(button:not(.df-grid-export),select,input:not([type=checkbox])),
 [data-grid-engine] thead :is(select,input:not([type=checkbox])),
@@ -88,7 +92,30 @@ export default function GridStyles() {
 /* The browser makes every th bold, and the title button inherits it. A header is a label, not data. */
 /* One rule closes the header off from the rows. It sits on the cells rather than the section so it
    stays put while the header is stuck to the top of a scrolling grid. */
-[data-grid-engine] thead th { font-weight:500; border-bottom:1px solid var(--df-ctl-border) }
+[data-grid-engine] thead th {
+  font-weight:500;
+  border-top:1px solid var(--df-ctl-border); border-bottom:1px solid var(--df-ctl-border);
+}
+/* The names and the filters under them are two bands, so a rule closes the titles off as well
+   as the header as a whole. The cell holds both, so the line sits on the title's own row and
+   runs the cell's full width, past the padding that would otherwise break it at every column. */
+/* Every filter slot is one control tall, whatever control it holds: a date picker brings a
+   wrapper taller than a text box, and that alone pushed its neighbour's title band out of line
+   and broke the rule under the names into steps. */
+[data-grid-engine] thead th > div > .df-grid-header-title ~ * {
+  flex:0 0 var(--df-ctl-h); height:var(--df-ctl-h);
+}
+/* The rule closing the names off is measured from the bottom of the cell, not from the end of
+   the title: a name that wraps to three lines made its own band taller than its neighbours', and
+   a border drawn under each band came out as a flight of steps. Every cell in the row is the
+   same height and every filter slot is now one control tall, so one offset puts the line at the
+   same place across the whole header. It belongs to the header rather than to the columns that
+   happen to be filterable: drawn per filtered cell it broke wherever a column takes no filter. */
+[data-grid-engine] thead[data-header-filters] th {
+  background-image:linear-gradient(var(--df-ctl-border),var(--df-ctl-border));
+  background-repeat:no-repeat; background-size:100% 1px;
+  background-position:0 calc(100% - var(--df-ctl-h) - 2px);
+}
 [data-grid-engine] [data-grid-title] {
   white-space:normal; line-height:var(--mantine-line-height-sm); font-weight:500;
   padding:0; border:0; background:none;
@@ -98,6 +125,8 @@ export default function GridStyles() {
 [data-grid-engine] thead :is(select,input:not([type=checkbox])) {
   width:100%; font-size:var(--mantine-font-size-xs); font-weight:400;
 }
+[data-grid-engine] thead th[data-align=right] :is(select,input,.mantine-Input-input) { text-align:right }
+[data-grid-engine] thead th[data-align=center] :is(select,input,.mantine-Input-input) { text-align:center }
 /* Columns whose filter is a Mantine control keep the same box as the native ones. A date filter is
    one of these: Mantine builds it on a button, so the rule above that quiets select and input never
    reached it and it alone kept a white card in a header that has none. */
@@ -153,14 +182,15 @@ export default function GridStyles() {
   transform:translateY(-2px) rotate(45deg); transition:transform 120ms ease;
 }
 [data-grid-engine] .df-grid-export-menu[open] .df-grid-export-toggle::after { transform:translateY(1px) rotate(-135deg) }
+/* Above the sticky header and its loading bar (30 and 31), which the list drops down over. */
 [data-grid-engine] .df-grid-export-list {
-  position:absolute; right:0; top:calc(100% + 4px); z-index:20; margin:0; padding:4px; list-style:none;
+  position:absolute; right:0; top:calc(100% + 4px); z-index:40; margin:0; padding:4px; list-style:none;
   min-width:max-content; background:var(--mantine-color-body,white);
   border:1px solid var(--df-ctl-border); border-radius:var(--df-ctl-radius); box-shadow:var(--mantine-shadow-md);
 }
 .df-grid-export {
   display:flex; align-items:center; gap:var(--mantine-spacing-xs);
-  padding:0.375rem var(--mantine-spacing-xs); border-radius:var(--mantine-radius-sm);
+  padding:0.375rem var(--mantine-spacing-xs); border-radius:var(--df-ctl-radius);
   background:none; color:inherit; border:0; width:100%; white-space:nowrap; cursor:pointer;
   font-size:var(--mantine-font-size-sm);
 }
@@ -218,7 +248,7 @@ export default function GridStyles() {
 /* The row's drill-down control is the sign itself: a bare button, since the browser's own chrome
    boxed it into something that read as heavier than the row it belongs to. */
 [data-grid-engine] tbody button.df-grid-detail-toggle {
-  background:none; border:0; padding:0; width:1.5rem; height:1.5rem; border-radius:var(--mantine-radius-sm);
+  background:none; border:0; padding:0; width:1.5rem; height:1.5rem; border-radius:var(--df-ctl-radius);
   display:inline-flex; align-items:center; justify-content:center;
   font-size:1rem; line-height:1; color:var(--mantine-color-text); cursor:pointer;
 }
@@ -234,7 +264,7 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-column-menu-btn {
   flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
   width:1.25rem; height:1.25rem; padding:0; margin-inline-start:2px;
-  border:0; background:none; color:var(--mantine-color-dimmed); border-radius:var(--mantine-radius-sm);
+  border:0; background:none; color:var(--mantine-color-dimmed); border-radius:var(--df-ctl-radius);
   opacity:0; transition:opacity 120ms ease; cursor:pointer;
 }
 [data-grid-engine] th:hover .df-grid-column-menu-btn,
@@ -270,7 +300,7 @@ export default function GridStyles() {
    not resize the card under the pointer. */
 [data-grid-engine] .df-grid-dialog {
   background:transparent; border-bottom:0; display:flex; flex-direction:column; gap:4px;
-  align-items:flex-start; padding:0.5rem; width:min(34rem,90vw); box-sizing:border-box;
+  align-items:flex-start; padding:0.5rem; width:min(36rem,92vw); box-sizing:border-box;
   max-height:min(28rem,60vh); overflow:auto;
 }
 [data-grid-engine] .df-grid-dialog > div { width:100% }
@@ -280,6 +310,9 @@ export default function GridStyles() {
   display:flex; gap:6px; padding:4px; flex-wrap:nowrap; align-items:center;
 }
 [data-grid-engine] .df-grid-dialog-row > :is(select,div) { flex:1 1 0; min-width:0 }
+/* The operator names are short, so the middle field takes only the room they need and leaves the
+   rest to the column and the value, which carry the longer text. */
+[data-grid-engine] .df-grid-dialog-row > select:nth-of-type(2) { flex:0 1 9rem }
 [data-grid-engine] .df-grid-dialog-row > button { flex:0 0 auto }
 [data-grid-engine] .df-grid-dialog-actions {
   display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; width:100%;
@@ -380,7 +413,21 @@ export default function GridStyles() {
   background:var(--mantine-primary-color-filled); color:var(--mantine-primary-color-contrast,#fff);
   font-size:0.6875rem; font-weight:600; line-height:1;
 }
-[data-grid-engine] .df-grid-page-step { width:var(--df-ctl-h); padding:0; font-size:1rem }
+/* The step arrows are the glyph itself, so they need the room to read at a glance rather than
+   the font size the labels beside them use. The footer is named in the selector because the
+   shared control rule above names it too, and a plain class loses to it. */
+[data-grid-engine] [data-grid-footer] button.df-grid-page-step {
+  width:var(--df-ctl-h); padding:0; font-size:1.5rem; line-height:1;
+}
+/* Jump to page ends in a call to action, so it wears the filled primary the panels' Apply does
+   rather than the plain outline every other control in the footer carries. */
+[data-grid-engine] [data-grid-footer] form button[type=submit]:not(:disabled) {
+  background:var(--mantine-primary-color-filled); border-color:var(--mantine-primary-color-filled);
+  color:var(--mantine-color-white);
+}
+[data-grid-engine] [data-grid-footer] form button[type=submit]:hover:not(:disabled) {
+  background:var(--mantine-primary-color-filled-hover); border-color:var(--mantine-primary-color-filled-hover);
+}
 [data-grid-engine] [data-grid-footer] form { display:flex; align-items:center; gap:0.375rem }
 
 [data-grid-engine] .df-grid-resizer .split-resizer-grip { width:3rem; height:4px; border-radius:var(--mantine-radius-sm); background:var(--mantine-color-default-border) }

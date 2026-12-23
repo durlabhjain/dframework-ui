@@ -108,6 +108,26 @@ const EMPTY_ACTIONS = Object.freeze([]);
 // Module-level so the renderer's filtered rows are not recomputed whenever the toolbar props change.
 const resolveColumnFilterOperators = column => resolveFilterOperators({ column, overrides: column });
 
+// Thousands separators on a number column, keeping the value's own decimals: a count reads as
+// 12,345 and a measure as 12,345.60, neither gaining nor losing a digit on the way to the cell.
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+const groupingFormats = new Map();
+const groupingFormat = digits => {
+    if (!groupingFormats.has(digits)) {
+        // react-doctor-disable-next-line js-hoist-intl -- cached here, keyed on the decimals the value itself carries
+        groupingFormats.set(digits, new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+    }
+    return groupingFormats.get(digits);
+};
+// Anything that is not a bare number - already formatted text, a code, a blank - is left alone.
+const groupThousands = value => {
+    if (value === null || value === undefined || value === '') return '';
+    const text = String(value).trim();
+    if (!PLAIN_NUMBER.test(text)) return text;
+    const point = text.indexOf('.');
+    return groupingFormat(point < 0 ? 0 : text.length - point - 1).format(Number(text));
+};
+
 
 const normalizeStaticData = (staticData) => {
     const records = Array.isArray(staticData)
@@ -577,6 +597,15 @@ const GridBase = memo(({
             ),
             "filterOperators": LocalizedDatePicker({ columnType: "dateTime" })
         },
+        "number": {
+            align: 'right',
+            valueFormatter: groupThousands
+        },
+        "decimal": {
+            type: 'number',
+            align: 'right',
+            valueFormatter: groupThousands
+        },
         "boolean": {
             align: 'center',
             headerAlign: 'center',
@@ -608,7 +637,8 @@ const GridBase = memo(({
             "valueFormatter": (value) => {
                 if (value == null) return '';
                 const symbol = currencySymbol || '';
-                return symbol ? `${symbol}${value}` : String(value);
+                const amount = groupThousands(value);
+                return symbol ? `${symbol}${amount}` : amount;
             }
         },
         "remoteSelect": {
@@ -782,8 +812,12 @@ const GridBase = memo(({
                 overrides.field = column.field.replace(/s$/, 'Count');
             }
 
-            if (updatedColumnType[column.type]) {
-                Object.assign(overrides, updatedColumnType[column.type]);
+            if (updatedColumnType[overrides.type ?? column.type]) {
+                Object.assign(overrides, updatedColumnType[overrides.type ?? column.type]);
+            }
+            // Column-defined valueFormatter always wins over whatever the column type set
+            if (column.valueFormatter) {
+                overrides.valueFormatter = column.valueFormatter;
             }
             if (column.filterOperators) {
                 overrides.filterOperators = column.filterOperators;

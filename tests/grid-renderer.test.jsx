@@ -108,21 +108,9 @@ it('debounces a custom filter input like the plain one', async () => {
     expect(changed.mock.calls[0][0].items[0].value).toBe('pea');
 });
 
-it('lets a list of numbers be typed with its separators and splits it one way everywhere', async () => {
+it('splits a typed list on each of its separators', () => {
     expect(splitFilterValues('New York, LA;\tBoston\r\nRome')).toEqual(['New York', 'LA', 'Boston', 'Rome']);
     expect(splitFilterValues('1 2,3', true)).toEqual(['1', '2', '3']);
-    render(<StandaloneGrid rows={rows} columns={columns} headerFilters filterDebounceMs={0}
-        initialState={{ filter: { filterModel: { items: [{ field: 'units', operator: 'isAnyOf', value: [] }] } } }} />);
-    const input = screen.getByRole('searchbox', { name: 'Units' });
-    fireEvent.change(input, { target: { value: '3,' } });
-    await waitFor(() => expect(screen.queryByText('Pear')).toBeNull());
-    expect(input.value).toBe('3,');
-    fireEvent.change(input, { target: { value: '3, 5' } });
-    await screen.findByText('Fig');
-    expect(input.value).toBe('3, 5');
-    expect(screen.queryByText('Pear')).toBeNull();
-    fireEvent.blur(input);
-    expect(input.value).toBe('3, 5');
 });
 
 it('groups equal dates together and labels groups through the column', () => {
@@ -235,6 +223,36 @@ it('gives each column header a menu that sorts, hides and picks the filter opera
     expect(changed.mock.calls.at(-1)[0].items).toEqual([
         { id: 'product', field: 'product', type: undefined, operator: 'equals', value: '' }
     ]);
+});
+
+it('leaves the operator out of the menu when the grid has no filter controls', async () => {
+    // A grid with filtering turned off in its toolbar filters by the column's default operator
+    // alone, so there is no second operator to pick.
+    render(<StandaloneGrid rows={rows} columns={columns} headerFilters disableColumnFilter
+        filterModel={{ items: [] }} onFilterModelChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Product Menu' }));
+    const menu = await waitFor(() => {
+        const found = document.querySelector('.df-grid-column-menu');
+        if (!found) throw new Error('menu did not open');
+        return found;
+    });
+    const entries = [...menu.querySelectorAll('button')].map(button => button.textContent);
+    expect(entries).toContain('Sort ascending');
+    expect(entries).toContain('Hide column');
+    expect(entries).not.toContain('Equals');
+    expect(entries).not.toContain('Contains');
+});
+
+it('leaves an "is any of" condition out of the header filter box', () => {
+    // Several chosen values are read and changed in the filter panel; the column's own box keeps
+    // the default operator and stays empty rather than stacking clipped chips in the header.
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} headerFilters
+        filterModel={{ items: [{ field: 'product', operator: 'isAnyOf', value: ['Apple', 'Pear'] }] }}
+        onFilterModelChange={() => { }} />);
+    const box = container.querySelector('th[data-field="product"] input');
+    expect(box.placeholder).toBe('StartsWith');
+    expect(box.value).toBe('');
+    expect(container.querySelector('th[data-field="product"]').textContent).not.toContain('Apple');
 });
 
 it('names the active operator on the header filter box', () => {

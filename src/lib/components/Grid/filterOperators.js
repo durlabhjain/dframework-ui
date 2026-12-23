@@ -1,9 +1,9 @@
 import { TagsInput } from '@mantine/core';
 import { getGridStringOperators, getGridNumericOperators, getGridBooleanOperators, getGridSingleSelectOperators, getGridDateOperators, splitFilterValues } from './gridOperators';
 
-const MultiValueTagInput = ({ item, applyValue, slotProps, colDef }) => (
+const MultiValueTagInput = ({ item, applyValue, slotProps, colDef, placeholder }) => (
     <TagsInput aria-label={colDef?.headerName ?? item.field} value={Array.isArray(item.value) ? item.value.map(String) : []}
-        splitChars={[',', ';']} onPaste={event => {
+        placeholder={placeholder} splitChars={[',', ';']} onPaste={event => {
             slotProps?.root?.onPaste?.(event);
             if (event.defaultPrevented) return;
             const values = splitFilterValues(event.clipboardData.getData('text'));

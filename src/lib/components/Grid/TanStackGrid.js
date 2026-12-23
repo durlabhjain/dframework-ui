@@ -58,10 +58,12 @@ function cellPosition(column) {
     const pinned = column.getIsPinned();
     // Only a sticky cell needs the row's background painted under it, to hide the cells it scrolls
     // over. Giving every cell that inline background beat any stylesheet that colours one by value.
+    // The colour alone, never the shorthand: that would also clear any image the stylesheet draws,
+    // which is how a pinned column came to be the one gap in a rule running across the header.
     return { ...cellStyle, width: column.getSize(), position: pinned ? 'sticky' : 'relative',
         left: pinned === 'left' ? column.getStart('left') : undefined,
         right: pinned === 'right' ? column.getAfter('right') : undefined,
-        zIndex: pinned ? 1 : undefined, ...(pinned ? { background: 'inherit' } : null) };
+        zIndex: pinned ? 1 : undefined, ...(pinned ? { backgroundColor: 'inherit' } : null) };
 }
 
 function TableView(props) {
@@ -255,7 +257,8 @@ function TableView(props) {
         const def = column.columnDef.meta;
         const value = values?.[column.id];
         const formatted = value != null && def.valueFormatter ? def.valueFormatter(value, values, def, apiRef) : value;
-        return <td key={column.id} data-field={column.id} style={cellPosition(column)}>{formatted == null ? '' : String(formatted)}</td>;
+        return <td key={column.id} data-field={column.id}
+            style={{ ...cellPosition(column), textAlign: def.align ?? cellStyle.textAlign }}>{formatted == null ? '' : String(formatted)}</td>;
     });
     const panelButton = params => {
         const expanded = props.detailPanelExpandedRowIds.has(params.id);
@@ -277,7 +280,7 @@ function TableView(props) {
         {showToolbar && <slots.toolbar {...toolbar} preferenceRenderer={StandaloneGrid} renderGridControls={toolbarControls} />}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
         {loading && <Progress value={100} animated size={3} radius={0} aria-label={label('Loading')}
-            style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 3 }} />}
+            style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 31 }} />}
         <div data-grid-scroll="" ref={scroll} data-empty={!loading && (!visible.length || !records.length) || undefined}
             style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
             <table aria-label={props['aria-label'] ?? toolbar.model.title} style={{ width: table.getTotalSize() + extraWidth,
@@ -291,8 +294,11 @@ function TableView(props) {
                     {rightDetail && <col style={{ width: 48 }} />}
                 </colgroup>
                 {/* The header carries the body's own background: tinting it made the titles read as a
-                    bar sitting on the grid rather than its first row. A rule under it does the dividing. */}
-                <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--mantine-color-body, white)',
+                    bar sitting on the grid rather than its first row. A rule under it does the dividing.
+                    It outranks anything a row draws - a detail panel raised above its neighbours was
+                    scrolling over the column names instead of under them. */}
+                <thead data-header-filters={headerFilters || undefined}
+                    style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     ...(headerHeight ? { '--df-grid-header-title-h': headerHeight + 'px' } : null) }}>
                     {columnBands(props.columnGroupingModel, visible).map(bands => <tr key={bands.map(band => band.node?.groupId).join('|')}>
                         {grouped && <th />}{leftDetail && <th />}{checkboxSelection && <th />}
@@ -314,18 +320,23 @@ function TableView(props) {
                             const sorted = column.getIsSorted();
                             const resize = headers.find(header => header.id === column.id)?.getResizeHandler();
                             const title = def.headerName ?? column.id;
-                            return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top' }} data-field={column.id}
+                            const filtered = headerFilters && def.filterable !== false && def.type !== 'actions';
+                            return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top', height: 1,
+                                ...(filtered ? { paddingBottom: 0 } : null) }}
+                                data-field={column.id} data-align={def.headerAlign ?? def.align}
                                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
                                 {/* A column, so the filter sits below the title instead of being clipped beside it. */}
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight, minWidth: 0,
-                                    justifyContent: headerJustify(def) }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                                    gap: 4, minWidth: 0, height: '100%' }}>
+                                <div className="df-grid-header-title" style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight,
+                                    minWidth: 0, justifyContent: headerJustify(def) }}>
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
                                     style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
                                 {/* The column's own settings, on the column. */}
                                 {!props.disableColumnMenu && <ColumnMenu column={column} def={def} toolbar={toolbar} locale={localeText}
                                     filterModel={filterModel} firstPage={firstPage}
+                                    filterUi={!props.disableColumnFilter && toolbar.effectivePermissions?.filter !== false}
                                     grouping={{
                                         enabled: !props.disableRowGrouping && def.groupable,
                                         active: fields.includes(column.id),
@@ -336,7 +347,7 @@ function TableView(props) {
                                 </div>
                                 {/* The header row answers to headerFilters alone; the filter panel and its
                                     permission are a separate control and never hid this row. */}
-                                {headerFilters && def.filterable !== false && def.type !== 'actions' &&
+                                {filtered &&
                                     <HeaderFilter toolbar={toolbar} locale={localeText} key={column.id} column={def} delay={props.filterDebounceMs}
                                         model={filterModel} change={next => { onFilterModelChange(next); firstPage(); }} />}
                                 </div>
@@ -424,7 +435,7 @@ function TableView(props) {
                 </tbody>
                 {/* The column summary: the primary colour, so a total reads as the grid's own figure
                     rather than as one more row of data under the rows it sums. */}
-                {totals && <tfoot style={{ position: 'sticky', bottom: 0, background: 'var(--mantine-color-body, white)',
+                {totals && <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     fontWeight: 600, color: 'var(--mantine-primary-color-filled)' }}>
                     <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td />}
                         {summaryCells(totals)}{rightDetail && <td />}</tr>

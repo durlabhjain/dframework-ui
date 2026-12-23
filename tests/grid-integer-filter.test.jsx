@@ -56,6 +56,30 @@ async function openFilter({ apiRef, operator }) {
     await act(async () => { apiRef.current.upsertFilterItem({ id: 'probe', field: 'Size', operator, value: undefined }); });
 }
 const valueInput = () => document.querySelector('thead input[aria-label="Size"]');
+// A list of values belongs to the filter panel: the column's own box in the header row carries a
+// single value under its default operator, and never a list.
+const openPanel = async () => {
+    fireEvent.click([...document.querySelectorAll('button')]
+        .find(button => /Filters/.test(button.textContent) && button.getAttribute('aria-expanded') !== null));
+    return waitFor(() => {
+        const panel = document.querySelector('.df-grid-dialog');
+        if (!panel) throw new Error('filter panel did not open');
+        return panel;
+    });
+};
+const listInput = async panel => {
+    fireEvent.change(panel.querySelectorAll('select')[1], { target: { value: 'isAnyOf' } });
+    return waitFor(() => {
+        const input = panel.querySelector('input[aria-label="Size"]');
+        if (!input) throw new Error('list input did not render');
+        return input;
+    });
+};
+const addValue = (input, text) => {
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+};
+const applyPanel = panel => fireEvent.click([...panel.querySelectorAll('button')].find(button => button.textContent === 'Apply'));
 
 describe('toIntegerFilterValue', () => {
     it('drops the fraction and keeps the whole number', () => {
@@ -160,11 +184,13 @@ describe('a precision: 0 column', () => {
         await openFilter({ apiRef, operator: '=' });
         fireEvent.change(valueInput(), { target: { value: '2' } });
         await waitFor(() => expect(filterValue(apiRef)).toBe(2));
-        await openFilter({ apiRef, operator: 'isAnyOf' });
-        expect(valueInput().value).toBe('');
-        fireEvent.change(valueInput(), { target: { value: '3' } });
-        fireEvent.keyDown(valueInput(), { key: 'Enter' });
+        const panel = await openPanel();
+        const input = await listInput(panel);
+        addValue(input, '3');
+        applyPanel(panel);
         await waitFor(() => expect(filterValue(apiRef)).toEqual([3]));
+        // The header box carries no list: it reads as the column's default operator, empty.
+        expect(valueInput().value).toBe('');
     });
 
     it('keeps one input identity across re-renders so typing is never interrupted', async () => {
@@ -177,24 +203,21 @@ describe('a precision: 0 column', () => {
 
     it('turns a fraction typed into isAnyOf into its whole number', async () => {
         const { apiRef } = await mount();
-        await openFilter({ apiRef, operator: 'isAnyOf' });
-        const input = valueInput();
+        const panel = await openPanel();
+        const input = await listInput(panel);
+        const current = () => document.querySelector('.df-grid-dialog input[aria-label="Size"]');
 
-        fireEvent.change(input, { target: { value: '2.5' } });
-        fireEvent.keyDown(input, { key: 'Enter' });
-        await waitFor(() => expect(filterValue(apiRef)).toEqual([2]));
-
-        fireEvent.change(input, { target: { value: '3' } });
-        fireEvent.keyDown(input, { key: 'Enter' });
+        addValue(input, '2.5');
+        addValue(current(), '3');
+        applyPanel(document.querySelector('.df-grid-dialog'));
         await waitFor(() => expect(filterValue(apiRef)).toEqual([2, 3]));
     });
 
     it('shows the whole number back in the chip it created', async () => {
-        const { apiRef } = await mount();
-        await openFilter({ apiRef, operator: 'isAnyOf' });
-        const input = valueInput();
-        fireEvent.change(input, { target: { value: '2.5' } });
-        fireEvent.keyDown(input, { key: 'Enter' });
+        await mount();
+        const panel = await openPanel();
+        const input = await listInput(panel);
+        addValue(input, '2.5');
         await waitFor(() => expect(input.parentElement.querySelector('button').textContent).toBe('2'));
     });
 
@@ -237,3 +260,4 @@ describe('a column with a fractional precision', () => {
         await waitFor(() => expect(filterValue(apiRef)).toBe(2.5));
     });
 });
+

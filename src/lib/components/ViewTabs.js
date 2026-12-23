@@ -3,7 +3,9 @@ import ThemeBoundary from './ThemeBoundary';
 import { optionKey } from './options';
 
 // Keep selection under host control. Panels may be routes, lazy views or persistent grids.
-export default function ViewTabs({ options, value, onChange, grow, color, className, style, iconPosition = 'start', compact = false, 'aria-label': label }) {
+// The strip marks which view is open; the theme colour is spent on what the page can act on,
+// so the rule and the caption under it read in the text colour unless a host asks for another.
+export default function ViewTabs({ options, value, onChange, grow, color = 'var(--mantine-color-text)', className, style, iconPosition = 'start', compact = false, 'aria-label': label }) {
     const visible = options.filter(item => item && !item.hidden);
     const active = visible.findIndex(item => item.value === value);
     const stacked = iconPosition === 'top';

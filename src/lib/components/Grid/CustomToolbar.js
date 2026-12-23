@@ -45,7 +45,10 @@ const CustomToolbar = function (props) {
 
     return (
         <>
+            {/* The record actions sit opposite the grid's own controls in one bar, so they take the
+                same corner. Mantine's default radius is smaller than the one those controls use. */}
             <div
+                data-grid-actions=""
                 style={{
                     display: 'flex',
                     justifyContent: 'space-between',
