@@ -125,10 +125,13 @@ export function DataCell({ column, record, props, style, api }) {
     const { field, valueFormatter, renderCell, getActions } = definition;
     const value = record.getValue(field);
     // As in the filters and the editor, a value with options shows the label of its option.
-    const option = !valueFormatter && definition.valueOptions && value != null
-        ? columnOptions(definition, { row: record.original }).find(item => String(optionKey(item)) === String(value)) : undefined;
+    const options = valueFormatter || !definition.valueOptions ? [] : columnOptions(definition, { row: record.original });
+    const option = options.length && value != null
+        ? options.find(item => String(optionKey(item)) === String(value)) : undefined;
+    // A lookup column holds ids, not text. Where the id names no option - a diagnosis never set,
+    // which arrives as 0 - the cell showed that number; it means "nothing chosen", so it reads blank.
     const formattedValue = valueFormatter ? valueFormatter(value, record.original, definition, apiRef)
-        : option !== undefined ? optionLabel(option) : value;
+        : option !== undefined ? optionLabel(option) : options.length ? '' : value;
     const params = { id: props.getRowId(record.original), field, value, formattedValue, row: record.original,
         colDef: definition, api, rowNode: { type: 'leaf' }, tabIndex: 0, hasFocus: false };
     const details = { api };
@@ -169,7 +172,7 @@ export function DataCell({ column, record, props, style, api }) {
         {actions ? actions.map(item => {
             const action = item.props ?? item;
             return <button key={item.key} type="button" style={{ border: 0, padding: 0, background: 'transparent',
-                display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle', marginInline: 2,
+                display: 'inline-flex', alignItems: 'center', verticalAlign: 'middle', marginInline: 4,
                 cursor: action.disabled ? 'default' : 'pointer',
                 color: action.disabled ? 'var(--mantine-color-dimmed)' : actionColors[action.color] }}
             data-action={action['data-action']} aria-label={action.label} disabled={action.disabled}

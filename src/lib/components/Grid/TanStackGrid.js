@@ -56,10 +56,12 @@ function moveFocus(event) {
 
 function cellPosition(column) {
     const pinned = column.getIsPinned();
+    // Only a sticky cell needs the row's background painted under it, to hide the cells it scrolls
+    // over. Giving every cell that inline background beat any stylesheet that colours one by value.
     return { ...cellStyle, width: column.getSize(), position: pinned ? 'sticky' : 'relative',
         left: pinned === 'left' ? column.getStart('left') : undefined,
         right: pinned === 'right' ? column.getAfter('right') : undefined,
-        zIndex: pinned ? 1 : undefined, background: 'inherit' };
+        zIndex: pinned ? 1 : undefined, ...(pinned ? { background: 'inherit' } : null) };
 }
 
 function TableView(props) {
@@ -276,7 +278,8 @@ function TableView(props) {
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
         {loading && <Progress value={100} animated size={3} radius={0} aria-label={label('Loading')}
             style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 3 }} />}
-        <div data-grid-scroll="" ref={scroll} style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
+        <div data-grid-scroll="" ref={scroll} data-empty={!loading && (!visible.length || !records.length) || undefined}
+            style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
             <table aria-label={props['aria-label'] ?? toolbar.model.title} style={{ width: table.getTotalSize() + extraWidth,
                 minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }}>
                 {/* Fixed layout sizes columns from the first row, which may be a band row: state the widths here. */}
@@ -300,7 +303,10 @@ function TableView(props) {
                     <tr style={{ background: 'inherit' }}>
                         {grouped && <th style={{ width: groupWidth }}>{groupHeader}</th>}
                         {leftDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
-                        {checkboxSelection && <th style={{ width: 44 }}><input type="checkbox" aria-label={label('Select All')}
+                        {/* The same cell padding the rows use: without it this header cell fell back to the
+                            browser's own th padding and centring, and its tick sat a few pixels right of the
+                            column of ticks below it. */}
+                        {checkboxSelection && <th style={{ ...cellStyle, width: 44 }}><input type="checkbox" aria-label={label('Select All')}
                             checked={records.some(selectable) && records.filter(selectable).every(record => rowSelectionModel.ids.has(getRowId(record.original)))}
                             onChange={e => select(records, e.target.checked)} /></th>}
                         {visible.map(column => {
@@ -319,7 +325,13 @@ function TableView(props) {
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
                                 {/* The column's own settings, on the column. */}
                                 {!props.disableColumnMenu && <ColumnMenu column={column} def={def} toolbar={toolbar} locale={localeText}
-                                    headerFilters={headerFilters} filterModel={filterModel} firstPage={firstPage}
+                                    filterModel={filterModel} firstPage={firstPage}
+                                    grouping={{
+                                        enabled: !props.disableRowGrouping && def.groupable,
+                                        active: fields.includes(column.id),
+                                        toggle: () => props.onRowGroupingModelChange(fields.includes(column.id)
+                                            ? fields.filter(field => field !== column.id) : [...fields, column.id])
+                                    }}
                                     onFilterModelChange={onFilterModelChange} />}
                                 </div>
                                 {/* The header row answers to headerFilters alone; the filter panel and its

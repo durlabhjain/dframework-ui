@@ -39,15 +39,20 @@ export const headerOperatorLabel = (op, locale = {}) => {
 export function ColumnControls({ table, toolbar, view, props }) {
     const { tTranslate, tOpts, effectivePermissions: permissions, clearFilters, handleExport, model } = toolbar;
     const label = key => tTranslate(key, tOpts);
-    // What the badge reports: conditions holding a value, as the panel and header row set them.
-    const activeFilterCount = (props.filterModel?.items ?? []).filter(item =>
-        Array.isArray(item.value) ? item.value.length : item.value !== undefined && item.value !== null && item.value !== '').length;
+    // What the badge reports: the conditions actually filtering the rows, as the panel and the
+    // header row set them. "Is empty" and "is not empty" filter without holding a value, so a
+    // value is not what makes a condition count - the column's own operator says whether it needs one.
+    const hasValue = value => Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== '';
+    const activeFilterCount = (props.filterModel?.items ?? []).filter(item => {
+        const column = props.columns?.find(col => col.field === item.field);
+        const operator = column && toolbar.resolveFilterOperators(column).find(op => op.value === item.operator);
+        return operator?.requiresFilterValue === false || hasValue(item.value);
+    }).length;
     const [open, setOpen] = useState(false);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [search, setSearch] = useState('');
     const [dragIndex, setDragIndex] = useState(null);
     const movable = table.getAllLeafColumns();
-    const grouped = new Set(view.fields);
     // The panel lists columns down the page, so its own order is what a reader moves a column through;
     // where that lands it left to right in the grid is the same order read the other way.
     const reorder = (from, to) => {
@@ -85,13 +90,6 @@ export function ColumnControls({ table, toolbar, view, props }) {
                         <span className="df-grid-columns-grip" aria-hidden="true"><IconGripVertical size={14} /></span>
                         <label><input type="checkbox" disabled={!col.getCanHide()} checked={col.getIsVisible()}
                             onChange={col.getToggleVisibilityHandler()} />{col.columnDef.meta.headerName ?? col.id}</label>
-                        {!props.disableRowGrouping && col.columnDef.meta.groupable && <button className="df-grid-icon-btn" type="button"
-                            aria-pressed={grouped.has(col.id)} title={grouped.has(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
-                            aria-label={grouped.has(col.id) ? props.localeText.unGroupColumn(col.id) : props.localeText.groupColumn(col.id)}
-                            onClick={() => props.onRowGroupingModelChange(grouped.has(col.id)
-                                ? view.fields.filter(field => field !== col.id) : [...view.fields, col.id])}>
-                            <IconLayoutRows size={15} aria-hidden="true" />
-                        </button>}
                         {!props.disableAggregation && col.columnDef.meta.aggregable !== false && !props.aggregationModel &&
                             <select className="df-grid-columns-aggregate" aria-label={props.localeText.aggregationMenuItemHeader + ' ' + col.id}
                                 value={view.model[col.id] ?? ''} onChange={event => {
@@ -136,7 +134,6 @@ export function ColumnControls({ table, toolbar, view, props }) {
                 <Popover.Dropdown p={0}>
                     <FilterPanel key={String(filtersOpen) + JSON.stringify(props.filterModel.items)}
                         columns={props.columns} toolbar={toolbar} filters={props.filterModel} locale={props.localeText}
-                        close={() => setFiltersOpen(false)}
                         change={next => { props.onFilterModelChange(next); view.firstPage(); setFiltersOpen(false); }} />
                 </Popover.Dropdown>
             </Popover>
@@ -158,7 +155,7 @@ export function ColumnControls({ table, toolbar, view, props }) {
     </>;
 }
 
-export function FilterPanel({ columns, toolbar, filters, locale, change, close }) {
+export function FilterPanel({ columns, toolbar, filters, locale, change }) {
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
     const choices = columns.filter(column => column.type !== 'actions' && column.filterable !== false);
     const build = (column, id, operator = toolbar.resolveFilterOperators(column)[0]?.value) =>
@@ -177,9 +174,6 @@ export function FilterPanel({ columns, toolbar, filters, locale, change, close }
     // Floating beside the Filters button rather than a strip above the rows: the list grows with
     // every condition added, and in the grid that pushed the rows down out of the reader's view.
     return <PopupSurface className="df-grid-dialog">
-        <div className="df-grid-dialog-head">
-            <button className="df-grid-icon-btn" type="button" aria-label={label('Close')} onClick={close}>×</button>
-        </div>
         {model.items.length > 1 && <select aria-label={locale.filterPanelOperator} value={model.logicOperator ?? 'and'}
             onChange={event => setModel({ ...model, logicOperator: event.target.value })}>
             <option value="and">{locale.filterPanelOperatorAnd}</option>
@@ -187,7 +181,9 @@ export function FilterPanel({ columns, toolbar, filters, locale, change, close }
         </select>}
         {model.items.map((item, index) => {
             const column = choices.find(col => col.field === item.field);
-            return <div key={item.id ?? item.field} style={{ display: 'flex', gap: 6, padding: 4, flexWrap: 'wrap' }}>
+            // One condition reads as one line: column, operator and value share the row's width
+            // rather than wrapping the value under the two selects that qualify it.
+            return <div key={item.id ?? item.field} className="df-grid-dialog-row">
                 <select aria-label={locale.filterPanelColumns} value={item.field}
                     onChange={event => replace(index, build(choices[event.target.selectedIndex], item.id))}>
                     {choices.map(col => <option key={col.field} value={col.field}>{col.headerName ?? col.field}</option>)}
@@ -294,7 +290,7 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
 // The three-dot menu on a column header: sorting, which operator its filter uses, hiding and
 // pinning. Every one of these was reachable only from the toolbar once the header menu was
 // dropped, which left a column's own settings with no home on the column itself.
-export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, headerFilters }) {
+export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelChange, firstPage, grouping }) {
     const [open, setOpen] = useState(false);
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
     const filterable = def.filterable !== false && def.type !== 'actions';
@@ -345,14 +341,20 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
                     </button>}
                     <hr />
                 </>}
-                {/* The operator the header box applies. Without it the box filtered by whichever
-                    operator happened to be first and gave the reader no way to say which they meant. */}
-                {headerFilters && operators.length > 1 && <>
+                {/* Which operator this column filters by. Offered on every grid, not only the ones
+                    that draw the header filter row: without the row there was nowhere at all to say
+                    whether a column should match, start with or equal what is being searched for. */}
+                {operators.length > 1 && <>
                     <span className="df-grid-column-menu-head">{locale.filterPanelOperator ?? label('Operator')}</span>
                     {operators.map(op => <button key={op.value} type="button" aria-pressed={op.value === active?.value}
                         onClick={action(() => setOperator(op.value))}>{headerOperatorLabel(op, locale)}</button>)}
                     <hr />
                 </>}
+                {grouping?.enabled && <button type="button" aria-pressed={grouping.active}
+                    onClick={action(grouping.toggle)}>
+                    <IconLayoutRows size={15} aria-hidden="true" />
+                    {grouping.active ? locale.unGroupColumn?.(column.id) ?? label('Ungroup') : locale.groupColumn?.(column.id) ?? label('Group')}
+                </button>}
                 {column.getCanHide() && <button type="button" onClick={action(() => column.toggleVisibility(false))}>
                     <IconEyeOff size={15} aria-hidden="true" />{locale.columnMenuHideColumn ?? label('Hide column')}
                 </button>}

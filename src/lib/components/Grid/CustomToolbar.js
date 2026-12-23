@@ -53,9 +53,9 @@ const CustomToolbar = function (props) {
                 }}
             >
                 <div>
-                    {model.gridSubTitle && <Text fw={600} component="h3" ta="center" ml={8}> {tTranslate(model.gridSubTitle, tOpts)}</Text>}
-                    {currentPreference && model.showPreferenceInHeader && <Text className="preference-name-text" fw={600} component="h6" ta="center" ml={8} >{tTranslate('Applied Preference', tOpts)}: {currentPreference}</Text>}
-                    {(isReadOnly || (!canAdd && !forAssignment)) && <Text fw={600} component="h3" ta="center" ml={8} > {!canAdd || isReadOnly ? "" : model.title}</Text>}
+                    {model.gridSubTitle && <Text fw={500} component="h3" ta="center" ml={8}> {tTranslate(model.gridSubTitle, tOpts)}</Text>}
+                    {currentPreference && model.showPreferenceInHeader && <Text className="preference-name-text" fw={500} component="h6" ta="center" ml={8} >{tTranslate('Applied Preference', tOpts)}: {currentPreference}</Text>}
+                    {(isReadOnly || (!canAdd && !forAssignment)) && <Text fw={500} component="h3" ta="center" ml={8} > {!canAdd || isReadOnly ? "" : model.title}</Text>}
                     {!forAssignment && canAdd && !isReadOnly && <Button m={6} leftSection={!showAddIcon ? null : <AddIcon size={16} />} onClick={onAdd} size="sm" variant="filled" >{tTranslate(addText, tOpts)}</Button>}
                     {Boolean(props.headerActions) && props.headerActions}
                     {(selectionApi.length && records.length) ? (

@@ -1,5 +1,5 @@
 import { Tooltip } from '@mantine/core';
-import { IconTrash as DeleteIcon, IconCopy as CopyIcon, IconArticle as ArticleIcon, IconEdit as EditIcon,
+import { IconTrash as DeleteIcon, IconCopy as CopyIcon, IconArticle as ArticleIcon, IconPencil as EditIcon,
     IconCheck as CheckIcon, IconX as CloseIcon, IconHistory as HistoryIcon, IconDownload as FileDownloadIcon } from '@tabler/icons-react';
 import ThemeBoundary from '../ThemeBoundary';
 import TanStackGrid from './TanStackGrid';
@@ -866,6 +866,10 @@ const GridBase = memo(({
                 type: 'actions',
                 width: (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length,
                 hidable: false,
+                // The column is sized to its icons, so they sit centred under the title rather than
+                // ragged against the left edge of whatever width the column ends up with.
+                align: 'center',
+                headerAlign: 'center',
                 getActions,
                 headerName: tTranslate('Actions', tOpts),
             });

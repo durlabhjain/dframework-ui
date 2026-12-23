@@ -3,7 +3,7 @@ import { useMantineStyleNonce } from '@mantine/core';
 // React hoists and deduplicates this stylesheet across grids, including portaled dialogs.
 export default function GridStyles() {
     const nonce = useMantineStyleNonce();
-    return <style href="df-grid-v2" precedence="df-grid" nonce={nonce?.()}>{`
+    return <style href="df-grid-v3" precedence="df-grid" nonce={nonce?.()}>{`
 [data-grid-engine] {
   --df-ctl-h: 2rem;
   --df-grid-cell-pad-y: calc(var(--mantine-spacing-xs) * .75);
@@ -38,6 +38,19 @@ export default function GridStyles() {
 }
 [data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel) button:not(.df-grid-export):disabled {
   opacity:0.45; cursor:not-allowed;
+}
+/* Columns, Filters, Clear Filters, Export and Preferences wear the theme colour, so the toolbar
+   reads as one set of controls rather than as body text in boxes. The formats listed under Export
+   are a menu, not toolbar controls, so they keep the text colour; .df-grid-export is excluded
+   everywhere here, and the list is a sibling of the toggle rather than a child of a button. */
+[data-grid-engine] [data-grid-toolbar] button:not(.df-grid-export),
+[data-grid-engine] [data-grid-toolbar] .df-grid-export-toggle {
+  color:var(--mantine-primary-color-filled);
+}
+[data-grid-engine] [data-grid-toolbar] button:not(.df-grid-export):hover:not(:disabled),
+[data-grid-engine] [data-grid-toolbar] .df-grid-export-toggle:hover {
+  background:var(--mantine-primary-color-light);
+  border-color:var(--mantine-primary-color-filled);
 }
 [data-grid-engine] :is(button,select,input,summary):focus-visible {
   outline:2px solid var(--mantine-primary-color-filled); outline-offset:1px;
@@ -153,7 +166,7 @@ export default function GridStyles() {
 /* The column chooser: a narrow list of names, each with its controls on the same line. */
 [data-grid-engine] .df-grid-columns {
   background:transparent; border-bottom:0; display:flex; flex-direction:column; gap:8px;
-  padding:0.625rem; width:min(26rem,92vw); box-sizing:border-box;
+  padding:0.625rem; width:min(18rem,92vw); box-sizing:border-box;
 }
 [data-grid-engine] .df-grid-columns-search { width:100% }
 /* The chooser is a list to read down, so its per-row controls drop to the height of the line they
@@ -161,11 +174,17 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-columns-list {
   max-height:min(24rem,50vh); overflow:auto; overscroll-behavior:contain; --df-ctl-h:1.5rem;
 }
-[data-grid-engine] .df-grid-columns-row { display:flex; align-items:center; gap:4px; padding:2px 0; white-space:nowrap }
+[data-grid-engine] .df-grid-columns-row { display:flex; align-items:center; gap:4px; padding:2px 0 }
+/* The name fills the row so every column's controls line up down the trailing edge, and it runs
+   onto a second line rather than being cut: in a language that spells a column out, an ellipsis
+   left several names reading alike with no way to tell them apart. */
 [data-grid-engine] .df-grid-columns-row label {
   flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px;
-  overflow:hidden; text-overflow:ellipsis;
+  white-space:normal; overflow-wrap:anywhere;
 }
+[data-grid-engine] .df-grid-columns-row label > input { flex:none }
+/* The aggregate select is the one control that keeps its place at the end of the row. */
+[data-grid-engine] .df-grid-columns-row .df-grid-columns-aggregate { margin-inline-start:auto }
 [data-grid-engine] .df-grid-columns-aggregate { width:5rem; padding-inline:0.375rem }
 [data-grid-engine] .df-grid-panel button[aria-pressed=true] {
   background:var(--mantine-primary-color-filled); border-color:var(--mantine-primary-color-filled); color:var(--mantine-color-white);
@@ -178,7 +197,15 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-panel button.df-grid-primary:hover:not(:disabled) {
   background:var(--mantine-primary-color-filled-hover); border-color:var(--mantine-primary-color-filled-hover);
 }
-[data-grid-engine] .df-grid-icon-btn { width:var(--df-ctl-h); padding:0; font-size:1rem; line-height:1 }
+/* Both the panel and the element, because the shared control rule above names them too and its
+   0.75rem side padding beat a plain class - in a button one control tall that padding met in the
+   middle and squeezed the icon inside it to nothing, which is why the move arrows showed as two
+   empty circles. */
+[data-grid-engine] :is([data-grid-toolbar],[data-grid-footer],.df-grid-panel) button.df-grid-icon-btn,
+[data-grid-engine] .df-grid-icon-btn {
+  width:var(--df-ctl-h); min-width:var(--df-ctl-h); padding:0; font-size:1rem; line-height:1;
+}
+[data-grid-engine] .df-grid-icon-btn > svg { flex:none }
 /* The row's drill-down control is the sign itself: a bare button, since the browser's own chrome
    boxed it into something that read as heavier than the row it belongs to. */
 [data-grid-engine] tbody button.df-grid-detail-toggle {
@@ -230,13 +257,21 @@ export default function GridStyles() {
 }
 
 /* The filter list floating off the Filters button: the popover already draws the box around it. */
+/* One width whatever the conditions in it say, so adding a row or picking a longer operator does
+   not resize the card under the pointer. */
 [data-grid-engine] .df-grid-dialog {
   background:transparent; border-bottom:0; display:flex; flex-direction:column; gap:4px;
-  align-items:flex-start; padding:0.5rem; min-width:22rem; max-width:min(44rem,90vw);
+  align-items:flex-start; padding:0.5rem; width:min(34rem,90vw); box-sizing:border-box;
   max-height:min(28rem,60vh); overflow:auto;
 }
-[data-grid-engine] .df-grid-dialog-head { display:flex; width:100%; justify-content:flex-end }
 [data-grid-engine] .df-grid-dialog > div { width:100% }
+/* A condition on one line: the three fields share the width evenly and may each shrink, while the
+   button that drops the condition keeps its size at the end. */
+[data-grid-engine] .df-grid-dialog-row {
+  display:flex; gap:6px; padding:4px; flex-wrap:nowrap; align-items:center;
+}
+[data-grid-engine] .df-grid-dialog-row > :is(select,div) { flex:1 1 0; min-width:0 }
+[data-grid-engine] .df-grid-dialog-row > button { flex:0 0 auto }
 [data-grid-engine] .df-grid-dialog-actions {
   display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; width:100%;
   margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--df-ctl-border);
@@ -256,10 +291,15 @@ export default function GridStyles() {
   [data-grid-engine] .df-grid-skeleton { animation:none }
 }
 
-/* Nothing to show: centred in the grid body rather than against its left edge. */
+/* Nothing to show: centred in the grid body, across it and down it. The message is a block after
+   the table, so on its own it sits just under the header; the scroller becomes a column only while
+   it is showing, which lets the message take the height the rows would have filled. */
+[data-grid-engine] [data-grid-scroll][data-empty] { display:flex; flex-direction:column }
+[data-grid-engine] [data-grid-scroll][data-empty] > table { flex:0 0 auto }
 [data-grid-engine] .df-grid-empty {
+  flex:1 1 auto; min-height:6rem;
   display:flex; align-items:center; justify-content:center; text-align:center;
-  padding:2.5rem 1rem; color:var(--mantine-color-dimmed); position:sticky; left:0;
+  padding:1rem; color:var(--mantine-color-dimmed); position:sticky; left:0;
 }
 
 /* A control with a section keeps the room Mantine reserves for it, which the shared padding

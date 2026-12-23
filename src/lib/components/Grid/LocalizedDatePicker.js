@@ -1,5 +1,4 @@
 import { getGridDateOperators } from './gridOperators';
-import { IconCalendar } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { DatePicker, DateTimePicker } from '../../optional/CalendarField';
 import utcPlugin from 'dayjs/plugin/utc.js';
@@ -66,8 +65,10 @@ const LocalizedDatePicker = (props) => {
     if (pendingValue) {
         Dateformatvalue = readsBackAsUtc ? dayjs.utc(pendingValue).local() : dayjs(pendingValue);
     }
+    // The field draws the calendar itself, on the leading edge. Marking it here as well put one on
+    // each side, and a right section is what turns the clear button off, so the filter kept a value
+    // that could only be retyped over.
     return <ComponentToRender aria-label={colDef?.headerName ?? item.field ?? 'date-input'}
-        rightSection={<IconCalendar size={16} aria-hidden="true" />}
         // Picking a day and a time is several changes; the filter runs once, on the check button.
         commitOnAccept={columnType === 'dateTime'}
         format={format} value={Dateformatvalue} onChange={commitValue} />;

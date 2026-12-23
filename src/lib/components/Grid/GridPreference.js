@@ -1,7 +1,7 @@
 import { StandaloneGrid } from './TanStackGrid';
 import { useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Group, Stack, Textarea, TextInput } from '@mantine/core';
-import { IconX, IconTrash, IconEdit, IconDeviceFloppy, IconSettings, IconRefresh, IconPlus } from '@tabler/icons-react';
+import { IconX, IconTrash, IconPencil, IconDeviceFloppy, IconSettings, IconRefresh, IconPlus } from '@tabler/icons-react';
 import ActionMenu from '../ActionMenu';
 import AppModal from '../AppModal';
 import { useModelForm } from '../../hooks/useModelForm';
@@ -47,7 +47,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
         { field: "prefName", type: 'string', width: 300, headerName: t("Preference Name", tOpts), sortable: false, filterable: false },
         { field: "prefDesc", type: 'string', width: 300, headerName: t("Preference Description", tOpts), sortable: false, filterable: false },
         { field: "isDefault", type: "boolean", width: 100, headerName: t("Default", tOpts), sortable: false, filterable: false },
-        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, icon: <IconEdit size={16} />, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
+        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, icon: <IconPencil size={16} />, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
         { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 2, icon: <IconTrash size={16} />, 'data-action': actionTypes.Delete, label: t("Delete", tOpts) }] }
     ], [t, tOpts]);
 

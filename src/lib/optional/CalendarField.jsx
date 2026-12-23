@@ -1,4 +1,5 @@
 import { DateInput, YearPickerInput, DateTimePicker as DateTime, TimePicker as Time, useDatesContext } from '@mantine/dates';
+import { IconCalendar, IconClock } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat.js';
@@ -9,7 +10,8 @@ dayjs.extend(customParseFormat);
 
 function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxDate, minDateTime, maxDateTime,
     disableFuture, disablePast, shouldDisableDate, disabled, readOnly, label, name, format, required, onBlur,
-    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id, rightSection, commitOnAccept }) {
+    'aria-label': accessibleLabel, views, slotProps, helperText, error, autoFocus, id, rightSection, commitOnAccept,
+    placeholder }) {
     const committed = value ? dayjs(value) : null;
     // A date and a time are picked in several clicks. Where every change costs a query, the calendar
     // holds the draft and reports it once, when the check button or closing the dropdown says so.
@@ -37,11 +39,22 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
     const failed = Boolean(error || field?.error || issue);
     const text = field?.helperText || helperText || undefined;
     // The input itself restores or commits typed text on blur; this only reports the blur.
+    // The icon says the box holds a date before anyone clicks it. It sits on the trailing edge and
+    // steps aside for the clear button once there is something to clear, so the two never contend
+    // for the same slot. The display format doubles as the placeholder, so an empty box shows the
+    // order the reader is expected to type in - their own format, which is what `format` carries.
+    const clearable = !readOnly && !mandatory && !rightSection;
+    const icon = kind === 'time' ? <IconClock size={16} aria-hidden="true" /> : <IconCalendar size={16} aria-hidden="true" />;
     const props = {
         'aria-label': accessibleLabel, label, name, id: id ?? field?.id, disabled, readOnly, autoFocus, required: mandatory,
-        onBlur: () => onBlur?.({ target: { name } }), size: field?.size === 'small' ? 'xs' : 'sm', style: field?.style,
+        onBlur: () => onBlur?.({ target: { name } }), size: field?.size === 'small' ? 'xs' : 'sm',
+        // A field never narrower than its own box: a date reads as one control with its label.
+        style: { width: '100%', ...field?.style },
+        placeholder: placeholder ?? (typeof format === 'string' ? format : undefined),
         error: failed ? text || true : undefined, description: failed ? undefined : text,
-        clearable: !readOnly && !mandatory && !rightSection, rightSection
+        clearable,
+        rightSection: rightSection ?? (clearable && date?.isValid() ? undefined : icon),
+        rightSectionPointerEvents: rightSection || (clearable && date?.isValid()) ? undefined : 'none'
     };
     const change = next => {
         if (disabled || readOnly) return;
