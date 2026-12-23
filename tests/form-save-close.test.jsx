@@ -90,3 +90,38 @@ it.each([
     finishSave();
     await waitFor(() => expect(clickedButton.getAttribute('data-loading')).toBe(null));
 });
+
+it.each([
+    ['a bare id', { data: 42 }, '/items/42'],
+    ['no id', { success: true }, '/items']
+])('Save on a new record never leaves it new when the answer holds %s', async (_label, answer, target) => {
+    editRoute('0');
+    mocks.getRecord.mockResolvedValue({ id: '0', record: {}, lookups: {} });
+    mocks.saveRecord.mockResolvedValue(answer);
+    render(<Form model={model} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.router.navigate).toHaveBeenCalledWith(target));
+});
+
+it('keeps saved values when a custom field pushes another one after Save', async () => {
+    const Layout = ({ form, onChange }) => <>
+        <input aria-label="Name" name="name" value={form.values.name ?? ''} onChange={form.handleChange} />
+        <button type="button" onClick={() => onChange({ target: { name: 'picked', value: 5 } })}>Pick</button>
+    </>;
+    render(<Form model={model} Layout={Layout} />);
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Changed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.snackbar.showMessage).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Pick' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledTimes(2));
+    expect(mocks.saveRecord.mock.calls[1][0].values).toMatchObject({ name: 'Changed', picked: 5 });
+});
+
+it('ignores the submit of a form inside the record form', async () => {
+    const Layout = () => <form aria-label="Inner" onSubmit={event => event.preventDefault()}><button type="submit">Go</button></form>;
+    render(<Form model={model} Layout={Layout} />);
+    fireEvent.submit(await screen.findByRole('form', { name: 'Inner' }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(mocks.saveRecord).not.toHaveBeenCalled();
+});

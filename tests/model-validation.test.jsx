@@ -43,3 +43,9 @@ it('reports a missing key through the translated rules and still runs record rul
     const result = model.safeParse({ confirm: 'x' });
     expect(result.error.issues.map(issue => issue.message)).toEqual(['Name: required', 'Confirm: must match Name']);
 });
+
+it('treats an empty list as no choice in a required multi-select', () => {
+    const tags = schema({ field: 'tags', type: 'autocomplete', multiSelect: true, label: 'Tags', required: true });
+    expect(tags.safeParse({ tags: [] }).success).toBe(false);
+    expect(tags.safeParse({ tags: [1] }).success).toBe(true);
+});

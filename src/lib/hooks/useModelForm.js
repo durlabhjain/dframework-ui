@@ -94,6 +94,8 @@ export function useModelForm({ initialValues, validationSchema, validateOnBlur, 
         submitForm: () => api.handleSubmit(),
         async handleSubmit(event) {
             event.preventDefault();
+            // A form inside another one (a dialog in a record form) must not submit both.
+            event.stopPropagation?.();
             const issues = await validateForm();
             if (!Object.keys(issues).length) await api.handleSubmit();
         }

@@ -143,6 +143,8 @@ const Form = ({
       return model.getSavedRecordId(response);
     }
     const record = response?.data || response?.record || response;
+    // Some APIs answer with the bare id.
+    if (/^[1-9]\d*$/.test(String(record))) return record;
     if (!record || typeof record !== consts.object) return null;
     return record[model.idProperty] ?? record.Id ?? record.id ?? null;
   }, [model]);
@@ -236,7 +238,11 @@ const Form = ({
           if (isNew && canClose) {
             const recordId = savedRecordId(success);
             if (recordId) navigateToRecord(recordId);
+            else handleNavigation();
+            return;
           }
+          // The initial values are rebuilt from data, so it has to hold what was just saved.
+          setData(previous => ({ ...previous, ...values }));
         })
         .catch((err) => {
           snackbar.showErrorCode(
@@ -342,6 +348,7 @@ const Form = ({
   }, [data]);
 
   const handleSubmit = useCallback(async (e, { close = false } = {}) => {
+    if (e?.type === "submit" && e.target !== e.currentTarget) return;
     if (e) e.preventDefault();
     if (!access.canSave) return;
     closeAfterSave.current = close;

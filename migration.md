@@ -16,6 +16,7 @@ record open, and a second button, **Save & Close**, does what Save used to do.
 - Models whose save endpoint does not answer with the saved record (`data`,
   `record`, or the record itself, keyed by `idProperty`, `Id` or `id`) can
   supply `getSavedRecordId(response)` so a new record still reopens on its id.
+  Without an id in the answer, Save returns to the list.
 
 ## Version 2 - Mantine, TanStack and Zod
 

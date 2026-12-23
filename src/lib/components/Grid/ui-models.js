@@ -256,6 +256,7 @@ class UiModel {
 			const message = rule => resolveValidationMessage(rule, { label: formLabel, min, max }, t);
 			const mandatory = required || (requiredIfNew && (!id || id === '0'));
 			const empty = value => value == null || (typeof value === 'string' && !value.trim())
+				|| (Array.isArray(value) && !value.length)
 				|| (type === 'select' && column.treatZeroAsEmpty !== false && (value === 0 || value === '0'));
 			const requiredRule = { radio: 'requiredSelectOption', dayRadio: 'requiredSelectOption',
 				select: 'requiredSelect', autocomplete: 'requiredSelect', number: 'requiredNumber' }[type] || 'required';
