@@ -48,6 +48,12 @@ function CellEditor({ params, definition, props, api, close }) {
     };
     const save = async () => {
         if (busy || edit.current.closed) return;
+        // Half-typed numbers ("-", "1e") read as empty: ask for a number instead of saving a blank.
+        const unreadable = [...editor.current.querySelectorAll('input')].find(input => input.validity.badInput);
+        if (unreadable) {
+            unreadable.reportValidity();
+            return;
+        }
         const field = params.field;
         const edited = edit.current.value;
         setBusy(true);

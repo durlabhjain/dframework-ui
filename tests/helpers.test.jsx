@@ -66,3 +66,8 @@ it('escapes formula-like CSV headers and labels while preserving negative number
     expect(buildCsv({ columns, rows: [{ id: 1, amount: -2, code: 3 }] }))
         .toBe("\uFEFF'=Title,amount,code\r\n'=Name,-2,'+Label");
 });
+
+it.each([["-1 234,5"], ["-1’234.5"], ['-1e-7'], ['-12.5 %']])('exports the negative number %s without an apostrophe', shown => {
+    const csv = buildCsv({ columns: [{ field: 'n', valueFormatter: () => shown }], rows: [{ n: -1 }] });
+    expect(csv.split('\r\n')[1].replaceAll('"', '')).toBe(shown);
+});

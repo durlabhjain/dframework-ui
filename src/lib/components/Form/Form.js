@@ -221,8 +221,8 @@ const Form = ({
         model
       })
         .then((success) => {
-          if (!success || signal.aborted) return;
-          if (model.reloadOnSave) {
+          if (!success) return;
+          if (model.reloadOnSave && !signal.aborted) {
             return window.location.reload();
           }
           if (typeof onSaveSuccess === consts.function) {
@@ -230,6 +230,8 @@ const Form = ({
           }
           const message = success.info ? success.info : `Record ${isNew ? "Added" : "Updated"} Successfully.`;
           snackbar.showMessage(tTranslate(message, tOpts));
+          // The record on screen is no longer the one that was saved: leave the form and route alone.
+          if (signal.aborted) return;
           // Only "Save & Close" returns to the list; navigateBack false (or a detail panel)
           // keeps the form open for every save.
           if (closeAfterSave.current && canClose) {
@@ -249,12 +251,11 @@ const Form = ({
           setData(previous => ({ ...previous, ...values }));
         })
         .catch((err) => {
-          if (signal.aborted) return;
           snackbar.showErrorCode(
             ERROR_CODES.AN_ERROR_OCCURRED,
             tTranslate(err?.message, tOpts)
           );
-          if (model.reloadOnSave) {
+          if (model.reloadOnSave && !signal.aborted) {
             resetForm();
           }
         });

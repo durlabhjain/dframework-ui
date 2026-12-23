@@ -298,3 +298,22 @@ it('reports default expansion and explicit collapse through getRowNode', () => {
     expect(screen.queryByText('Apple')).toBeNull();
     expect(apiRef.current.getRowNode(id).childrenExpanded).toBe(false);
 });
+
+it('asks for a number instead of saving a half-typed one as blank', async () => {
+    const save = vi.fn(async next => next);
+    const { container } = render(<StandaloneGrid rows={rows} processRowUpdate={save} columns={[{ ...columns[1], editable: true }]} />);
+    fireEvent.doubleClick(within(container.querySelector('tbody')).getByText('3'));
+    const input = screen.getByRole('spinbutton', { name: 'Units' });
+    // jsdom has no half-typed state, so state what a browser reports for "-".
+    let badInput = true;
+    Object.defineProperty(input, 'validity', { get: () => ({ badInput }) });
+    const report = vi.spyOn(input, 'reportValidity').mockReturnValue(false);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(report).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    badInput = false;
+    fireEvent.change(input, { target: { value: '-7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ ...rows[0], units: -7 }, rows[0], { rowId: 0 }));
+});
