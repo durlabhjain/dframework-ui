@@ -1,6 +1,6 @@
 import GridStyles from './GridStyles';
 import ThemeBoundary from '../ThemeBoundary';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Progress } from '@mantine/core';
 import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -9,7 +9,7 @@ import { resolveFilterOperators as operatorsFor } from './filterOperators';
 import { ColumnControls, ColumnMenu, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
 import useTableApi from './useTableApi';
-import { cellValue, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
+import { cellValue, compareNumbers, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
 
 const defaultRowHeight = 38;
 const cellStyle = { padding: 'var(--df-grid-cell-pad-y) var(--mantine-spacing-sm)', boxSizing: 'border-box', textAlign: 'start', whiteSpace: 'nowrap',
@@ -140,7 +140,7 @@ function TableView(props) {
         enableHiding: column.hideable !== false && column.hidable !== false,
         enablePinning: column.pinnable !== false, enableResizing: column.resizable !== false,
         sortingFn: column.sortComparator ? (a, b, field) => column.sortComparator(a.getValue(field), b.getValue(field))
-            : (a, b, field) => compareValues(a.getValue(field), b.getValue(field))
+            : (a, b, field) => (column.type === 'number' ? compareNumbers : compareValues)(a.getValue(field), b.getValue(field))
         }));
     }, [columns, apiRef, extraWidth, layout.columnSizing, layout.columnVisibility, viewportWidth]);
     // Place newly configured columns at their model position without losing saved ordering.
@@ -237,10 +237,12 @@ function TableView(props) {
     const tabStop = (rendered.find(record => !record.group && record.id === activeRow) ?? rendered.find(record => !record.group))?.id;
     const total = server ? (rowCount ?? 0) : roots.length;
     const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
+    // An event, so a host that keeps its page is asked once and not on every render.
+    const showLastPage = useEffectEvent(() => onPaginationModelChange({ page: lastPage, pageSize }));
     useEffect(() => {
         // Rows are still loading while the total is 0; keep a restored page until they arrive.
-        if (pagination && !server && !loading && total > 0 && page > lastPage) onPaginationModelChange({ page: lastPage, pageSize });
-    }, [pagination, server, loading, total, lastPage, page, pageSize, onPaginationModelChange]);
+        if (pagination && !loading && total > 0 && page > lastPage) showLastPage();
+    }, [pagination, loading, total, lastPage, page]);
     const paramsFor = record => ({ rowNode: nodes.get(record.id), id: getRowId(record.original), row: record.original, columns, api });
     const selectable = record => !record.group && props.rowSelection !== false && isRowSelectable?.(paramsFor(record)) !== false;
     const select = (items, checked) => {
@@ -252,6 +254,8 @@ function TableView(props) {
         }
         onRowSelectionModelChange({ type: 'include', ids });
     };
+    // Local rows are all here, so Select All covers every page and collapsed group; a server page covers itself.
+    const selectAllRows = server ? records : sorted;
     const spacer = height => height > 0 && <tr aria-hidden="true"><td colSpan={count} style={{ height, padding: 0 }} /></tr>;
     const headers = table.getFlatHeaders();
     const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view}
@@ -318,8 +322,8 @@ function TableView(props) {
                             browser's own th padding and centring, and its tick sat a few pixels right of the
                             column of ticks below it. */}
                         {checkboxSelection && <th style={{ ...cellStyle, width: 44 }}><input type="checkbox" aria-label={label('Select All')}
-                            checked={records.some(selectable) && records.filter(selectable).every(record => rowSelectionModel.ids.has(getRowId(record.original)))}
-                            onChange={e => select(records, e.target.checked)} /></th>}
+                            checked={selectAllRows.some(selectable) && selectAllRows.every(record => !selectable(record) || rowSelectionModel.ids.has(getRowId(record.original)))}
+                            onChange={e => select(selectAllRows, e.target.checked)} /></th>}
                         {visible.map(column => {
                             const def = column.columnDef.meta;
                             const sorted = column.getIsSorted();

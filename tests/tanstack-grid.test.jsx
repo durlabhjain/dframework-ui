@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { StandaloneGrid } from '../grid';
 import { columnBands, expandRows, groupRows } from '../src/lib/components/Grid/tableGroups';
+import { buildXlsx } from '../src/lib/components/Grid/xlsx';
 
 afterEach(cleanup);
 
@@ -73,4 +74,43 @@ it('renders action icons without the text truncation the other cells use', () =>
     const cell = container.querySelector('td[data-field="rowActions"]');
     expect(cell.style.textOverflow).toBe('clip');
     expect(cell.querySelector('button').style.padding).toBe('0px');
+});
+
+const units = container => [...container.querySelectorAll('tbody td[data-field="units"]')].map(cell => cell.textContent);
+
+it('sorts number columns by value when the numbers arrive as text', () => {
+    const { container } = render(<StandaloneGrid columns={columns} initialState={{ sorting: { sortModel: [{ field: 'units', sort: 'asc' }] } }}
+        rows={['1.9', '-5', null, '1.10', '-10'].map((value, id) => ({ id, product: 'P' + id, units: value }))} />);
+    expect(units(container)).toEqual(['', '-10', '-5', '1.10', '1.9']);
+});
+
+it('selects every filtered row across the pages of a client-paged grid', () => {
+    const changed = vi.fn();
+    const many = Array.from({ length: 12 }, (_, id) => ({ id, product: 'P' + id, units: id }));
+    render(<StandaloneGrid checkboxSelection pagination rows={many} columns={columns} onRowSelectionModelChange={changed}
+        initialState={{ pagination: { paginationModel: { page: 0, pageSize: 5 } } }}
+        filterModel={{ items: [{ field: 'units', operator: '>', value: 1 }] }} onFilterModelChange={() => { }} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select All' }));
+    expect([...changed.mock.calls[0][0].ids]).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+});
+
+it('steps back to the last page when a server grid shrinks, once loading has finished', () => {
+    const changed = vi.fn();
+    const grid = extra => <StandaloneGrid pagination paginationMode="server" columns={columns} onPaginationModelChange={changed}
+        paginationModel={{ page: 2, pageSize: 50 }} rows={[]} {...extra} />;
+    const { rerender } = render(grid({ rowCount: 0, loading: true }));
+    rerender(grid({ rowCount: 100, loading: true }));
+    expect(changed).not.toHaveBeenCalled();
+    rerender(grid({ rowCount: 100, loading: false }));
+    expect(changed).toHaveBeenCalledWith({ page: 1, pageSize: 50 });
+});
+
+it('writes numbers shown with thousands separators to Excel as numbers', () => {
+    const shown = value => new Intl.NumberFormat().format(value);
+    const bytes = buildXlsx({ rows: [{ units: 1234567.5 }, { units: 42 }], columns: [{ field: 'units', valueFormatter: shown },
+        { field: 'price', valueGetter: (_value, row) => row.units, valueFormatter: value => '$' + shown(value) }] });
+    const sheet = new TextDecoder().decode(bytes);
+    expect(sheet).toContain('<v>1234567.5</v>');
+    expect(sheet).toContain('<v>42</v>');
+    expect(sheet).toContain('>$42</t>');
 });

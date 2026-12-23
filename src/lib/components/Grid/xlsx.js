@@ -93,8 +93,11 @@ const parts = sheet => [
     ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheet}</sheetData></worksheet>`]
 ];
 
+const grouped = new Intl.NumberFormat(undefined, { maximumFractionDigits: 20 });
+
 // The grid's visible columns and sorted rows as a workbook, with the headers and formatted values
-// the CSV export writes. A number the grid shows unchanged stays a number; everything else is text.
+// the CSV export writes. A number the grid shows unchanged, or only with
+// thousands separators, stays a number; everything else is text.
 export const buildXlsx = ({ columns, rows, apiRef }) => {
     const lines = [`<row r="1">${columns.map((column, index) =>
         cellXml(`${columnName(index)}1`, column.headerName ?? column.field, false, true)).join('')}</row>`];
@@ -103,7 +106,8 @@ export const buildXlsx = ({ columns, rows, apiRef }) => {
         lines.push(`<row r="${reference}">${columns.map((column, index) => {
             const value = cellValue(column, row, apiRef);
             const shown = displayValue(column, value, row, apiRef);
-            const numeric = typeof value === 'number' && Number.isFinite(value) && String(value) === String(shown).trim();
+            const numeric = typeof value === 'number' && Number.isFinite(value)
+                && [String(value), grouped.format(value)].includes(String(shown).trim());
             return cellXml(`${columnName(index)}${reference}`, numeric ? value : shown, numeric);
         }).join('')}</row>`);
     });

@@ -18,15 +18,16 @@ const comparisons = {
 };
 
 // Operator names are part of the saved filter and server request formats.
-function operators(normalize, predicates, { blanks = true, multiple = false } = {}) {
+// negated lists the operators that keep rows without a value; parse reads the filter's own value.
+function operators(normalize, predicates, { blanks = true, multiple = false, negated = [], parse = normalize } = {}) {
     const result = Object.entries(predicates).map(([value, compare]) => ({
         value,
         getApplyFilterFn(item) {
             if (empty(item.value)) return null;
-            const expected = normalize(item.value);
-            if (Number.isNaN(expected)) return null;
+            const expected = parse(item.value);
+            if (Number.isNaN(expected) || expected === '') return null;
             return actual => {
-                if (empty(actual)) return false;
+                if (empty(actual)) return negated.includes(value);
                 const normalized = normalize(actual);
                 return !Number.isNaN(normalized) && compare(normalized, expected);
             };
@@ -40,7 +41,7 @@ function operators(normalize, predicates, { blanks = true, multiple = false } = 
         value: 'isAnyOf',
         getApplyFilterFn(item) {
             if (!Array.isArray(item.value) || !item.value.length) return null;
-            const values = new Set(item.value.filter(value => !empty(value)).map(normalize).filter(value => !Number.isNaN(value)));
+            const values = new Set(item.value.filter(value => !empty(value)).map(parse).filter(value => !Number.isNaN(value)));
             return value => !empty(value) && values.has(normalize(value));
         }
     });
@@ -54,13 +55,13 @@ export const getGridStringOperators = () => operators(text, {
     doesNotEqual: comparisons['!='],
     startsWith: (a, b) => a.startsWith(b),
     endsWith: (a, b) => a.endsWith(b)
-}, { multiple: true });
+}, { multiple: true, negated: ['doesNotContain', 'doesNotEqual'], parse: value => text(value).trim() });
 
-export const getGridNumericOperators = () => operators(Number, comparisons, { multiple: true });
+export const getGridNumericOperators = () => operators(Number, comparisons, { multiple: true, negated: ['!='] });
 export const getGridBooleanOperators = () => operators(boolean, { is: comparisons['='] }, { blanks: false });
 export const getGridSingleSelectOperators = () => operators(String, {
     is: comparisons['='], not: comparisons['!=']
-}, { multiple: true, blanks: false });
+}, { multiple: true, blanks: false, negated: ['not'] });
 
 export const getGridDateOperators = (showTime = false) => operators(
     value => dayjs(value).startOf(showTime ? 'minute' : 'day').valueOf(),

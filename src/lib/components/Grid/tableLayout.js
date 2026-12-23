@@ -48,6 +48,10 @@ export function compareValues(a, b) {
     return (a > b) - (a < b);
 }
 
+const numberOrNull = value => value == null || value === '' || Number.isNaN(Number(value)) ? null : Number(value);
+// Number columns may carry their values as text, which natural order sorts wrongly (-5, -10).
+export const compareNumbers = (a, b) => compareValues(numberOrNull(a), numberOrNull(b));
+
 export function cellValue(column, row, apiRef) {
     const raw = row[column.field];
     return column.valueGetter ? column.valueGetter(raw, row, column, apiRef) : raw;

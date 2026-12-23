@@ -61,3 +61,16 @@ it('opens the filter panel on the column when the grid has no header filter row'
         expect(applied).toEqual([{ id: 'name', field: 'name', type: 'string', operator: 'contains', value: 'Rec' }]);
     });
 });
+
+it('opens Filters where the browser offers no crypto.randomUUID, as on plain HTTP', async () => {
+    mocks.getList.mockResolvedValue({ records: [row], recordCount: 1 });
+    vi.stubGlobal('crypto', {});
+    try {
+        render(<Grid model={model} />);
+        await screen.findByText('Record');
+        fireEvent.click(screen.getByRole('button', { name: /^filters$/i }));
+        expect(await waitFor(() => { const found = document.querySelector('.df-grid-dialog'); expect(found).toBeTruthy(); return found; })).toBeTruthy();
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});

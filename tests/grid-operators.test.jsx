@@ -25,3 +25,18 @@ it('applies date and date-time boundaries at the displayed precision', () => {
     expect(predicate(getGridDateOperators(true), 'after', start)('2026-12-20T09:31:00')).toBe(true);
     expect(predicate(getGridDateOperators(), 'before', start)('invalid')).toBe(false);
 });
+
+it('keeps blank cells for negated text, number and select filters, but not for dates', () => {
+    expect(predicate(getGridStringOperators(), 'doesNotContain', 'x')(null)).toBe(true);
+    expect(predicate(getGridStringOperators(), 'doesNotEqual', 'x')('')).toBe(true);
+    expect(predicate(getGridNumericOperators(), '!=', 3)(null)).toBe(true);
+    expect(predicate(getGridSingleSelectOperators(), 'not', 'Closed')(undefined)).toBe(true);
+    expect(predicate(getGridStringOperators(), 'contains', 'x')(null)).toBe(false);
+    expect(predicate(getGridDateOperators(), 'not', '2026-12-20')(null)).toBe(false);
+});
+
+it('trims the text being searched for and ignores a filter of spaces', () => {
+    expect(predicate(getGridStringOperators(), 'equals', ' Acme ')('acme')).toBe(true);
+    expect(predicate(getGridStringOperators(), 'isAnyOf', ['Acme '])('Acme')).toBe(true);
+    expect(predicate(getGridStringOperators(), 'contains', '  ')).toBeNull();
+});

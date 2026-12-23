@@ -7,6 +7,7 @@ import ThemeBoundary from '../ThemeBoundary';
 import { layers } from '../../layers';
 import { columnOptions, optionKey, optionLabel, parseFilterValue } from './tableLayout';
 import { splitFilterValues } from './gridOperators';
+import { generateId } from './listState';
 import { CustomExportButton } from './helper';
 
 // A browser-side export writes CSV only; the other formats need the server.
@@ -230,7 +231,7 @@ export function FilterPanel({ columns, toolbar, filters, locale, change, focus }
             if (operator) return { ...filters, items: withOperator(filters.items, column, operator) };
         }
         return filters.items.length || !choices.length
-            ? filters : { ...filters, items: [build(choices[0], crypto.randomUUID())] };
+            ? filters : { ...filters, items: [build(choices[0], generateId())] };
     });
     const replace = (index, item) => setModel({ ...model, items: model.items.map((entry, i) => i === index ? item : entry) });
     const remove = index => setModel({ ...model, items: model.items.filter((_, i) => index !== i) });
@@ -272,7 +273,7 @@ export function FilterPanel({ columns, toolbar, filters, locale, change, focus }
         })}
         <div className="df-grid-dialog-actions">
             <button type="button" disabled={!choices.length} onClick={() => setModel({
-                ...model, items: [...model.items, build(choices[0], crypto.randomUUID())]
+                ...model, items: [...model.items, build(choices[0], generateId())]
             })}>{locale.filterPanelAddFilter}</button>
             <span className="df-grid-dialog-spacer" />
             <button className="df-grid-danger" type="button"
