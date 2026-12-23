@@ -4,7 +4,7 @@ import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState } from '
 import { Progress } from '@mantine/core';
 import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { aggregateValues, columnBands, expandRows, groupRows } from './tableGroups';
+import { aggregateValues, columnBands, expandRows, groupRows, isGroupExpanded } from './tableGroups';
 import { resolveFilterOperators as operatorsFor } from './filterOperators';
 import { ColumnControls, ColumnMenu, HeaderFilter } from './TableControls';
 import { DataCell } from './TableCell';
@@ -160,6 +160,11 @@ function TableView(props) {
         if (page !== next.page || pageSize !== next.pageSize) onPaginationModelChange(next);
         if (scroll.current) scroll.current.scrollTop = 0;
     };
+    const pageInput = useRef(null);
+    const jumpToPage = () => {
+        const input = pageInput.current;
+        if (input.reportValidity()) navigate({ page: Number(input.value) - 1, pageSize });
+    };
     const firstPage = () => navigate({ page: 0, pageSize });
     // Stable state objects keep the sorted and paged row models from being rebuilt on every scroll tick.
     const sorting = useMemo(() => sortModel.map(item => ({ id: item.field, desc: item.sort === 'desc' })), [sortModel]);
@@ -193,16 +198,16 @@ function TableView(props) {
     const totals = useMemo(() => !serverGroupField && Object.keys(model).length
         ? aggregateValues(totalRows, model, functions, columns) : null, [totalRows, model, functions, columns, serverGroupField]);
     const pageRows = table.getRowModel().rows;
-    const depth = props.defaultGroupingExpansionDepth;
+    const defaultDepth = props.defaultGroupingExpansionDepth;
     const records = useMemo(() => grouped
-        ? expandRows(!server && pagination ? roots.slice(page * pageSize, (page + 1) * pageSize) : roots, expansion, depth)
-        : pageRows, [grouped, server, pagination, roots, page, pageSize, expansion, depth, pageRows]);
+        ? expandRows(!server && pagination ? roots.slice(page * pageSize, (page + 1) * pageSize) : roots, expansion, defaultDepth)
+        : pageRows, [grouped, server, pagination, roots, page, pageSize, expansion, defaultDepth, pageRows]);
     const nodes = useMemo(() => {
         const map = new Map();
         function visit(list, depth) {
             for (const row of list) {
                 if (row.group) {
-                    map.set(row.id, { type: 'group', depth, id: row.id, childrenExpanded: expansion[row.id] ?? false,
+                    map.set(row.id, { type: 'group', depth, id: row.id, childrenExpanded: isGroupExpanded(row, expansion, defaultDepth),
                         groupingField: row.field, groupingKey: row.value });
                     visit(row.children, depth + 1);
                 } else map.set(row.id, { id: getRowId(row.original), depth, type: 'leaf' });
@@ -210,7 +215,7 @@ function TableView(props) {
         }
         visit(roots, 0);
         return map;
-    }, [roots, expansion, getRowId]);
+    }, [roots, expansion, getRowId, defaultDepth]);
     const view = { firstPage, fields, expansion, toggle, model, aggregate, update, rows: currentRows, nodes, scrollToIndex };
     const { api, notify } = useTableApi(table, props, setLayout, view);
     const rightDetail = detailToggle && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
@@ -306,6 +311,10 @@ function TableView(props) {
                     It outranks anything a row draws - a detail panel raised above its neighbours was
                     scrolling over the column names instead of under them. */}
                 <thead data-header-filters={headerFilters || undefined}
+                    onKeyDown={event => {
+                        // Let the filter commit on Enter without submitting an enclosing record form.
+                        if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
+                    }}
                     style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     ...(headerHeight ? { '--df-grid-header-title-h': headerHeight + 'px' } : null) }}>
                     {columnBands(props.columnGroupingModel, visible).map(bands => <tr key={bands.map(band => band.node?.groupId).join('|')}>
@@ -468,19 +477,20 @@ function TableView(props) {
             {!pagination ? <span>{localeText.footerTotalRows} {total}</span> : <>
             {/* One page needs no jump box: the old footer showed the range and its arrows, and a
                 disabled "1 of 1 Go" beside them was three controls reporting there is nowhere to go. */}
-            {lastPage > 0 && <form key={page} style={{ marginInlineEnd: 'auto' }} onSubmit={event => {
-                event.preventDefault();
-                const next = Number(event.currentTarget.elements.page.value) - 1;
-                navigate({ page: Math.min(lastPage, Math.max(0, Math.trunc(next))), pageSize });
-            }}>
+            {lastPage > 0 && <div key={page} className="df-grid-jump" style={{ marginInlineEnd: 'auto' }}>
                 <label className="df-grid-page-label">
                     {label('Jump to page')}
-                    <input className="df-grid-page-input" name="page" type="number" min={1} max={lastPage + 1}
+                    <input className="df-grid-page-input" ref={pageInput} form="" type="number" required
+                        onKeyDown={event => {
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            jumpToPage();
+                        }} min={1} max={lastPage + 1}
                         defaultValue={page + 1} disabled={!lastPage} style={{ marginInlineStart: 6 }} />
                 </label>
                 <span className="df-grid-page-label">{label('of')} {lastPage + 1}</span>
-                <button type="submit" disabled={!lastPage}>{label('Go')}</button>
-            </form>}
+                <button type="button" onClick={jumpToPage}>{label('Go')}</button>
+            </div>}
             <label className="df-grid-page-label">
                 {localeText.paginationRowsPerPage ?? label('Rows per page')}
                 <select aria-label={localeText.paginationRowsPerPage ?? label('Rows per page')} value={pageSize}

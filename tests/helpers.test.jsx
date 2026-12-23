@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { MantineProvider } from '@mantine/core';
 import { throwIfAborted, throwIfQueryFailed } from '../src/lib/queryResult';
+import { buildCsv } from '../src/lib/components/Grid/helper';
 import SplitButton from '../src/lib/components/SplitButton';
 import GridCellButton from '../src/lib/components/GridCellButton';
 import { dialogWidths } from '../src/lib/components/Dialog';
@@ -55,4 +56,18 @@ it('keeps translation options stable until the translator or language changes', 
     rerender();
     expect(result.current).not.toBe(first);
     expect(dialogWidths.sm).toBe(600);
+});
+
+it('escapes formula-like CSV headers and labels while preserving negative numbers', () => {
+    const columns = [
+        { field: 'id', headerName: '=Title', valueOptions: [{ value: 1, label: '=Name' }] },
+        { field: 'amount' }, { field: 'code', valueFormatter: () => '+Label' }
+    ];
+    expect(buildCsv({ columns, rows: [{ id: 1, amount: -2, code: 3 }] }))
+        .toBe("\uFEFF'=Title,amount,code\r\n'=Name,-2,'+Label");
+});
+
+it.each([["-1 234,5"], ["-1’234.5"], ['-1e-7'], ['-12.5 %']])('exports the negative number %s without an apostrophe', shown => {
+    const csv = buildCsv({ columns: [{ field: 'n', valueFormatter: () => shown }], rows: [{ n: -1 }] });
+    expect(csv.split('\r\n')[1].replaceAll('"', '')).toBe(shown);
 });

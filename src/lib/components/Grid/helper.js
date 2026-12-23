@@ -53,8 +53,12 @@ export const CustomExportButton = ({ exportFormats, customExportOptions, renderM
     return renderMenu(exportItems);
 };
 
-const csvCell = value => {
-    const text = value == null ? '' : String(value);
+// A formatted number: digits with any language's separators, an exponent or a percent sign.
+const signedNumberText = /^[+-]\d[\d.,\s'’]*(?:e[+-]?\d+)?\s?%?$/i;
+const csvCell = (value, source) => {
+    const raw = value == null ? '' : String(value);
+    const signedNumber = typeof source === 'number' && signedNumberText.test(raw);
+    const text = !signedNumber && /^[=+\-@\t\r\n]/.test(raw) ? `'${raw}` : raw;
     return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
@@ -67,7 +71,7 @@ export const buildCsv = ({ columns, rows, apiRef }) => {
         lines.push(columns.map(column => {
             const value = cellValue(column, row, apiRef);
             const shown = displayValue(column, value, row, apiRef);
-            return csvCell(typeof value === 'string' && /^[=+\-@\t\r]/.test(shown) ? `'${shown}` : shown);
+            return csvCell(shown, value);
         }));
     }
     return '\uFEFF' + lines.map(line => line.join(',')).join('\r\n');

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import Form from '../src/lib/components/Form/Form.js';
 
@@ -124,4 +124,35 @@ it('ignores the submit of a form inside the record form', async () => {
     fireEvent.submit(await screen.findByRole('form', { name: 'Inner' }));
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(mocks.saveRecord).not.toHaveBeenCalled();
+});
+
+it.each(['Save', 'Save & Close'])('reports a late %s but leaves the record opened since alone', async action => {
+    let finish;
+    const saved = vi.fn();
+    mocks.saveRecord.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const Layout = ({ form }) => <span>{form.values.name}</span>;
+    const view = render(<Form model={model} Layout={Layout} onSaveSuccess={saved} />);
+    fireEvent.click(await screen.findByRole('button', { name: action }));
+    await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledOnce());
+    editRoute('8');
+    mocks.getRecord.mockResolvedValue({ id: '8', record: { name: 'Second' }, lookups: {} });
+    view.rerender(<Form model={model} Layout={Layout} />);
+    await screen.findByText('Second');
+    await act(async () => finish({ data: { ItemId: 7 } }));
+    expect(saved).toHaveBeenCalledOnce();
+    expect(mocks.snackbar.showMessage).toHaveBeenCalledOnce();
+    expect(screen.getByText('Second')).toBeTruthy();
+    expect(mocks.router.navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(false);
+});
+
+it('shows the error of a save that fails after the form was closed', async () => {
+    let fail;
+    mocks.saveRecord.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+    const view = render(<Form model={model} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.saveRecord).toHaveBeenCalledOnce());
+    view.unmount();
+    await act(async () => fail(new Error('Refused')));
+    expect(mocks.snackbar.showErrorCode).toHaveBeenCalledWith(expect.anything(), 'Refused');
 });

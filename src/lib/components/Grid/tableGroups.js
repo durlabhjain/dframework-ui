@@ -92,6 +92,10 @@ export function groupRows(records, options) {
     return localGroups(records, { ...options, columns });
 }
 
+export function isGroupExpanded(row, expansion, defaultDepth = 0) {
+    return expansion[row.id] ?? (defaultDepth === -1 || row.depth < defaultDepth);
+}
+
 export function expandRows(roots, expansion, defaultDepth = 0) {
     const rows = [];
     for (const row of roots) {
@@ -99,7 +103,7 @@ export function expandRows(roots, expansion, defaultDepth = 0) {
             rows.push(row);
             continue;
         }
-        const expanded = expansion[row.id] ?? (defaultDepth === -1 || row.depth < defaultDepth);
+        const expanded = isGroupExpanded(row, expansion, defaultDepth);
         rows.push({ ...row, expanded });
         if (expanded) rows.push(...expandRows(row.children, expansion, defaultDepth));
     }

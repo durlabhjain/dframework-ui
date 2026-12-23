@@ -443,14 +443,14 @@ export default function GridStyles() {
 }
 /* Jump to page ends in a call to action, so it wears the filled primary the panels' Apply does
    rather than the plain outline every other control in the footer carries. */
-[data-grid-engine] [data-grid-footer] form button[type=submit]:not(:disabled) {
+[data-grid-engine] [data-grid-footer] .df-grid-jump button:not(:disabled) {
   background:var(--mantine-primary-color-filled); border-color:var(--mantine-primary-color-filled);
   color:var(--mantine-color-white);
 }
-[data-grid-engine] [data-grid-footer] form button[type=submit]:hover:not(:disabled) {
+[data-grid-engine] [data-grid-footer] .df-grid-jump button:hover:not(:disabled) {
   background:var(--mantine-primary-color-filled-hover); border-color:var(--mantine-primary-color-filled-hover);
 }
-[data-grid-engine] [data-grid-footer] form { display:flex; align-items:center; gap:0.375rem }
+[data-grid-engine] [data-grid-footer] .df-grid-jump { display:flex; align-items:center; gap:0.375rem }
 
 [data-grid-engine] .df-grid-resizer .split-resizer-grip { width:3rem; height:4px; border-radius:var(--mantine-radius-sm); background:var(--mantine-color-default-border) }
 [data-grid-engine] .df-grid-resizer:is(:hover,:focus-visible) .split-resizer-grip { background:var(--mantine-primary-color-filled) }

@@ -72,7 +72,7 @@ The `rules` prop and its MUI names (`primary.main`, `text.secondary`, `bgcolor`,
 ### Grid
 
 - See [Grid migration](docs/GridParity.md) for the renderer contract.
-- A grid with an API exports through the server export request. A grid over local rows exports CSV in the browser; the other formats need the server.
+- Grids with static rows or `localSortAndFilter` export CSV and Excel in the browser. Other grids use the server export request.
 
 ## Version 2.0.0 - Major Version Breaking Changes
 

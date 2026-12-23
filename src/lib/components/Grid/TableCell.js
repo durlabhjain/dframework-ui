@@ -36,8 +36,8 @@ function CellEditor({ params, definition, props, api, close }) {
         : kind === 'boolean' ? Boolean(params.value) : kind === 'custom' || kind === 'select' ? params.value : params.value ?? '');
     // Handlers that fire in the same tick as a change (blur, Enter, a custom editor's stop) read the newest value here.
     const edit = useRef({ value: draft, dirty: false, closed: false });
-    const form = useRef(null);
-    useEffect(() => { form.current.querySelector('input,select,textarea')?.focus(); }, []);
+    const editor = useRef(null);
+    useEffect(() => { editor.current.querySelector('input,select,textarea')?.focus(); }, []);
     const change = value => {
         edit.current = { ...edit.current, value, dirty: true };
         setDraft(value);
@@ -48,6 +48,12 @@ function CellEditor({ params, definition, props, api, close }) {
     };
     const save = async () => {
         if (busy || edit.current.closed) return;
+        // Half-typed numbers ("-", "1e") read as empty: ask for a number instead of saving a blank.
+        const unreadable = [...editor.current.querySelectorAll('input')].find(input => input.validity.badInput);
+        if (unreadable) {
+            unreadable.reportValidity();
+            return;
+        }
         const field = params.field;
         const edited = edit.current.value;
         setBusy(true);
@@ -84,7 +90,7 @@ function CellEditor({ params, definition, props, api, close }) {
         setEditCellValue: async ({ value }) => { change(value); return true; },
         stopCellEditMode: ({ ignoreModifications } = {}) => ignoreModifications ? cancel() : save()
     }) : api;
-    return <form ref={form} onSubmit={event => { event.preventDefault(); save(); }}
+    return <div ref={editor}
         onKeyDown={event => {
             event.stopPropagation();
             if (busy) return;
@@ -112,10 +118,10 @@ function CellEditor({ params, definition, props, api, close }) {
             : kind === 'boolean' ? <input {...common} type="checkbox" checked={draft} onChange={event => change(event.target.checked)} />
             : <input {...common} type={kind === 'number' ? 'number' : 'text'} step={kind === 'number' ? 'any' : undefined}
                 value={draft} onChange={event => change(event.target.value)} />}
-        <button type="submit" disabled={busy} aria-label={label('Save')} onMouseDown={keepFocus}>✓</button>
+        <button type="button" onClick={save} disabled={busy} aria-label={label('Save')} onMouseDown={keepFocus}>✓</button>
         <button type="button" disabled={busy} onClick={cancel} aria-label={label('Cancel')} onMouseDown={keepFocus}>×</button>
         {error && <span role="alert">{error}</span>}
-    </form>;
+    </div>;
 }
 
 export function DataCell({ column, record, props, style, api }) {
