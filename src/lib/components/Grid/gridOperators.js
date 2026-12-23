@@ -26,8 +26,9 @@ function operators(normalize, predicates, { blanks = true, multiple = false, neg
             if (empty(item.value)) return null;
             const expected = parse(item.value);
             if (Number.isNaN(expected) || expected === '') return null;
+            const keepBlank = negated.includes(value);
             return actual => {
-                if (empty(actual)) return negated.includes(value);
+                if (empty(actual)) return keepBlank;
                 const normalized = normalize(actual);
                 return !Number.isNaN(normalized) && compare(normalized, expected);
             };

@@ -650,6 +650,7 @@ const GridBase = memo(({
     // lookupOptions reads this while cells render, so it has to hold the data this render is drawing.
     // Written in the effect below instead, the first paint of a new response resolved its lookups
     // against the previous one and every lookup cell showed its raw id until something re-rendered it.
+    // react-doctor-disable-next-line no-ref-current-in-render -- cells of this same render read it, see above
     dataRef.current = data;
 
     useEffect(() => {
