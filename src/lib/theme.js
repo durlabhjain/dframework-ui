@@ -27,7 +27,9 @@ export const frameworkTheme = createTheme({
     radius: { xs: '0.25rem' },
     spacing: { xs: '0.5rem', sm: '0.75rem', md: '1rem', lg: '1.5rem', xl: '2rem' },
     components: {
-        Button: { defaultProps: { size: 'sm' } },
+        // md matches the grid toolbar (--df-ctl-radius), so every action button in a screen -
+        // toolbar, form actions, filter bar, dialog - carries the same corner.
+        Button: { defaultProps: { size: 'sm', radius: 'md' } },
         // The chosen option is tinted (see FrameworkStyles), so it needs no tick as well.
         Select: { defaultProps: { withCheckIcon: false } },
         MultiSelect: { defaultProps: { withCheckIcon: false } },

@@ -424,7 +424,6 @@ const Form = ({
               {showCopyButton && (
                 <Button
                   variant="filled"
-                  radius="md"
                   color="blue"
                   disabled={form.isSubmitting}
                   onClick={handleCopy}
@@ -433,7 +432,6 @@ const Form = ({
               {showDeleteButton && (
                 <Button
                   variant="filled"
-                  radius="md"
                   color="red.8"
                   disabled={form.isSubmitting}
                   onClick={() => setIsDeleting(true)}
@@ -447,7 +445,6 @@ const Form = ({
                   // One green, two endings: Save & Close carries the fill, so Save is the
                   // lower-emphasis outline - unless it is the only save button on the form.
                   variant={canClose ? "outline" : "filled"}
-                  radius="md"
                   type="submit"
                   color="green"
                   disabled={form.isSubmitting}
@@ -457,7 +454,6 @@ const Form = ({
               {access.canSave && canClose && (
                 <Button
                   variant="filled"
-                  radius="md"
                   type="button"
                   color="green"
                   disabled={form.isSubmitting}
@@ -467,7 +463,7 @@ const Form = ({
               )}
               <Button
                 variant="filled"
-                radius="md"
+               
                 type="button"
                 color="red"
                 disabled={form.isSubmitting}

@@ -422,12 +422,18 @@ export default function GridStyles() {
 [data-grid-engine] .df-grid-columns-row[aria-grabbed=true] { opacity:0.5 }
 
 [data-grid-engine] .df-grid-page-input { width:3.25rem; text-align:center }
+/* A toolbar filter's caption names its field, so it reads a step lighter than the bold the
+   surrounding toolbar text would otherwise give it - still emphasised, just not a heading. */
+[data-grid-engine] [data-grid-toolbar] .mantine-InputWrapper-label { font-weight:500 }
 /* How many conditions are filtering the rows, on the button that opens them. */
 [data-grid-engine] .df-grid-badge {
   display:inline-flex; align-items:center; justify-content:center; min-width:1.125rem; height:1.125rem;
   margin-inline-start:0.25rem; padding-inline:0.25rem; border-radius:999px;
+  /* border-box keeps the padding inside the 1.125rem, so a single digit sits in a circle rather
+     than an oval the padding has stretched sideways; it still grows for a two-digit count. */
+  box-sizing:border-box;
   background:var(--mantine-primary-color-filled); color:var(--mantine-primary-color-contrast,#fff);
-  font-size:0.6875rem; font-weight:600; line-height:1;
+  font-size:0.6875rem; font-weight:600; line-height:1; font-variant-numeric:tabular-nums;
 }
 /* The step arrows are the glyph itself, so they need the room to read at a glance rather than
    the font size the labels beside them use. The footer is named in the selector because the

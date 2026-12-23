@@ -185,8 +185,8 @@ const RenderSteps = ({ tabColumns, model, form, data, onChange, combos, lookups,
             <React.Fragment>
                 <RenderColumns formElements={currentStep.items} model={model} form={form} data={data} onChange={onChange} combos={combos} lookups={lookups} fieldConfigs={fieldConfigs} mode={mode} />
                 <Box style={{ display: 'flex', flexDirection: 'row', paddingTop: 16, marginRight: 16 }}>
-                    {activeStep !== 0 ? <Button color="gray" radius="md" disabled={form.isValidating} onClick={handleBack} variant="filled" mr={16}>{tTranslate('Back', tOpts)}</Button> : null}
-                    <Button onClick={handleNext} variant="filled" radius="md" disabled={form.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
+                    {activeStep !== 0 ? <Button color="gray" disabled={form.isValidating} onClick={handleBack} variant="filled" mr={16}>{tTranslate('Back', tOpts)}</Button> : null}
+                    <Button onClick={handleNext} variant="filled" disabled={form.isValidating || (isLastStep() && !canSubmit)}>{isLastStep() ? tTranslate('Finish', tOpts) : tTranslate('Next', tOpts)}</Button>
                 </Box>
             </React.Fragment>
         </>
