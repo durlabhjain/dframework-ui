@@ -329,7 +329,16 @@ export default function GridStyles() {
 /* The operator names are short, so the middle field takes only the room they need and leaves the
    rest to the column and the value, which carry the longer text. */
 [data-grid-engine] .df-grid-dialog-row > select:nth-of-type(2) { flex:0 1 9rem }
+/* The value keeps room for the longest text it holds, a date with a time, and no more. Growing
+   with the row left a date picker half empty while the column name beside it was cut short. */
+[data-grid-engine] .df-grid-dialog-row > div { flex:0 1 13rem }
 [data-grid-engine] .df-grid-dialog-row > button { flex:0 0 auto }
+/* A date picker holds its text in a button, which does not clip it, so a long format such as
+   MM/DD/YYYY hh:mm:ss spilled past the box and over the calendar icon beside it. */
+[data-grid-engine] .mantine-Input-input[data-dates-input] { overflow:hidden; white-space:nowrap }
+[data-grid-engine] .mantine-Input-input[data-dates-input] > * {
+  display:block; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
 [data-grid-engine] .df-grid-dialog-actions {
   display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; width:100%;
   margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--df-ctl-border);

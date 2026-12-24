@@ -1,5 +1,5 @@
 import TanStackGrid from '../src/lib/components/Grid/TanStackGrid';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Grid from '../src/lib/components/Grid/index.js';
 
@@ -121,6 +121,24 @@ describe.each([['TanStack', TanStackGrid]])('%s server-side row grouping', (_nam
         expect(container.textContent).toContain('Pear');
         // The rest of Fruit's 120 rows arrive on later pages, as before.
         expect(groupCell(container, 'Fruit').textContent).toContain('(120)');
+    });
+
+    it('offers grouping in the column menu and groups by the column picked there', async () => {
+        // A server-grouped grid groups through its request, so the menu entry must not be hidden with the client one.
+        const groupable = { ...model, disableRowGrouping: false, columns: model.columns.map(column => ({ ...column, groupable: true })) };
+        render(<Grid gridRenderer={gridRenderer} model={groupable} apiRef={{ current: null }} rowGroupingField={['Category']} />);
+        await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
+        fireEvent.click(screen.getByRole('button', { name: /name Menu/i }));
+        const menu = await waitFor(() => {
+            const found = document.querySelector('.df-grid-column-menu');
+            if (!found) throw new Error('menu did not open');
+            return found;
+        });
+        const groupItem = [...menu.querySelectorAll('button')].find(button => /group by/i.test(button.textContent));
+        expect(groupItem).toBeTruthy();
+        await act(async () => { fireEvent.click(groupItem); });
+        // One group level per request: Name replaces Category rather than nesting under it.
+        await waitFor(() => expect(mocks.getList.mock.calls.at(-1)[0].extraParams.rowGroupField).toBe('Name'));
     });
 
     it('leaves rows with no group value as plain top-level rows', async () => {

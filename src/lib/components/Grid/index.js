@@ -70,7 +70,9 @@ const constants = {
     actions: 'actions',
     function: 'function',
     pageSizeOptions: [5, 10, 20, 50, 100],
-    defaultActionWidth: 50
+    defaultActionWidth: 50,
+    // A single icon leaves the column narrower than the word "Actions", so the header is clipped.
+    minActionWidth: 80
 };
 // Operators that do not require a value
 const NO_VALUE_OPERATORS = ['isEmpty', 'isNotEmpty'];
@@ -417,6 +419,10 @@ const GridBase = memo(({
     // Summary rows have childrenCount and precede their page of leaves.
     const serverGroupField = isServerGrouping ? groupingModel[0] : undefined;
     const clientRowGroupingEnabled = !isServerGrouping && !disableRowGrouping;
+    // A server-grouped grid groups through its own request, so the column menu still offers grouping.
+    const rowGroupingEnabled = clientRowGroupingEnabled || (isServerGrouping && !disableRowGrouping);
+    // The request carries one group level, so picking a column replaces the previous one.
+    const setServerGroupingModel = useCallback(fields => setGroupingModel(fields.slice(-1)), []);
     const gridRows = useMemo(() => {
         const records = data.records || [];
         if (!isServerGrouping) return records;
@@ -899,8 +905,14 @@ const GridBase = memo(({
             finalColumns.push({
                 field: 'actions',
                 type: 'actions',
-                width: (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length,
+                width: Math.max(constants.minActionWidth, (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length),
+                // The floor is on the width as well, so the space reserved for flex columns matches
+                // what the column actually takes, and a drag cannot shrink it back below the header.
+                minWidth: constants.minActionWidth,
                 hidable: false,
+                // It sits at an edge, never between data columns: the menu offers the two sides, and
+                // taking the pin off returns it to the right, which is where the grid defaults it.
+                pinnable: true,
                 // The column is sized to its icons, so they sit centred under the title rather than
                 // ragged against the left edge of whatever width the column ends up with.
                 align: 'center',
@@ -1799,7 +1811,7 @@ const GridBase = memo(({
                     hideFooterSelectedRowCount={rowsSelected}
                     apiRef={apiRef}
                     disableAggregation={gridProps?.disableAggregation ?? model?.disableAggregation ?? true}
-                    disableRowGrouping={!clientRowGroupingEnabled}
+                    disableRowGrouping={!rowGroupingEnabled}
                     disableRowSelectionOnClick={disableRowSelectionOnClick}
                     filterDebounceMs={debounceTimeOut}
                     initialState={initialState}
@@ -1817,7 +1829,8 @@ const GridBase = memo(({
                     columnHeaderHeight={columnHeaderHeight}
                     hideFooter={!showFooter}
                     {...(isServerGrouping ? {
-                        groupingColDef
+                        groupingColDef,
+                        onRowGroupingModelChange: setServerGroupingModel
                     } : {
                         rowGroupingModel: activeGroupingFields,
                         onRowGroupingModelChange: setGroupingModel
