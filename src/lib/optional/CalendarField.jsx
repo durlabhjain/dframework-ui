@@ -68,6 +68,13 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
         onChange={next => change(next ? dayjs((date ?? dayjs()).format('YYYY-MM-DD') + 'T' + next) : null)} />;
     const Component = kind === 'datetime' ? DateTime : views?.length === 1 && views[0] === 'year' ? YearPickerInput : DateInput;
     const pattern = kind === 'datetime' ? 'YYYY-MM-DD HH:mm:ss' : 'YYYY-MM-DD';
+    // The time control offers what the display format promises. Without this it is hours and minutes
+    // in 24h, so a box reading "24-12-2026 02:30:00 PM" could only be set to 14:30:00 - and a filter
+    // on an exact moment then misses every row whose seconds are not 00.
+    const clock = kind === 'datetime' && typeof format === 'string' ? {
+        withSeconds: format.includes('ss'),
+        timePickerProps: { format: /(^|[^A-Za-z])[Aa]([^A-Za-z]|$)/.test(format) ? '12h' : '24h' }
+    } : undefined;
     // Read typed text strictly with the display format, also without leading zeros. The input's own
     // parser rolls 31 February into March and falls back to the browser's parser, which reads
     // 5-1-2026 as 1 May whatever the format says. Text that is not a date commits nothing and the
@@ -82,7 +89,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
         draftRef.current = dayjs(next);
         setDraft(draftRef.current);
     };
-    return <Component {...props} valueFormat={format} dateParser={typed} popoverProps={{ zIndex: layers.popover }}
+    return <Component {...props} {...clock} valueFormat={format} dateParser={typed} popoverProps={{ zIndex: layers.popover }}
         {...(commitOnAccept && { submitButtonProps: { onClick: commitDraft }, onDropdownClose: commitDraft })}
         value={date?.isValid() ? date.format(pattern) : null}
         minDate={lower ? dayjs(lower).format(pattern) : undefined}
