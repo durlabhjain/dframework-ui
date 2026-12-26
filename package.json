@@ -35,28 +35,31 @@
     "check": "vp check src tests"
   },
   "devDependencies": {
-    "@mantine/core": "9.9.1",
-    "@mantine/dates": "9.9.1",
-    "@mantine/hooks": "9.9.1",
-    "@tabler/icons-react": "3.60.0",
-    "@tanstack/charts": "1.5.1",
+    "@mantine/core": "9.9.2",
+    "@mantine/dates": "9.9.2",
+    "@mantine/hooks": "9.9.2",
+    "@tabler/icons-react": "3.62.0",
+    "@tanstack/charts": "1.6.1",
     "@tanstack/react-form": "1.33.6",
-    "@tanstack/react-query": "5.108.8",
+    "@tanstack/react-query": "5.108.9",
     "@tanstack/react-table": "8.21.3",
-    "@tanstack/react-virtual": "3.15.3",
+    "@tanstack/react-virtual": "3.15.4",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "dayjs": "1.11.23",
-    "i18next": "27.2.13",
+    "i18next": "27.2.16",
     "jsdom": "^31.3.0",
     "react": "19.3.1",
     "react-doctor": "0.9.23",
     "react-dom": "19.3.1",
-    "react-i18next": "18.0.3",
+    "react-i18next": "18.0.4",
     "rollup-plugin-visualizer": "^7.3.0",
-    "vite-plus": "1.9.0",
+    "vite-plus": "1.12.0",
     "zod": "4.6.7"
+  },
+  "//": {
+    "devDependencies.@tanstack/react-table": "Version 9 replaces the table API that TanStackGrid.js uses (130 tests fail)."
   },
   "peerDependencies": {
     "@mantine/core": "^9.9.1",
@@ -78,7 +81,7 @@
   "engines": {
     "node": "^22.22.1 || ^24.11.0 || >=26.0.0"
   },
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "peerDependenciesMeta": {
     "@tanstack/charts": {
       "optional": true
