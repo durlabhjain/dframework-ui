@@ -41,18 +41,24 @@ function moveFocus(event) {
         while (next && !next.hasAttribute('data-grid-row')) next = next[step];
         return next;
     };
+    const adjacentCell = step => {
+        const next = cell?.[step];
+        return next?.hasAttribute('data-grid-filler') ? next[step] : next;
+    };
     const sameColumn = target => cell && target
         ? [...target.cells].find(item => item.dataset.field === cell.dataset.field) ?? target : target;
     const next = {
         ArrowDown: () => sameColumn(sibling('nextElementSibling')),
         ArrowUp: () => sameColumn(sibling('previousElementSibling')),
-        ArrowRight: () => cell ? cell.nextElementSibling : row.querySelector('td[data-field][tabindex]'),
-        ArrowLeft: () => cell?.previousElementSibling ?? row
+        ArrowRight: () => cell ? adjacentCell('nextElementSibling') : row.querySelector('td[data-field][tabindex]'),
+        ArrowLeft: () => adjacentCell('previousElementSibling') ?? row
     }[event.key]?.();
     if (!next?.hasAttribute('tabindex')) return;
     event.preventDefault();
     next.focus();
 }
+
+const filler = { id: '__grid_filler__' };
 
 function cellPosition(column) {
     const pinned = column.getIsPinned();
@@ -131,7 +137,10 @@ function TableView(props) {
         for (const column of columns) {
             if (layout.columnVisibility[column.field] === false) continue;
             if (column.flex && !layout.columnSizing[column.field]) weight += column.flex;
-            else free -= layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100;
+            else {
+                const size = layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100;
+                free -= column.alwaysPinned ? Math.max(size, column.minWidth) : size;
+            }
         }
         return columns.map(column => ({
         id: column.field, meta: column, accessorFn: row => cellValue(column, row, apiRef),
@@ -152,14 +161,11 @@ function TableView(props) {
         });
         return order;
     }, [definitions, layout.columnOrder]);
-    // The action column is the grid's own and belongs at an edge: it follows the side a layout pins
-    // it to, and falls back to the right when no saved layout places it on either side.
     const columnPinning = useMemo(() => {
-        const actions = columns.find(column => column.type === 'actions');
-        if (!actions) return layout.columnPinning;
-        const side = key => layout.columnPinning?.[key] ?? [];
-        if (side('left').includes(actions.field) || side('right').includes(actions.field)) return layout.columnPinning;
-        return { left: side('left'), right: [actions.field, ...side('right')] };
+        const action = columns.find(column => column.alwaysPinned);
+        const { left = [], right = [] } = layout.columnPinning;
+        if (!action || left.includes(action.field) || right.includes(action.field)) return layout.columnPinning;
+        return { left, right: [...right, action.field] };
     }, [columns, layout.columnPinning]);
     const change = (key, event) => updater => {
         setLayout(previous => ({ ...previous, [key]: functionalUpdate(updater, previous[key]) }));
@@ -198,12 +204,12 @@ function TableView(props) {
     // Widths commit on release, so without this the handle sits still through the whole drag and the
     // column jumps at the end. The guide tracks the pointer instead, and nothing else has to re-lay out.
     const sizingInfo = table.getState().columnSizingInfo;
-    // The filler column takes up whatever width the columns leave, and it sits between the scrolling
-    // columns and the right-pinned ones: behind them the slack pushed a pinned action column in from
-    // the grid's right edge, leaving it beside the last data column with empty space after it.
-    const leading = [...table.getLeftVisibleLeafColumns(), ...table.getCenterVisibleLeafColumns()];
-    const trailing = table.getRightVisibleLeafColumns();
-    const visible = [...leading, ...trailing];
+    // Give spare width to a single spacer before the right pins in every row.
+    const columnsToRender = [...table.getLeftVisibleLeafColumns(), ...table.getCenterVisibleLeafColumns(),
+        filler, ...table.getRightVisibleLeafColumns()];
+    const visibleCount = columnsToRender.length - 1;
+    const cells = (Tag, render) => columnsToRender.map(column => column === filler
+        ? <Tag key={filler.id} data-grid-filler="" /> : render(column));
     const sorted = table.getPrePaginationRowModel().rows;
     const functions = props.aggregationFunctions;
     const roots = useMemo(() => groupRows(sorted, { fields, serverField: serverGroupField, treePath, columns, model, functions }),
@@ -234,7 +240,7 @@ function TableView(props) {
     const { api, notify } = useTableApi(table, props, setLayout, view);
     const rightDetail = detailToggle && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
     const leftDetail = detailToggle && !rightDetail;
-    const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
+    const count = Math.max(1, visibleCount + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
     // oxlint-disable-next-line react/incompatible-library
     const virtualized = records.length > 40 && !props.disableVirtualization && !props.getRowHeight;
     const virtual = useVirtualizer({
@@ -279,7 +285,7 @@ function TableView(props) {
     const headers = table.getFlatHeaders();
     const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view}
         panel={filterPanel} setPanel={setFilterPanel} />;
-    const summaryCells = (values, list) => list.map(column => {
+    const summaryCells = values => cells('td', column => {
         const def = column.columnDef.meta;
         const value = values?.[column.id];
         const formatted = value != null && def.valueFormatter ? def.valueFormatter(value, values, def, apiRef) : value;
@@ -300,66 +306,6 @@ function TableView(props) {
     const from = total ? page * pageSize + 1 : 0;
     const to = Math.min(total, (page + 1) * pageSize);
     const groupHeader = props.groupingColDef?.headerName ?? fields.map(field => columns.find(col => col.field === field)?.headerName ?? field).join(' / ');
-    // Bands are built per segment so none spans the filler column that separates them.
-    const bandCell = ({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
-        style={cellStyle}>{node?.headerName ?? node?.groupId}</th>;
-    const leadBands = columnBands(props.columnGroupingModel, leading);
-    const trailBands = columnBands(props.columnGroupingModel, trailing);
-    const headerCell = column => {
-        const def = column.columnDef.meta;
-        const sorted = column.getIsSorted();
-        const resize = headers.find(header => header.id === column.id)?.getResizeHandler();
-        const title = def.headerName ?? column.id;
-        const filtered = headerFilters && def.filterable !== false && def.type !== 'actions';
-        return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top', height: 1,
-            ...(filtered ? { paddingBottom: 0 } : null) }}
-            data-field={column.id} data-align={def.headerAlign ?? def.align}
-            aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
-            {/* A column, so the filter sits below the title instead of being clipped beside it. */}
-            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                gap: 4, minWidth: 0, height: '100%' }}>
-            <div className="df-grid-header-title" style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight,
-                minWidth: 0, justifyContent: headerJustify(def) }}>
-            <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
-                style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
-                onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
-            {/* The column's own settings, on the column. Without a header filter row the
-                operator it picks has no box to take a value, so openFilterPanel hands
-                the column to the toolbar's filter panel instead. */}
-            {!props.disableColumnMenu && <ColumnMenu column={column} def={def} toolbar={toolbar} locale={localeText}
-                filterModel={filterModel} firstPage={firstPage}
-                filterUi={!props.disableColumnFilter && toolbar.effectivePermissions?.filter !== false}
-                openFilterPanel={!headerFilters && showToolbar ? setFilterPanel : undefined}
-                grouping={{
-                    enabled: !props.disableRowGrouping && def.groupable,
-                    active: fields.includes(column.id),
-                    toggle: () => props.onRowGroupingModelChange(fields.includes(column.id)
-                        ? fields.filter(field => field !== column.id) : [...fields, column.id])
-                }}
-                onFilterModelChange={onFilterModelChange} />}
-            </div>
-            {/* The header row answers to headerFilters alone; the filter panel and its
-                permission are a separate control and never hid this row. */}
-            {filtered &&
-                <HeaderFilter toolbar={toolbar} locale={localeText} key={column.id} column={def} delay={props.filterDebounceMs}
-                    model={filterModel} change={next => { onFilterModelChange(next); firstPage(); }} />}
-            </div>
-            {column.getCanResize() && <span role="separator" aria-orientation="vertical" aria-label={title}
-                className="df-grid-col-resizer"
-                data-resizing={sizingInfo.isResizingColumn === column.id ? '' : undefined}
-                tabIndex={0} aria-valuenow={column.getSize()} aria-valuemin={def.minWidth ?? 50}
-                aria-valuemax={def.maxWidth ?? Number.MAX_SAFE_INTEGER}
-                onKeyDown={event => {
-                    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-                    event.preventDefault();
-                    const width = column.getSize() + (event.key === 'ArrowRight' ? 10 : -10);
-                    table.setColumnSizing(previous => ({ ...previous, [column.id]:
-                        Math.max(def.minWidth ?? 50, Math.min(def.maxWidth ?? Infinity, width)) }));
-                }} onMouseDown={resize} onTouchStart={resize}
-                style={{ touchAction: 'none', transform: sizingInfo.isResizingColumn === column.id
-                    ? `translateX(${sizingInfo.deltaOffset ?? 0}px)` : undefined }} />}
-        </th>;
-    };
     return <ThemeBoundary><GridStyles /><div data-grid-engine="tanstack" className={props.className}
         style={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', fontSize: 'var(--df-grid-font-size, var(--mantine-font-size-sm))',
             background: 'var(--mantine-color-body, white)', border: '1px solid var(--mantine-color-default-border, #ddd)', ...props.style }}>
@@ -367,7 +313,7 @@ function TableView(props) {
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
         {loading && <Progress value={100} animated size={3} radius={0} aria-label={label('Loading')}
             style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 31 }} />}
-        <div data-grid-scroll="" ref={scroll} data-empty={!loading && (!visible.length || !records.length) || undefined}
+        <div data-grid-scroll="" ref={scroll} data-empty={!loading && (!visibleCount || !records.length) || undefined}
             style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
             <table aria-label={props['aria-label'] ?? toolbar.model.title} style={{ width: table.getTotalSize() + extraWidth,
                 minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }}>
@@ -376,9 +322,7 @@ function TableView(props) {
                     {grouped && <col style={{ width: groupWidth }} />}
                     {leftDetail && <col style={{ width: 48 }} />}
                     {checkboxSelection && <col style={{ width: 44 }} />}
-                    {leading.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
-                    <col data-grid-filler="" />
-                    {trailing.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
+                    {cells('col', column => <col key={column.id} style={{ width: column.getSize() }} />)}
                     {rightDetail && <col style={{ width: 48 }} />}
                 </colgroup>
                 {/* The header carries the body's own background: tinting it made the titles read as a
@@ -392,11 +336,10 @@ function TableView(props) {
                     }}
                     style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     ...(headerHeight ? { '--df-grid-header-title-h': headerHeight + 'px' } : null) }}>
-                    {leadBands.map((bands, level) => <tr key={level}>
+                    {columnBands(props.columnGroupingModel, columnsToRender).map((bands, level) => <tr key={level}>
                         {grouped && <th />}{leftDetail && <th />}{checkboxSelection && <th />}
-                        {bands.map(bandCell)}
-                        <th data-grid-filler="" />
-                        {trailBands[level].map(bandCell)}
+                        {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
+                            style={cellStyle}>{node?.headerName ?? node?.groupId}</th>)}
                         {rightDetail && <th />}
                     </tr>)}
                     <tr style={{ background: 'inherit' }}>
@@ -408,26 +351,76 @@ function TableView(props) {
                         {checkboxSelection && <th style={{ ...cellStyle, width: 44 }}><input type="checkbox" aria-label={label('Select All')}
                             checked={selectAllRows.some(selectable) && selectAllRows.every(record => !selectable(record) || rowSelectionModel.ids.has(getRowId(record.original)))}
                             onChange={e => select(selectAllRows, e.target.checked)} /></th>}
-                        {leading.map(headerCell)}
-                        <th data-grid-filler="" />
-                        {trailing.map(headerCell)}
+                        {cells('th', column => {
+                            const def = column.columnDef.meta;
+                            const sorted = column.getIsSorted();
+                            const resize = headers.find(header => header.id === column.id)?.getResizeHandler();
+                            const title = def.headerName ?? column.id;
+                            const filtered = headerFilters && def.filterable !== false && def.type !== 'actions';
+                            return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top', height: 1,
+                                ...(filtered ? { paddingBottom: 0 } : null) }}
+                                data-field={column.id} data-align={def.headerAlign ?? def.align}
+                                aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
+                                {/* A column, so the filter sits below the title instead of being clipped beside it. */}
+                                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                                    gap: 4, minWidth: 0, height: '100%' }}>
+                                <div className="df-grid-header-title" ref={def.headerMeasureRef} style={{
+                                    ...(def.headerMeasureRef && { width: 'max-content', alignSelf: 'center' }), display: 'flex', alignItems: 'center', minHeight: headerHeight,
+                                    minWidth: 0, justifyContent: headerJustify(def) }}>
+                                <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
+                                    style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
+                                    onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
+                                {/* The column's own settings, on the column. Without a header filter row the
+                                    operator it picks has no box to take a value, so openFilterPanel hands
+                                    the column to the toolbar's filter panel instead. */}
+                                {!props.disableColumnMenu && <ColumnMenu column={column} def={def} toolbar={toolbar} locale={localeText}
+                                    filterModel={filterModel} firstPage={firstPage}
+                                    filterUi={!props.disableColumnFilter && toolbar.effectivePermissions?.filter !== false}
+                                    openFilterPanel={!headerFilters && showToolbar ? setFilterPanel : undefined}
+                                    grouping={{
+                                        enabled: !props.disableRowGrouping && def.groupable,
+                                        active: fields.includes(column.id),
+                                        toggle: () => props.onRowGroupingModelChange(fields.includes(column.id)
+                                            ? fields.filter(field => field !== column.id)
+                                            : serverGroupField ? [column.id] : [...fields, column.id])
+                                    }}
+                                    onFilterModelChange={onFilterModelChange} />}
+                                </div>
+                                {/* The header row answers to headerFilters alone; the filter panel and its
+                                    permission are a separate control and never hid this row. */}
+                                {filtered &&
+                                    <HeaderFilter toolbar={toolbar} locale={localeText} key={column.id} column={def} delay={props.filterDebounceMs}
+                                        model={filterModel} change={next => { onFilterModelChange(next); firstPage(); }} />}
+                                </div>
+                                {column.getCanResize() && <span role="separator" aria-orientation="vertical" aria-label={title}
+                                    className="df-grid-col-resizer"
+                                    data-resizing={sizingInfo.isResizingColumn === column.id ? '' : undefined}
+                                    tabIndex={0} aria-valuenow={column.getSize()} aria-valuemin={def.minWidth ?? 50}
+                                    aria-valuemax={def.maxWidth ?? Number.MAX_SAFE_INTEGER}
+                                    onKeyDown={event => {
+                                        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+                                        event.preventDefault();
+                                        const width = column.getSize() + (event.key === 'ArrowRight' ? 10 : -10);
+                                        table.setColumnSizing(previous => ({ ...previous, [column.id]:
+                                            Math.max(def.minWidth ?? 50, Math.min(def.maxWidth ?? Infinity, width)) }));
+                                    }} onMouseDown={resize} onTouchStart={resize}
+                                    style={{ touchAction: 'none', transform: sizingInfo.isResizingColumn === column.id
+                                        ? `translateX(${sizingInfo.deltaOffset ?? 0}px)` : undefined }} />}
+                            </th>;
+                        })}
                         {rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
                     </tr>
                 </thead>
                 <tbody>
                     {/* First load: placeholder rows under the real header, so the grid keeps its
                         shape and column widths instead of collapsing to an empty box. */}
-                    {loading && !records.length && visible.length > 0 &&
+                    {loading && !records.length && visibleCount > 0 &&
                         Array.from({ length: Math.max(3, Math.min(pageSize || 8, 8)) }, (_, row) =>
                         <tr key={'df-skeleton-' + row} aria-hidden="true" style={{ height: rowHeight }}>
                             {grouped && <td style={cellStyle}><span className="df-grid-skeleton" /></td>}
                             {leftDetail && <td style={cellStyle} />}
                             {checkboxSelection && <td style={cellStyle} />}
-                            {leading.map(column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
-                                <span className="df-grid-skeleton" />
-                            </td>)}
-                            <td data-grid-filler="" />
-                            {trailing.map(column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
+                            {cells('td', column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
                                 <span className="df-grid-skeleton" />
                             </td>)}
                             {rightDetail && <td style={cellStyle} />}
@@ -444,9 +437,7 @@ function TableView(props) {
                                     onClick={() => toggle(record.id, !record.expanded)}>{record.expanded ? '▾' : '▸'} {name} ({record.count ?? record.children.length})</button>
                             </td>
                             {leftDetail && <td />}{checkboxSelection && <td />}
-                            {summaryCells(record.summary, leading)}
-                            <td data-grid-filler="" />
-                            {summaryCells(record.summary, trailing)}
+                            {summaryCells(record.summary)}
                             {rightDetail && <td />}
                         </tr>;
                         }
@@ -472,10 +463,7 @@ function TableView(props) {
                             </td>}{leftDetail && panelButton(params)}
                             {checkboxSelection && <td style={cellStyle}><input type="checkbox" aria-label={String(params.id)}
                                 disabled={!selectable(record)} checked={selected} onChange={e => select([record], e.target.checked)} /></td>}
-                            {leading.map(column => <DataCell key={column.id} record={record} column={column}
-                                props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
-                            <td data-grid-filler="" />
-                            {trailing.map(column => <DataCell key={column.id} record={record} column={column}
+                            {cells('td', column => <DataCell key={column.id} record={record} column={column}
                                 props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
                             {rightDetail && panelButton(params)}
                         </tr>
@@ -491,11 +479,10 @@ function TableView(props) {
                 {totals && <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     fontWeight: 600, color: 'var(--mantine-primary-color-filled)' }}>
                     <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td />}
-                        {summaryCells(totals, leading)}<td data-grid-filler="" />
-                        {summaryCells(totals, trailing)}{rightDetail && <td />}</tr>
+                        {summaryCells(totals)}{rightDetail && <td />}</tr>
                 </tfoot>}
             </table>
-            {loading ? null : !visible.length ? <div role="status" className="df-grid-empty">{localeText.noColumnsOverlayLabel}</div>
+            {loading ? null : !visibleCount ? <div role="status" className="df-grid-empty">{localeText.noColumnsOverlayLabel}</div>
                 : !records.length && <div role="status" className="df-grid-empty">{localeText.noRowsLabel ?? label('No rows')}</div>}
         </div>
         </div>

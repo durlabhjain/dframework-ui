@@ -73,6 +73,12 @@ const groupCell = (container, label) =>
     [...container.querySelectorAll('[data-field="__tree_data_group__"]')].find(cell => cell.textContent.includes(label));
 
 describe.each([['TanStack', TanStackGrid]])('%s server-side row grouping', (_name, gridRenderer) => {
+    it('uses the first field when restoring a multi-field layout on a server grid', async () => {
+        const { apiRef } = await mountGrouped(gridRenderer);
+        await act(async () => apiRef.current.restoreState({ rowGrouping: { model: ['Name', 'Category'] } }));
+        await waitFor(() => expect(mocks.getList.mock.calls.at(-1)[0].extraParams.rowGroupField).toBe('Name'));
+    });
+
     it('requests the grouped page with its aggregates', async () => {
         await mountGrouped(gridRenderer);
         const { extraParams } = mocks.getList.mock.calls[0][0];

@@ -287,18 +287,49 @@ it('keeps the action column pinned right when a saved layout does not pin it', a
     await waitFor(() => expect(apiRef.current.exportState().pinnedColumns.right).toContain('actions'));
 });
 
-// One icon sized the column to 50px, narrower than its own "Actions" header.
-it('holds the action column at 80px even with a single action', async () => {
-    const oneAction = { ...model, readOnly: false, showHistory: false,
+it.each([
+    [{ actionWidth: 42, minActionWidth: 65 }, 65, 65],
+    [{ actionWidth: 110, minActionWidth: 65 }, 110, 65],
+    [{ actionWidth: 'auto', minActionWidth: 'auto' }, 50, 50]
+])('sizes a single action with %j before browser measurement', async (options, width, minimum) => {
+    const oneAction = { ...model, ...options, readOnly: false, showHistory: false,
         permissions: { add: false, edit: true, copy: false, delete: false } };
     const apiRef = { current: null };
     render(<Grid model={oneAction} apiRef={apiRef} />, { wrapper: TestTheme });
     await ready();
     const actions = () => apiRef.current.getAllColumns().find(({ field }) => field === 'actions');
     await waitFor(() => expect(actions()).toBeTruthy());
-    expect(actions().width).toBe(80);
-    expect(actions().minWidth).toBe(80);
-    expect(screen.getByText('Actions').closest('th').style.width).toBe('80px');
+    expect(actions().width).toBe(width);
+    expect(actions().minWidth).toBe(minimum);
+    expect(screen.getByText('Actions').closest('th').style.width).toBe(width + 'px');
+});
+
+it('fits the action header when the translated title grows', async () => {
+    const observers = new Map();
+    vi.stubGlobal('ResizeObserver', class {
+        constructor(callback) { this.callback = callback; }
+        observe(node) { this.node = node; observers.set(node, this.callback); }
+        unobserve(node) { observers.delete(node); }
+        disconnect() { observers.delete(this.node); }
+    });
+    try {
+        const oneAction = { ...model, readOnly: false, showHistory: false,
+            permissions: { add: false, edit: true, copy: false, delete: false } };
+        const { unmount } = render(<Grid model={oneAction} />, { wrapper: TestTheme });
+        await ready();
+        const title = screen.getByText('Actions').closest('.df-grid-header-title');
+        const header = title.closest('th');
+        header.style.paddingLeft = header.style.paddingRight = '10px';
+        for (const width of [78, 196]) {
+            title.getBoundingClientRect = () => ({ width });
+            act(() => observers.get(title)());
+            expect(header.style.width).toBe(width + 20 + 'px');
+        }
+        unmount();
+        expect(observers.has(title)).toBe(false);
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });
 
 // The filler column takes up the width the columns leave over. Behind the action column it pushed
@@ -338,17 +369,13 @@ it('keeps the action column on the left when a saved layout pins it there', asyn
     expect([...header.cells].map(cell => cell.dataset.field)[0]).toBe('actions');
 });
 
-// The action column was pinnable: false, so its menu offered no side to choose and opened empty.
-it('offers the action column menu a side to pin to', async () => {
+it('offers a real side change instead of unpinning a permanently pinned action', async () => {
     const withActions = { ...model, readOnly: false, permissions: { add: false, edit: true, delete: false } };
     render(<Grid model={withActions} />, { wrapper: TestTheme });
     await ready();
-    const header = await waitFor(() => {
-        const cell = document.querySelector('thead th[data-field="actions"]');
-        expect(cell).toBeTruthy();
-        return cell;
-    });
-    fireEvent.click(header.querySelector('.df-grid-column-menu-btn'));
-    const menu = await screen.findByText('Pin to left');
-    expect(menu).toBeTruthy();
+    fireEvent.click(screen.getByText('Actions').closest('th').querySelector('.df-grid-column-menu-btn'));
+    const pin = await screen.findByText('Pin to left');
+    expect(screen.queryByText('Unpin')).toBeNull();
+    fireEvent.click(pin);
+    await waitFor(() => expect(document.querySelector('thead th').dataset.field).toBe('actions'));
 });

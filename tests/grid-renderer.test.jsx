@@ -317,3 +317,22 @@ it('asks for a number instead of saving a half-typed one as blank', async () => 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ ...rows[0], units: -7 }, rows[0], { rowId: 0 }));
 });
+
+it('keeps standalone preference actions together in the configured order', () => {
+    const actions = ['editAction', 'deleteAction'].map(field => ({ field, type: 'actions', getActions: () => [] }));
+    const { container } = render(<StandaloneGrid rows={rows} columns={[...columns, ...actions]} />);
+    expect([...container.querySelectorAll('thead th[data-field]')].map(cell => cell.dataset.field).slice(-2))
+        .toEqual(['editAction', 'deleteAction']);
+});
+
+it('moves focus across the spacer before right-pinned columns in both directions', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns}
+        initialState={{ pinnedColumns: { right: ['status'] } }} />);
+    const units = container.querySelector('td[data-field="units"]');
+    const status = container.querySelector('td[data-field="status"]');
+    act(() => units.focus());
+    fireEvent.keyDown(units, { key: 'ArrowRight' });
+    expect(document.activeElement === status).toBe(true);
+    fireEvent.keyDown(status, { key: 'ArrowLeft' });
+    expect(document.activeElement === units).toBe(true);
+});

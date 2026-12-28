@@ -445,7 +445,7 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
                 {column.getCanHide() && <button type="button" onClick={action(() => column.toggleVisibility(false))}>
                     <IconEyeOff size={15} aria-hidden="true" />{locale.columnMenuHideColumn ?? label('Hide column')}
                 </button>}
-                {column.getCanPin() && ['left', 'right'].map(side => <button key={side} type="button" aria-pressed={pinned === side}
+                {column.getCanPin() && ['left', 'right'].map(side => def.alwaysPinned && pinned === side ? null : <button key={side} type="button" aria-pressed={pinned === side}
                     onClick={action(() => column.pin(pinned === side ? false : side))}>
                     {side === 'left' ? <IconArrowBarToLeft size={15} aria-hidden="true" /> : <IconArrowBarToRight size={15} aria-hidden="true" />}
                     {pinned === side ? label('Unpin') : label(side === 'left' ? 'Pin to left' : 'Pin to right')}
