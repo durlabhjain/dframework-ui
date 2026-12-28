@@ -1,5 +1,5 @@
 import { Loader, MultiSelect, Select } from "@mantine/core";
-import { i as layers } from "./CalendarField-Kt52RziF.js";
+import { i as layers } from "./CalendarField-DYWkidBG.js";
 import { jsx } from "react/jsx-runtime";
 
 // src/lib/components/options.js
@@ -48,4 +48,4 @@ function LookupSelect({ multiple, options = [], selected = [], value, onChange, 
 }
 
 export { typedValue as i, optionKey as n, optionsById as r, LookupSelect as t };
-//# sourceMappingURL=LookupSelect-m6YODdtD.js.map
+//# sourceMappingURL=LookupSelect-qpBFnyRR.js.map

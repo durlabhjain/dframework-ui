@@ -1,16 +1,16 @@
 import * as React from "react";
 import React$1, { createContext, memo, use, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActionIcon, Affix, Alert, Anchor, Box, Breadcrumbs, Button, Center, Checkbox, Divider, Flex, Grid, Group, Loader, Menu, Modal, MultiSelect, NativeSelect, NumberInput as NumberInput$1, Paper, PasswordInput, Radio, Select, Stack, Tabs, TagsInput, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
-import { C as frameworkTheme, S as designColors, _ as displayValue, a as buildCsv, b as ThemeBoundary, c as downloadText, d as currentSearchParams, f as generateId, g as cellValue, h as writeListState, i as areEqual, l as getDefaultOperator, m as stripListStateFromUrl, n as TanStackGrid, o as clampSplitHeight, p as readListState, r as ClearableNumber, s as convertDefaultSort, t as StandaloneGrid, u as clearListState, v as resolveFilterOperators, x as FrameworkProvider, y as withMultiValueTagInput } from "./TanStackGrid-CkEI3FK4.js";
+import { C as frameworkTheme, S as designColors, _ as displayValue, a as buildCsv, b as ThemeBoundary, c as downloadText, d as currentSearchParams, f as generateId, g as cellValue, h as writeListState, i as areEqual, l as getDefaultOperator, m as stripListStateFromUrl, n as TanStackGrid, o as clampSplitHeight, p as readListState, r as ClearableNumber, s as convertDefaultSort, t as StandaloneGrid, u as clearListState, v as resolveFilterOperators, x as FrameworkProvider, y as withMultiValueTagInput } from "./TanStackGrid-CVssHK2n.js";
 import { useTranslation, withTranslation } from "react-i18next";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
-import { i as layers, n as DateTimePicker, r as TimePicker, t as DatePicker } from "./CalendarField-Kt52RziF.js";
+import { i as layers, n as DateTimePicker, r as TimePicker, t as DatePicker } from "./CalendarField-DYWkidBG.js";
 import { IconArticle, IconCaretDownFilled, IconCheck, IconCopy, IconDeviceFloppy, IconDownload, IconHistory, IconMinus, IconPencil, IconPlus, IconRefresh, IconSettings, IconTrash, IconX } from "@tabler/icons-react";
 import { i as getGridSingleSelectOperators, n as getGridDateOperators, o as splitFilterValues, r as getGridNumericOperators } from "./gridOperators-DF2wolae.js";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
-import { i as typedValue, n as optionKey, r as optionsById, t as LookupSelect } from "./LookupSelect-m6YODdtD.js";
+import { i as typedValue, n as optionKey, r as optionsById, t as LookupSelect } from "./LookupSelect-qpBFnyRR.js";
 import { evaluate, useForm, useStore } from "@tanstack/react-form";
 import { z } from "zod";
 import { n as mapLookupItem, t as getSelectionSchema } from "./selection-Ci1h5iJb.js";
@@ -3402,7 +3402,8 @@ const constants = {
 		50,
 		100
 	],
-	defaultActionWidth: 50
+	defaultActionWidth: 50,
+	minActionWidth: 120
 };
 const NO_VALUE_OPERATORS = ["isEmpty", "isNotEmpty"];
 const EMPTY_IS_ANY_OF_OPERATOR_FILTERS = Object.freeze([
@@ -4187,8 +4188,10 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 			finalColumns.push({
 				field: "actions",
 				type: "actions",
-				width: (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length,
+				width: Math.max(constants.minActionWidth, (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length),
+				minWidth: constants.minActionWidth,
 				hidable: false,
+				alwaysPinned: true,
 				align: "center",
 				headerAlign: "center",
 				getActions,
@@ -5220,7 +5223,7 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 					hideFooterSelectedRowCount: rowsSelected,
 					apiRef,
 					disableAggregation: gridProps?.disableAggregation ?? model?.disableAggregation ?? true,
-					disableRowGrouping: !clientRowGroupingEnabled,
+					disableRowGrouping,
 					disableRowSelectionOnClick,
 					filterDebounceMs: debounceTimeOut,
 					initialState,
@@ -5235,10 +5238,8 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 					showToolbar,
 					columnHeaderHeight,
 					hideFooter: !showFooter,
-					...isServerGrouping ? { groupingColDef } : {
-						rowGroupingModel: activeGroupingFields,
-						onRowGroupingModelChange: setGroupingModel
-					},
+					onRowGroupingModelChange: setGroupingModel,
+					...isServerGrouping ? { groupingColDef } : { rowGroupingModel: activeGroupingFields },
 					getRowClassName: getRowClassNameWithChildSelection,
 					columnGroupingModel
 				})
@@ -5395,16 +5396,26 @@ const Field$9 = ({ column, field, form }) => /* @__PURE__ */ jsx(Checkbox, {
 });
 
 // src/lib/components/Form/fields/string.js
+const indentJson = (value) => {
+	try {
+		return JSON.stringify(JSON.parse(value), null, 2);
+	} catch {
+		return value;
+	}
+};
 const Field$8 = ({ column, field, form }) => {
-	const Input = column.type === "password" ? PasswordInput : column.multiline ? Textarea : TextInput;
+	const json = column.contentType === "json" && column.readOnly === true;
+	const Input = column.type === "password" ? PasswordInput : column.multiline || json ? Textarea : TextInput;
+	const value = form.values[field] ?? column.defaultValue ?? "";
 	return /* @__PURE__ */ jsx(Input, {
 		name: field,
 		"aria-label": column.accessibleLabel,
 		disabled: column.disabled,
 		readOnly: column.readOnly === true,
 		required: column.required,
-		rows: column.rows || (column.multiline ? 5 : void 0),
-		value: form.values[field] ?? column.defaultValue ?? "",
+		rows: column.rows || (column.multiline || json ? 5 : void 0),
+		styles: json ? { input: { fontFamily: "var(--mantine-font-family-monospace)" } } : void 0,
+		value: json ? indentJson(value) : value,
 		onChange: form.handleChange,
 		onBlur: form.handleBlur,
 		error: form.touched[field] && form.errors[field],

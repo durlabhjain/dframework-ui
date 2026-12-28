@@ -2,7 +2,7 @@ import { DEFAULT_THEME, MantineContext, MantineProvider, MultiSelect, Popover, P
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { Fragment as Fragment$1, useContext, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DatesProvider } from "@mantine/dates";
-import { i as layers, n as DateTimePicker$1, t as DatePicker } from "./CalendarField-Kt52RziF.js";
+import { i as layers, n as DateTimePicker$1, t as DatePicker } from "./CalendarField-DYWkidBG.js";
 import { functionalUpdate, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { a as getGridStringOperators, i as getGridSingleSelectOperators, n as getGridDateOperators, o as splitFilterValues, r as getGridNumericOperators, t as getGridBooleanOperators } from "./gridOperators-DF2wolae.js";
@@ -342,7 +342,16 @@ function GridStyles() {
 /* The operator names are short, so the middle field takes only the room they need and leaves the
    rest to the column and the value, which carry the longer text. */
 [data-grid-engine] .df-grid-dialog-row > select:nth-of-type(2) { flex:0 1 9rem }
+/* The value keeps room for the longest text it holds, a date with a time, and no more. Growing
+   with the row left a date picker half empty while the column name beside it was cut short. */
+[data-grid-engine] .df-grid-dialog-row > div { flex:0 1 13rem }
 [data-grid-engine] .df-grid-dialog-row > button { flex:0 0 auto }
+/* A date picker holds its text in a button, which does not clip it, so a long format such as
+   MM/DD/YYYY hh:mm:ss spilled past the box and over the calendar icon beside it. */
+[data-grid-engine] .mantine-Input-input[data-dates-input] { overflow:hidden; white-space:nowrap }
+[data-grid-engine] .mantine-Input-input[data-dates-input] > * {
+  display:block; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
 [data-grid-engine] .df-grid-dialog-actions {
   display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; width:100%;
   margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid var(--df-ctl-border);
@@ -1886,7 +1895,7 @@ function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelCh
 							"aria-hidden": "true"
 						}), locale.columnMenuHideColumn ?? label("Hide column")]
 					}),
-					column.getCanPin() && ["left", "right"].map((side) => /* @__PURE__ */ jsxs("button", {
+					column.getCanPin() && ["left", "right"].map((side) => def.alwaysPinned && pinned === side ? null : /* @__PURE__ */ jsxs("button", {
 						type: "button",
 						"aria-pressed": pinned === side,
 						onClick: action(() => column.pin(pinned === side ? false : side)),
@@ -2410,17 +2419,22 @@ function moveFocus(event) {
 		while (next && !next.hasAttribute("data-grid-row")) next = next[step];
 		return next;
 	};
+	const adjacentCell = (step) => {
+		const next = cell?.[step];
+		return next?.hasAttribute("data-grid-filler") ? next[step] : next;
+	};
 	const sameColumn = (target) => cell && target ? [...target.cells].find((item) => item.dataset.field === cell.dataset.field) ?? target : target;
 	const next = {
 		ArrowDown: () => sameColumn(sibling("nextElementSibling")),
 		ArrowUp: () => sameColumn(sibling("previousElementSibling")),
-		ArrowRight: () => cell ? cell.nextElementSibling : row.querySelector("td[data-field][tabindex]"),
-		ArrowLeft: () => cell?.previousElementSibling ?? row
+		ArrowRight: () => cell ? adjacentCell("nextElementSibling") : row.querySelector("td[data-field][tabindex]"),
+		ArrowLeft: () => adjacentCell("previousElementSibling") ?? row
 	}[event.key]?.();
 	if (!next?.hasAttribute("tabindex")) return;
 	event.preventDefault();
 	next.focus();
 }
+const filler = { id: "__grid_filler__" };
 function cellPosition(column) {
 	const pinned = column.getIsPinned();
 	return {
@@ -2510,7 +2524,7 @@ function TableView(props) {
 		for (const column of columns) {
 			if (layout.columnVisibility[column.field] === false) continue;
 			if (column.flex && !layout.columnSizing[column.field]) weight += column.flex;
-			else free -= layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100;
+			else free -= Math.max(layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100, column.minWidth ?? 0);
 		}
 		return columns.map((column) => ({
 			id: column.field,
@@ -2541,6 +2555,15 @@ function TableView(props) {
 		});
 		return order;
 	}, [definitions, layout.columnOrder]);
+	const columnPinning = useMemo(() => {
+		const action = columns.find((column) => column.alwaysPinned);
+		const { left = [], right = [] } = layout.columnPinning;
+		if (!action || left.includes(action.field) || right.includes(action.field)) return layout.columnPinning;
+		return {
+			left,
+			right: [...right, action.field]
+		};
+	}, [columns, layout.columnPinning]);
 	const change = (key, event) => (updater) => {
 		setLayout((previous) => ({
 			...previous,
@@ -2586,6 +2609,7 @@ function TableView(props) {
 		sortDescFirst: false,
 		state: {
 			...layout,
+			columnPinning,
 			columnOrder,
 			pagination: paging,
 			sorting
@@ -2604,11 +2628,14 @@ function TableView(props) {
 		onColumnPinningChange: change("columnPinning", "pinnedColumnsChange")
 	});
 	const sizingInfo = table.getState().columnSizingInfo;
-	const visible = [
+	const columnsToRender = [
 		...table.getLeftVisibleLeafColumns(),
 		...table.getCenterVisibleLeafColumns(),
+		filler,
 		...table.getRightVisibleLeafColumns()
 	];
+	const visibleCount = columnsToRender.length - 1;
+	const cells = (Tag, render) => columnsToRender.map((column) => column === filler ? /* @__PURE__ */ jsx(Tag, { "data-grid-filler": "" }, filler.id) : render(column));
 	const sorted = table.getPrePaginationRowModel().rows;
 	const functions = props.aggregationFunctions;
 	const roots = useMemo(() => groupRows(sorted, {
@@ -2690,7 +2717,7 @@ function TableView(props) {
 	const { api, notify } = useTableApi(table, props, setLayout, view);
 	const rightDetail = detailToggle && initialState?.pinnedColumns?.right?.includes("__detail_panel_toggle__");
 	const leftDetail = detailToggle && !rightDetail;
-	const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
+	const count = Math.max(1, visibleCount + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
 	const virtualized = records.length > 40 && !props.disableVirtualization && !props.getRowHeight;
 	const virtual = useVirtualizer({
 		count: records.length,
@@ -2771,7 +2798,7 @@ function TableView(props) {
 		panel: filterPanel,
 		setPanel: setFilterPanel
 	});
-	const summaryCells = (values) => visible.map((column) => {
+	const summaryCells = (values) => cells("td", (column) => {
 		const def = column.columnDef.meta;
 		const value = values?.[column.id];
 		const formatted = value != null && def.valueFormatter ? def.valueFormatter(value, values, def, apiRef) : value;
@@ -2849,7 +2876,7 @@ function TableView(props) {
 				}), /* @__PURE__ */ jsxs("div", {
 					"data-grid-scroll": "",
 					ref: scroll,
-					"data-empty": !loading && (!visible.length || !records.length) || void 0,
+					"data-empty": !loading && (!visibleCount || !records.length) || void 0,
 					style: {
 						overflow: "auto",
 						minHeight: 0,
@@ -2870,9 +2897,8 @@ function TableView(props) {
 								grouped && /* @__PURE__ */ jsx("col", { style: { width: groupWidth } }),
 								leftDetail && /* @__PURE__ */ jsx("col", { style: { width: 48 } }),
 								checkboxSelection && /* @__PURE__ */ jsx("col", { style: { width: 44 } }),
-								visible.map((column) => /* @__PURE__ */ jsx("col", { style: { width: column.getSize() } }, column.id)),
-								rightDetail && /* @__PURE__ */ jsx("col", { style: { width: 48 } }),
-								/* @__PURE__ */ jsx("col", { "data-grid-filler": "" })
+								cells("col", (column) => /* @__PURE__ */ jsx("col", { style: { width: column.getSize() } }, column.id)),
+								rightDetail && /* @__PURE__ */ jsx("col", { style: { width: 48 } })
 							] }),
 							/* @__PURE__ */ jsxs("thead", {
 								"data-header-filters": headerFilters || void 0,
@@ -2886,7 +2912,7 @@ function TableView(props) {
 									background: "var(--mantine-color-body, white)",
 									...headerHeight ? { "--df-grid-header-title-h": headerHeight + "px" } : null
 								},
-								children: [columnBands(props.columnGroupingModel, visible).map((bands) => /* @__PURE__ */ jsxs("tr", { children: [
+								children: [columnBands(props.columnGroupingModel, columnsToRender).map((bands, level) => /* @__PURE__ */ jsxs("tr", { children: [
 									grouped && /* @__PURE__ */ jsx("th", {}),
 									leftDetail && /* @__PURE__ */ jsx("th", {}),
 									checkboxSelection && /* @__PURE__ */ jsx("th", {}),
@@ -2896,9 +2922,8 @@ function TableView(props) {
 										style: cellStyle,
 										children: node?.headerName ?? node?.groupId
 									}, key)),
-									rightDetail && /* @__PURE__ */ jsx("th", {}),
-									/* @__PURE__ */ jsx("th", { "data-grid-filler": "" })
-								] }, bands.map((band) => band.node?.groupId).join("|"))), /* @__PURE__ */ jsxs("tr", {
+									rightDetail && /* @__PURE__ */ jsx("th", {})
+								] }, level)), /* @__PURE__ */ jsxs("tr", {
 									style: { background: "inherit" },
 									children: [
 										grouped && /* @__PURE__ */ jsx("th", {
@@ -2921,7 +2946,7 @@ function TableView(props) {
 												onChange: (e) => select(selectAllRows, e.target.checked)
 											})
 										}),
-										visible.map((column) => {
+										cells("th", (column) => {
 											const def = column.columnDef.meta;
 											const sorted = column.getIsSorted();
 											const resize = headers.find((header) => header.id === column.id)?.getResizeHandler();
@@ -2985,7 +3010,7 @@ function TableView(props) {
 															grouping: {
 																enabled: !props.disableRowGrouping && def.groupable,
 																active: fields.includes(column.id),
-																toggle: () => props.onRowGroupingModelChange(fields.includes(column.id) ? fields.filter((field) => field !== column.id) : [...fields, column.id])
+																toggle: () => props.onRowGroupingModelChange(fields.includes(column.id) ? fields.filter((field) => field !== column.id) : serverGroupField ? [column.id] : [...fields, column.id])
 															},
 															onFilterModelChange
 														})]
@@ -3031,13 +3056,12 @@ function TableView(props) {
 										rightDetail && /* @__PURE__ */ jsx("th", {
 											"data-field": "__detail_panel_toggle__",
 											style: { width: 48 }
-										}),
-										/* @__PURE__ */ jsx("th", { "data-grid-filler": "" })
+										})
 									]
 								})]
 							}),
 							/* @__PURE__ */ jsxs("tbody", { children: [
-								loading && !records.length && visible.length > 0 && Array.from({ length: Math.max(3, Math.min(pageSize || 8, 8)) }, (_, row) => /* @__PURE__ */ jsxs("tr", {
+								loading && !records.length && visibleCount > 0 && Array.from({ length: Math.max(3, Math.min(pageSize || 8, 8)) }, (_, row) => /* @__PURE__ */ jsxs("tr", {
 									"aria-hidden": "true",
 									style: { height: rowHeight },
 									children: [
@@ -3047,15 +3071,14 @@ function TableView(props) {
 										}),
 										leftDetail && /* @__PURE__ */ jsx("td", { style: cellStyle }),
 										checkboxSelection && /* @__PURE__ */ jsx("td", { style: cellStyle }),
-										visible.map((column) => /* @__PURE__ */ jsx("td", {
+										cells("td", (column) => /* @__PURE__ */ jsx("td", {
 											style: {
 												...cellStyle,
 												...cellPosition(column)
 											},
 											children: /* @__PURE__ */ jsx("span", { className: "df-grid-skeleton" })
 										}, column.id)),
-										rightDetail && /* @__PURE__ */ jsx("td", { style: cellStyle }),
-										/* @__PURE__ */ jsx("td", { "data-grid-filler": "" })
+										rightDetail && /* @__PURE__ */ jsx("td", { style: cellStyle })
 									]
 								}, "df-skeleton-" + row)),
 								spacer(before),
@@ -3098,8 +3121,7 @@ function TableView(props) {
 												leftDetail && /* @__PURE__ */ jsx("td", {}),
 												checkboxSelection && /* @__PURE__ */ jsx("td", {}),
 												summaryCells(record.summary),
-												rightDetail && /* @__PURE__ */ jsx("td", {}),
-												/* @__PURE__ */ jsx("td", { "data-grid-filler": "" })
+												rightDetail && /* @__PURE__ */ jsx("td", {})
 											]
 										}, "group:" + record.id);
 									}
@@ -3157,7 +3179,7 @@ function TableView(props) {
 													onChange: (e) => select([record], e.target.checked)
 												})
 											}),
-											visible.map((column) => /* @__PURE__ */ jsx(DataCell, {
+											cells("td", (column) => /* @__PURE__ */ jsx(DataCell, {
 												record,
 												column,
 												props,
@@ -3167,8 +3189,7 @@ function TableView(props) {
 													...height === "auto" ? { whiteSpace: "normal" } : {}
 												}
 											}, column.id)),
-											rightDetail && panelButton(params),
-											/* @__PURE__ */ jsx("td", { "data-grid-filler": "" })
+											rightDetail && panelButton(params)
 										]
 									}), detail && props.detailPanelExpandedRowIds.has(params.id) && /* @__PURE__ */ jsx("tr", {
 										"data-grid-detail-row": "",
@@ -3199,13 +3220,12 @@ function TableView(props) {
 										leftDetail && /* @__PURE__ */ jsx("td", {}),
 										checkboxSelection && /* @__PURE__ */ jsx("td", {}),
 										summaryCells(totals),
-										rightDetail && /* @__PURE__ */ jsx("td", {}),
-										/* @__PURE__ */ jsx("td", { "data-grid-filler": "" })
+										rightDetail && /* @__PURE__ */ jsx("td", {})
 									]
 								})
 							})
 						]
-					}), loading ? null : !visible.length ? /* @__PURE__ */ jsx("div", {
+					}), loading ? null : !visibleCount ? /* @__PURE__ */ jsx("div", {
 						role: "status",
 						className: "df-grid-empty",
 						children: localeText.noColumnsOverlayLabel
@@ -3391,4 +3411,4 @@ function StandaloneGrid(props) {
 }
 
 export { frameworkTheme as C, designColors as S, displayValue as _, buildCsv as a, ThemeBoundary as b, downloadText as c, currentSearchParams as d, generateId as f, cellValue as g, writeListState as h, areEqual as i, getDefaultOperator as l, stripListStateFromUrl as m, TanStackGrid as n, clampSplitHeight as o, readListState as p, ClearableNumber as r, convertDefaultSort as s, StandaloneGrid as t, clearListState as u, resolveFilterOperators as v, FrameworkProvider as x, withMultiValueTagInput as y };
-//# sourceMappingURL=TanStackGrid-CkEI3FK4.js.map
+//# sourceMappingURL=TanStackGrid-CVssHK2n.js.map

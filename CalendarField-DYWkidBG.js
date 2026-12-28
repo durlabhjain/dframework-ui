@@ -84,6 +84,10 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
 	});
 	const Component = kind === "datetime" ? DateTimePicker$1 : views?.length === 1 && views[0] === "year" ? YearPickerInput : DateInput;
 	const pattern = kind === "datetime" ? "YYYY-MM-DD HH:mm:ss" : "YYYY-MM-DD";
+	const clock = kind === "datetime" && typeof format === "string" ? {
+		withSeconds: format.includes("ss"),
+		timePickerProps: { format: /a/i.test(format) ? "12h" : "24h" }
+	} : void 0;
 	const typed = Component === DateInput && typeof format === "string" ? (text) => {
 		const parsed = dayjs(text, [format, format.replace(/\bDD\b/, "D").replace(/\bMM\b/, "M")], locale, true);
 		return parsed.isValid() ? parsed.format(pattern) : null;
@@ -95,6 +99,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
 	};
 	return /* @__PURE__ */ jsx(Component, {
 		...props,
+		...clock,
 		valueFormat: format,
 		dateParser: typed,
 		popoverProps: { zIndex: layers.popover },
@@ -123,4 +128,4 @@ const TimePicker = (props) => /* @__PURE__ */ jsx(CalendarField, {
 });
 
 export { layers as i, DateTimePicker as n, TimePicker as r, DatePicker as t };
-//# sourceMappingURL=CalendarField-Kt52RziF.js.map
+//# sourceMappingURL=CalendarField-DYWkidBG.js.map
