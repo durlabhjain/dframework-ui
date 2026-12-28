@@ -73,7 +73,7 @@ function CalendarField({ kind, value, onChange, onAccept, onError, minDate, maxD
     // on an exact moment then misses every row whose seconds are not 00.
     const clock = kind === 'datetime' && typeof format === 'string' ? {
         withSeconds: format.includes('ss'),
-        timePickerProps: { format: /(^|[^A-Za-z])[Aa]([^A-Za-z]|$)/.test(format) ? '12h' : '24h' }
+        timePickerProps: { format: /a/i.test(format) ? '12h' : '24h' }
     } : undefined;
     // Read typed text strictly with the display format, also without leading zeros. The input's own
     // parser rolls 31 February into March and falls back to the browser's parser, which reads

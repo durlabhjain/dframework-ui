@@ -287,12 +287,8 @@ it('keeps the action column pinned right when a saved layout does not pin it', a
     await waitFor(() => expect(apiRef.current.exportState().pinnedColumns.right).toContain('actions'));
 });
 
-it.each([
-    [{ actionWidth: 42, minActionWidth: 65 }, 65, 65],
-    [{ actionWidth: 110, minActionWidth: 65 }, 110, 65],
-    [{ actionWidth: 'auto', minActionWidth: 'auto' }, 50, 50]
-])('sizes a single action with %j before browser measurement', async (options, width, minimum) => {
-    const oneAction = { ...model, ...options, readOnly: false, showHistory: false,
+it.each([[undefined, 120], [42, 120], [150, 150]])('sizes a single action of width %s to at least its title', async (actionWidth, width) => {
+    const oneAction = { ...model, actionWidth, readOnly: false, showHistory: false,
         permissions: { add: false, edit: true, copy: false, delete: false } };
     const apiRef = { current: null };
     render(<Grid model={oneAction} apiRef={apiRef} />, { wrapper: TestTheme });
@@ -300,36 +296,7 @@ it.each([
     const actions = () => apiRef.current.getAllColumns().find(({ field }) => field === 'actions');
     await waitFor(() => expect(actions()).toBeTruthy());
     expect(actions().width).toBe(width);
-    expect(actions().minWidth).toBe(minimum);
-    expect(screen.getByText('Actions').closest('th').style.width).toBe(width + 'px');
-});
-
-it('fits the action header when the translated title grows', async () => {
-    const observers = new Map();
-    vi.stubGlobal('ResizeObserver', class {
-        constructor(callback) { this.callback = callback; }
-        observe(node) { this.node = node; observers.set(node, this.callback); }
-        unobserve(node) { observers.delete(node); }
-        disconnect() { observers.delete(this.node); }
-    });
-    try {
-        const oneAction = { ...model, readOnly: false, showHistory: false,
-            permissions: { add: false, edit: true, copy: false, delete: false } };
-        const { unmount } = render(<Grid model={oneAction} />, { wrapper: TestTheme });
-        await ready();
-        const title = screen.getByText('Actions').closest('.df-grid-header-title');
-        const header = title.closest('th');
-        header.style.paddingLeft = header.style.paddingRight = '10px';
-        for (const width of [78, 196]) {
-            title.getBoundingClientRect = () => ({ width });
-            act(() => observers.get(title)());
-            expect(header.style.width).toBe(width + 20 + 'px');
-        }
-        unmount();
-        expect(observers.has(title)).toBe(false);
-    } finally {
-        vi.unstubAllGlobals();
-    }
+    expect(actions().minWidth).toBe(120);
 });
 
 // The filler column takes up the width the columns leave over. Behind the action column it pushed

@@ -137,10 +137,7 @@ function TableView(props) {
         for (const column of columns) {
             if (layout.columnVisibility[column.field] === false) continue;
             if (column.flex && !layout.columnSizing[column.field]) weight += column.flex;
-            else {
-                const size = layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100;
-                free -= column.alwaysPinned ? Math.max(size, column.minWidth) : size;
-            }
+            else free -= Math.max(layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100, column.minWidth ?? 0);
         }
         return columns.map(column => ({
         id: column.field, meta: column, accessorFn: row => cellValue(column, row, apiRef),
@@ -364,8 +361,7 @@ function TableView(props) {
                                 {/* A column, so the filter sits below the title instead of being clipped beside it. */}
                                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                                     gap: 4, minWidth: 0, height: '100%' }}>
-                                <div className="df-grid-header-title" ref={def.headerMeasureRef} style={{
-                                    ...(def.headerMeasureRef && { width: 'max-content', alignSelf: 'center' }), display: 'flex', alignItems: 'center', minHeight: headerHeight,
+                                <div className="df-grid-header-title" style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight,
                                     minWidth: 0, justifyContent: headerJustify(def) }}>
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
                                     style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}

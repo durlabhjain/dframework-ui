@@ -70,7 +70,9 @@ const constants = {
     actions: 'actions',
     function: 'function',
     pageSizeOptions: [5, 10, 20, 50, 100],
-    defaultActionWidth: 50
+    defaultActionWidth: 50,
+    // Room for the "Actions" title and its menu button in every supported language.
+    minActionWidth: 120
 };
 // Operators that do not require a value
 const NO_VALUE_OPERATORS = ['isEmpty', 'isNotEmpty'];
@@ -128,17 +130,6 @@ const groupThousands = value => {
     return groupingFormat(point < 0 ? 0 : text.length - point - 1).format(Number(text));
 };
 
-
-function observeActionHeader(node, onWidth) {
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-        const style = getComputedStyle(node.closest('th'));
-        const width = node.getBoundingClientRect().width;
-        if (width) onWidth(Math.ceil(width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)));
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-}
 
 const normalizeStaticData = (staticData) => {
     const records = Array.isArray(staticData)
@@ -809,10 +800,6 @@ const GridBase = memo(({
         return Object.keys(lookups).sort().join(',');
     }, [data?.lookups]);
 
-    // Measure only the intrinsic header, so resizing the column cannot feed back into its minimum.
-    const [actionHeaderWidth, setActionHeaderWidth] = useState(constants.defaultActionWidth);
-    const measureActionHeader = useCallback(node => observeActionHeader(node, setActionHeaderWidth), []);
-
     const { stableGridColumns, pinnedColumns, lookupMap } = useMemo(() => {
         const columnList = dynamicColumns ? [...dynamicColumns, ...(columns || model.gridColumns || model.columns || [])] : (columns || model.gridColumns || model.columns || []);
         const pinnedColumns = { left: ['__check__'], right: [] };
@@ -911,15 +898,11 @@ const GridBase = memo(({
             });
         }
         if (gridActionConfig.length) {
-            const auto = model.minActionWidth == null || model.minActionWidth === 'auto';
-            const minWidth = auto ? actionHeaderWidth : model.minActionWidth;
-            const perAction = model.actionWidth === 'auto' ? constants.defaultActionWidth : model.actionWidth ?? constants.defaultActionWidth;
             finalColumns.push({
                 field: 'actions',
                 type: 'actions',
-                width: Math.max(minWidth, perAction * gridActionConfig.length),
-                minWidth,
-                headerMeasureRef: auto ? measureActionHeader : undefined,
+                width: Math.max(constants.minActionWidth, (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length),
+                minWidth: constants.minActionWidth,
                 hidable: false,
                 alwaysPinned: true,
                 // The column is sized to its icons, so they sit centred under the title rather than
@@ -935,7 +918,7 @@ const GridBase = memo(({
         if (enableRowDetailPanel && model.detailPanelTogglePosition === constants.right) pinnedColumns.right.push('__detail_panel_toggle__');
         return { stableGridColumns: finalColumns, pinnedColumns, lookupMap };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- translate isn't read directly but its change must trigger recompute
-    }, [columns, model, parent, dynamicColumns, translate, groupingModel, enableRowDetailPanel, gridActionConfig.length, actionHeaderWidth, measureActionHeader, clientRowGroupingEnabled, canOpenFromCell, getActions, gridColumnTypes, lookupOptions, tOpts, tTranslate]);
+    }, [columns, model, parent, dynamicColumns, translate, groupingModel, enableRowDetailPanel, gridActionConfig.length, clientRowGroupingEnabled, canOpenFromCell, getActions, gridColumnTypes, lookupOptions, tOpts, tTranslate]);
 
     // Shallow-copy columns when lookups change so the renderer sees new column references and re-reads their options.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lookupKeys isn't read directly but its change must trigger new column references
