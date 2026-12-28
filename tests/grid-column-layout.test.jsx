@@ -267,3 +267,82 @@ it('lists columns in the applied order, so a move from the panel lands where the
     fireEvent.click([...rows[0].querySelectorAll('button')].find(button => button.title === 'Move down'));
     await waitFor(() => expect(fields(apiRef)).toEqual(['statusId', 'name', 'id']));
 });
+
+// A layout saved before the action column existed, or with the pin taken off, must not leave the
+// actions at the end of the scrolling area: the column is the grid's own and belongs at the right edge.
+it('keeps the action column pinned right when a saved layout does not pin it', async () => {
+    const withActions = { ...model, readOnly: false, permissions: { add: false, edit: true, delete: false } };
+    sessionStorage.setItem('grid-list-state:saved', JSON.stringify({
+        currentPreference: null,
+        gridState: {
+            columns: { orderedFields: ['name', 'statusId', 'id'], columnVisibilityModel: {}, dimensions: {} },
+            pinnedColumns: { left: [], right: [] }
+        },
+        rowSelectionModel: { type: 'include', ids: [] }
+    }));
+    window.history.replaceState({}, '', '/items?ls=saved');
+    const apiRef = { current: null };
+    render(<Grid model={withActions} apiRef={apiRef} preserveListState />, { wrapper: TestTheme });
+    await ready();
+    await waitFor(() => expect(apiRef.current.exportState().pinnedColumns.right).toContain('actions'));
+});
+
+it.each([[undefined, 120], [42, 120], [150, 150]])('sizes a single action of width %s to at least its title', async (actionWidth, width) => {
+    const oneAction = { ...model, actionWidth, readOnly: false, showHistory: false,
+        permissions: { add: false, edit: true, copy: false, delete: false } };
+    const apiRef = { current: null };
+    render(<Grid model={oneAction} apiRef={apiRef} />, { wrapper: TestTheme });
+    await ready();
+    const actions = () => apiRef.current.getAllColumns().find(({ field }) => field === 'actions');
+    await waitFor(() => expect(actions()).toBeTruthy());
+    expect(actions().width).toBe(width);
+    expect(actions().minWidth).toBe(120);
+});
+
+// The filler column takes up the width the columns leave over. Behind the action column it pushed
+// the actions in from the grid's right edge, so they sat beside the last data column.
+it('places the filler before the right-pinned action column', async () => {
+    const withActions = { ...model, readOnly: false, permissions: { add: false, edit: true, delete: false } };
+    mocks.getList.mockResolvedValue({ records: [{ id: 1, name: 'One', statusId: 1 }], recordCount: 1, lookups: { Status: [] } });
+    render(<Grid model={withActions} />, { wrapper: TestTheme });
+    await ready();
+    const cellOrder = row => [...row.cells].map(cell => cell.hasAttribute('data-grid-filler') ? 'filler' : cell.dataset.field);
+    await waitFor(() => expect(document.querySelector('tbody tr[data-grid-row]')).toBeTruthy());
+    for (const row of [document.querySelector('thead tr:last-of-type'), document.querySelector('tbody tr[data-grid-row]')]) {
+        const order = cellOrder(row);
+        expect(order.indexOf('filler')).toBeLessThan(order.indexOf('actions'));
+        expect(order.at(-1)).toBe('actions');
+    }
+});
+
+// Pinning the actions left used to be discarded: the grid forced the column back to the right.
+it('keeps the action column on the left when a saved layout pins it there', async () => {
+    const withActions = { ...model, readOnly: false, permissions: { add: false, edit: true, delete: false } };
+    sessionStorage.setItem('grid-list-state:saved', JSON.stringify({
+        currentPreference: null,
+        gridState: {
+            columns: { orderedFields: ['name', 'statusId', 'id'], columnVisibilityModel: {}, dimensions: {} },
+            pinnedColumns: { left: ['actions'], right: [] }
+        },
+        rowSelectionModel: { type: 'include', ids: [] }
+    }));
+    window.history.replaceState({}, '', '/items?ls=saved');
+    const apiRef = { current: null };
+    render(<Grid model={withActions} apiRef={apiRef} preserveListState />, { wrapper: TestTheme });
+    await ready();
+    await waitFor(() => expect(apiRef.current.exportState().pinnedColumns.left).toContain('actions'));
+    expect(apiRef.current.exportState().pinnedColumns.right).not.toContain('actions');
+    const header = document.querySelector('thead tr:last-of-type');
+    expect([...header.cells].map(cell => cell.dataset.field)[0]).toBe('actions');
+});
+
+it('offers a real side change instead of unpinning a permanently pinned action', async () => {
+    const withActions = { ...model, readOnly: false, permissions: { add: false, edit: true, delete: false } };
+    render(<Grid model={withActions} />, { wrapper: TestTheme });
+    await ready();
+    fireEvent.click(screen.getByText('Actions').closest('th').querySelector('.df-grid-column-menu-btn'));
+    const pin = await screen.findByText('Pin to left');
+    expect(screen.queryByText('Unpin')).toBeNull();
+    fireEvent.click(pin);
+    await waitFor(() => expect(document.querySelector('thead th').dataset.field).toBe('actions'));
+});

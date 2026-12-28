@@ -41,18 +41,24 @@ function moveFocus(event) {
         while (next && !next.hasAttribute('data-grid-row')) next = next[step];
         return next;
     };
+    const adjacentCell = step => {
+        const next = cell?.[step];
+        return next?.hasAttribute('data-grid-filler') ? next[step] : next;
+    };
     const sameColumn = target => cell && target
         ? [...target.cells].find(item => item.dataset.field === cell.dataset.field) ?? target : target;
     const next = {
         ArrowDown: () => sameColumn(sibling('nextElementSibling')),
         ArrowUp: () => sameColumn(sibling('previousElementSibling')),
-        ArrowRight: () => cell ? cell.nextElementSibling : row.querySelector('td[data-field][tabindex]'),
-        ArrowLeft: () => cell?.previousElementSibling ?? row
+        ArrowRight: () => cell ? adjacentCell('nextElementSibling') : row.querySelector('td[data-field][tabindex]'),
+        ArrowLeft: () => adjacentCell('previousElementSibling') ?? row
     }[event.key]?.();
     if (!next?.hasAttribute('tabindex')) return;
     event.preventDefault();
     next.focus();
 }
+
+const filler = { id: '__grid_filler__' };
 
 function cellPosition(column) {
     const pinned = column.getIsPinned();
@@ -131,7 +137,7 @@ function TableView(props) {
         for (const column of columns) {
             if (layout.columnVisibility[column.field] === false) continue;
             if (column.flex && !layout.columnSizing[column.field]) weight += column.flex;
-            else free -= layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100;
+            else free -= Math.max(layout.columnSizing[column.field] ?? column.width ?? column.minWidth ?? 100, column.minWidth ?? 0);
         }
         return columns.map(column => ({
         id: column.field, meta: column, accessorFn: row => cellValue(column, row, apiRef),
@@ -152,6 +158,12 @@ function TableView(props) {
         });
         return order;
     }, [definitions, layout.columnOrder]);
+    const columnPinning = useMemo(() => {
+        const action = columns.find(column => column.alwaysPinned);
+        const { left = [], right = [] } = layout.columnPinning;
+        if (!action || left.includes(action.field) || right.includes(action.field)) return layout.columnPinning;
+        return { left, right: [...right, action.field] };
+    }, [columns, layout.columnPinning]);
     const change = (key, event) => updater => {
         setLayout(previous => ({ ...previous, [key]: functionalUpdate(updater, previous[key]) }));
         notify(event);
@@ -175,7 +187,7 @@ function TableView(props) {
         getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(),
         manualSorting: sortingMode === 'server', manualPagination: server || !pagination, autoResetPageIndex: false,
         rowCount: server ? rowCount : data.length, sortDescFirst: false,
-        state: { ...layout, columnOrder, pagination: paging, sorting },
+        state: { ...layout, columnPinning, columnOrder, pagination: paging, sorting },
         onSortingChange: updater => {
             const next = functionalUpdate(updater, table.getState().sorting);
             onSortModelChange(next.map(item => ({ field: item.id, sort: item.desc ? 'desc' : 'asc' })));
@@ -189,7 +201,12 @@ function TableView(props) {
     // Widths commit on release, so without this the handle sits still through the whole drag and the
     // column jumps at the end. The guide tracks the pointer instead, and nothing else has to re-lay out.
     const sizingInfo = table.getState().columnSizingInfo;
-    const visible = [...table.getLeftVisibleLeafColumns(), ...table.getCenterVisibleLeafColumns(), ...table.getRightVisibleLeafColumns()];
+    // Give spare width to a single spacer before the right pins in every row.
+    const columnsToRender = [...table.getLeftVisibleLeafColumns(), ...table.getCenterVisibleLeafColumns(),
+        filler, ...table.getRightVisibleLeafColumns()];
+    const visibleCount = columnsToRender.length - 1;
+    const cells = (Tag, render) => columnsToRender.map(column => column === filler
+        ? <Tag key={filler.id} data-grid-filler="" /> : render(column));
     const sorted = table.getPrePaginationRowModel().rows;
     const functions = props.aggregationFunctions;
     const roots = useMemo(() => groupRows(sorted, { fields, serverField: serverGroupField, treePath, columns, model, functions }),
@@ -220,7 +237,7 @@ function TableView(props) {
     const { api, notify } = useTableApi(table, props, setLayout, view);
     const rightDetail = detailToggle && initialState?.pinnedColumns?.right?.includes('__detail_panel_toggle__');
     const leftDetail = detailToggle && !rightDetail;
-    const count = Math.max(1, visible.length + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
+    const count = Math.max(1, visibleCount + Number(checkboxSelection) + Number(grouped) + Number(detailToggle) + 1);
     // oxlint-disable-next-line react/incompatible-library
     const virtualized = records.length > 40 && !props.disableVirtualization && !props.getRowHeight;
     const virtual = useVirtualizer({
@@ -265,7 +282,7 @@ function TableView(props) {
     const headers = table.getFlatHeaders();
     const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view}
         panel={filterPanel} setPanel={setFilterPanel} />;
-    const summaryCells = values => visible.map(column => {
+    const summaryCells = values => cells('td', column => {
         const def = column.columnDef.meta;
         const value = values?.[column.id];
         const formatted = value != null && def.valueFormatter ? def.valueFormatter(value, values, def, apiRef) : value;
@@ -293,7 +310,7 @@ function TableView(props) {
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' }}>
         {loading && <Progress value={100} animated size={3} radius={0} aria-label={label('Loading')}
             style={{ position: 'absolute', insetInline: 0, top: 0, zIndex: 31 }} />}
-        <div data-grid-scroll="" ref={scroll} data-empty={!loading && (!visible.length || !records.length) || undefined}
+        <div data-grid-scroll="" ref={scroll} data-empty={!loading && (!visibleCount || !records.length) || undefined}
             style={{ overflow: 'auto', minHeight: 0, flex: '1 1 auto' }} aria-busy={loading}>
             <table aria-label={props['aria-label'] ?? toolbar.model.title} style={{ width: table.getTotalSize() + extraWidth,
                 minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: 0 }}>
@@ -302,9 +319,8 @@ function TableView(props) {
                     {grouped && <col style={{ width: groupWidth }} />}
                     {leftDetail && <col style={{ width: 48 }} />}
                     {checkboxSelection && <col style={{ width: 44 }} />}
-                    {visible.map(column => <col key={column.id} style={{ width: column.getSize() }} />)}
+                    {cells('col', column => <col key={column.id} style={{ width: column.getSize() }} />)}
                     {rightDetail && <col style={{ width: 48 }} />}
-                    <col data-grid-filler="" />
                 </colgroup>
                 {/* The header carries the body's own background: tinting it made the titles read as a
                     bar sitting on the grid rather than its first row. A rule under it does the dividing.
@@ -317,12 +333,11 @@ function TableView(props) {
                     }}
                     style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     ...(headerHeight ? { '--df-grid-header-title-h': headerHeight + 'px' } : null) }}>
-                    {columnBands(props.columnGroupingModel, visible).map(bands => <tr key={bands.map(band => band.node?.groupId).join('|')}>
+                    {columnBands(props.columnGroupingModel, columnsToRender).map((bands, level) => <tr key={level}>
                         {grouped && <th />}{leftDetail && <th />}{checkboxSelection && <th />}
                         {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
                             style={cellStyle}>{node?.headerName ?? node?.groupId}</th>)}
                         {rightDetail && <th />}
-                        <th data-grid-filler="" />
                     </tr>)}
                     <tr style={{ background: 'inherit' }}>
                         {grouped && <th style={{ width: groupWidth }}>{groupHeader}</th>}
@@ -333,7 +348,7 @@ function TableView(props) {
                         {checkboxSelection && <th style={{ ...cellStyle, width: 44 }}><input type="checkbox" aria-label={label('Select All')}
                             checked={selectAllRows.some(selectable) && selectAllRows.every(record => !selectable(record) || rowSelectionModel.ids.has(getRowId(record.original)))}
                             onChange={e => select(selectAllRows, e.target.checked)} /></th>}
-                        {visible.map(column => {
+                        {cells('th', column => {
                             const def = column.columnDef.meta;
                             const sorted = column.getIsSorted();
                             const resize = headers.find(header => header.id === column.id)?.getResizeHandler();
@@ -362,7 +377,8 @@ function TableView(props) {
                                         enabled: !props.disableRowGrouping && def.groupable,
                                         active: fields.includes(column.id),
                                         toggle: () => props.onRowGroupingModelChange(fields.includes(column.id)
-                                            ? fields.filter(field => field !== column.id) : [...fields, column.id])
+                                            ? fields.filter(field => field !== column.id)
+                                            : serverGroupField ? [column.id] : [...fields, column.id])
                                     }}
                                     onFilterModelChange={onFilterModelChange} />}
                                 </div>
@@ -389,23 +405,21 @@ function TableView(props) {
                             </th>;
                         })}
                         {rightDetail && <th data-field="__detail_panel_toggle__" style={{ width: 48 }} />}
-                        <th data-grid-filler="" />
                     </tr>
                 </thead>
                 <tbody>
                     {/* First load: placeholder rows under the real header, so the grid keeps its
                         shape and column widths instead of collapsing to an empty box. */}
-                    {loading && !records.length && visible.length > 0 &&
+                    {loading && !records.length && visibleCount > 0 &&
                         Array.from({ length: Math.max(3, Math.min(pageSize || 8, 8)) }, (_, row) =>
                         <tr key={'df-skeleton-' + row} aria-hidden="true" style={{ height: rowHeight }}>
                             {grouped && <td style={cellStyle}><span className="df-grid-skeleton" /></td>}
                             {leftDetail && <td style={cellStyle} />}
                             {checkboxSelection && <td style={cellStyle} />}
-                            {visible.map(column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
+                            {cells('td', column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
                                 <span className="df-grid-skeleton" />
                             </td>)}
                             {rightDetail && <td style={cellStyle} />}
-                            <td data-grid-filler="" />
                         </tr>)}
                     {spacer(before)}
                     {rendered.map((record, offset) => {
@@ -421,7 +435,6 @@ function TableView(props) {
                             {leftDetail && <td />}{checkboxSelection && <td />}
                             {summaryCells(record.summary)}
                             {rightDetail && <td />}
-                            <td data-grid-filler="" />
                         </tr>;
                         }
                         const params = paramsFor(record);
@@ -446,10 +459,9 @@ function TableView(props) {
                             </td>}{leftDetail && panelButton(params)}
                             {checkboxSelection && <td style={cellStyle}><input type="checkbox" aria-label={String(params.id)}
                                 disabled={!selectable(record)} checked={selected} onChange={e => select([record], e.target.checked)} /></td>}
-                            {visible.map(column => <DataCell key={column.id} record={record} column={column}
+                            {cells('td', column => <DataCell key={column.id} record={record} column={column}
                                 props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
                             {rightDetail && panelButton(params)}
-                            <td data-grid-filler="" />
                         </tr>
                         {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr data-grid-detail-row=""><td colSpan={count}><div data-grid-detail="">
                             {props.getDetailPanelContent(params)}
@@ -463,10 +475,10 @@ function TableView(props) {
                 {totals && <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     fontWeight: 600, color: 'var(--mantine-primary-color-filled)' }}>
                     <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td />}
-                        {summaryCells(totals)}{rightDetail && <td />}<td data-grid-filler="" /></tr>
+                        {summaryCells(totals)}{rightDetail && <td />}</tr>
                 </tfoot>}
             </table>
-            {loading ? null : !visible.length ? <div role="status" className="df-grid-empty">{localeText.noColumnsOverlayLabel}</div>
+            {loading ? null : !visibleCount ? <div role="status" className="df-grid-empty">{localeText.noColumnsOverlayLabel}</div>
                 : !records.length && <div role="status" className="df-grid-empty">{localeText.noRowsLabel ?? label('No rows')}</div>}
         </div>
         </div>

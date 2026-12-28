@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { MantineProvider } from '@mantine/core';
-import { DatePicker } from '../forms';
+import { DatePicker, DateTimePicker } from '../forms';
 
 afterEach(cleanup);
 const mount = props => render(<MantineProvider><DatePicker aria-label="Start" name="start" format="DD-MM-YYYY" {...props} /></MantineProvider>);
@@ -43,3 +43,20 @@ it('offers the clear button unless the field is required, including through slot
     expect(clear()).toBeNull();
 });
 
+// The clock in the dropdown has to offer every part the box displays. Without seconds a filter on an
+// exact moment can only ask for :00, which matches no row whose seconds differ.
+const openClock = async format => {
+    render(<MantineProvider><DateTimePicker aria-label="At" name="at" format={format}
+        value="2026-01-05 14:30:37" onChange={vi.fn()} /></MantineProvider>);
+    fireEvent.click(screen.getByLabelText('At'));
+    await waitFor(() => expect(document.querySelectorAll('.mantine-TimePicker-field').length).toBeGreaterThan(0));
+    return [...document.querySelectorAll('.mantine-TimePicker-field')].map(field => field.value);
+};
+
+it('picks seconds and the day period the display format promises', async () => {
+    expect(await openClock('DD-MM-YYYY hh:mm:ss A')).toEqual(['02', '30', '37', 'PM']);
+});
+
+it('keeps the clock at hours and minutes in 24h when the format shows neither', async () => {
+    expect(await openClock('DD-MM-YYYY HH:mm')).toEqual(['14', '30']);
+});

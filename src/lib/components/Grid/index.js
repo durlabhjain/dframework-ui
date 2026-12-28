@@ -70,7 +70,9 @@ const constants = {
     actions: 'actions',
     function: 'function',
     pageSizeOptions: [5, 10, 20, 50, 100],
-    defaultActionWidth: 50
+    defaultActionWidth: 50,
+    // Room for the "Actions" title and its menu button in every supported language.
+    minActionWidth: 120
 };
 // Operators that do not require a value
 const NO_VALUE_OPERATORS = ['isEmpty', 'isNotEmpty'];
@@ -899,8 +901,10 @@ const GridBase = memo(({
             finalColumns.push({
                 field: 'actions',
                 type: 'actions',
-                width: (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length,
+                width: Math.max(constants.minActionWidth, (model.actionWidth ?? constants.defaultActionWidth) * gridActionConfig.length),
+                minWidth: constants.minActionWidth,
                 hidable: false,
+                alwaysPinned: true,
                 // The column is sized to its icons, so they sit centred under the title rather than
                 // ragged against the left edge of whatever width the column ends up with.
                 align: 'center',
@@ -1799,7 +1803,7 @@ const GridBase = memo(({
                     hideFooterSelectedRowCount={rowsSelected}
                     apiRef={apiRef}
                     disableAggregation={gridProps?.disableAggregation ?? model?.disableAggregation ?? true}
-                    disableRowGrouping={!clientRowGroupingEnabled}
+                    disableRowGrouping={disableRowGrouping}
                     disableRowSelectionOnClick={disableRowSelectionOnClick}
                     filterDebounceMs={debounceTimeOut}
                     initialState={initialState}
@@ -1816,12 +1820,8 @@ const GridBase = memo(({
                     showToolbar={showToolbar}
                     columnHeaderHeight={columnHeaderHeight}
                     hideFooter={!showFooter}
-                    {...(isServerGrouping ? {
-                        groupingColDef
-                    } : {
-                        rowGroupingModel: activeGroupingFields,
-                        onRowGroupingModelChange: setGroupingModel
-                    })}
+                    onRowGroupingModelChange={setGroupingModel}
+                    {...(isServerGrouping ? { groupingColDef } : { rowGroupingModel: activeGroupingFields })}
                     getRowClassName={getRowClassNameWithChildSelection}
                     columnGroupingModel={columnGroupingModel}
                 />
