@@ -8,6 +8,9 @@ const actionColors = { primary: 'var(--mantine-primary-color-filled)', error: 'v
     success: 'var(--mantine-color-green-filled)', warning: 'var(--mantine-color-yellow-filled)',
     info: 'var(--mantine-color-blue-filled)', inherit: 'inherit' };
 const keepFocus = event => event.preventDefault();
+// Numbers read against their last digit, so a number column right-aligns unless it says otherwise.
+// GridBase sets this on its own column types; a bare grid is handed the columns as they are written.
+export const columnAlign = definition => definition.align ?? (definition.type === 'number' ? 'right' : undefined);
 
 // Save a picked date in the shape the row already uses: a Date, a date-only text, or a time with or without a zone.
 function dateValue(next, previous, type) {
@@ -162,7 +165,7 @@ export function DataCell({ column, record, props, style, api }) {
     const className = typeof definition.cellClassName === 'function' ? definition.cellClassName(params) : definition.cellClassName;
     // Action icons are not text: an action column is sized per icon, so the text truncation the other
     // cells use would spend its width on an ellipsis and clip the icon it belongs to.
-    const cellStyle = { ...style, textAlign: definition.align ?? style.textAlign,
+    const cellStyle = { ...style, textAlign: columnAlign(definition) ?? style.textAlign,
         ...(actions ? { textOverflow: 'clip', paddingInline: 'calc(var(--mantine-spacing-xs) * .5)' } : null) };
     return <td tabIndex={-1} data-editable={editable || undefined} className={className} style={cellStyle} data-field={field}
         onKeyDown={event => {

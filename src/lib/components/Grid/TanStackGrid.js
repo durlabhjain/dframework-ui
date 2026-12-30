@@ -7,7 +7,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { aggregateValues, columnBands, expandRows, groupRows, isGroupExpanded } from './tableGroups';
 import { resolveFilterOperators as operatorsFor } from './filterOperators';
 import { ColumnControls, ColumnMenu, HeaderFilter } from './TableControls';
-import { DataCell } from './TableCell';
+import { DataCell, columnAlign } from './TableCell';
 import useTableApi from './useTableApi';
 import { cellValue, compareNumbers, compareValues, displayValue, filterRows, layoutFrom } from './tableLayout';
 
@@ -16,7 +16,7 @@ const cellStyle = { padding: 'var(--df-grid-cell-pad-y) var(--mantine-spacing-sm
     textOverflow: 'ellipsis', overflow: 'hidden', borderBottom: '1px solid var(--mantine-color-default-border, #ddd)' };
 const buttonStyle = { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' };
 // A header follows its own headerAlign, else the alignment its cells use.
-const headerJustify = definition => ({ center: 'center', right: 'end' })[definition.headerAlign ?? definition.align] ?? 'start';
+const headerJustify = definition => ({ center: 'center', right: 'end' })[definition.headerAlign ?? columnAlign(definition)] ?? 'start';
 // columnHeaderHeight is the comfortable-density height; this grid is always compact.
 const compactFactor = 0.7;
 const noRows = [];
@@ -287,7 +287,7 @@ function TableView(props) {
         const value = values?.[column.id];
         const formatted = value != null && def.valueFormatter ? def.valueFormatter(value, values, def, apiRef) : value;
         return <td key={column.id} data-field={column.id}
-            style={{ ...cellPosition(column), textAlign: def.align ?? cellStyle.textAlign }}>{formatted == null ? '' : String(formatted)}</td>;
+            style={{ ...cellPosition(column), textAlign: columnAlign(def) ?? cellStyle.textAlign }}>{formatted == null ? '' : String(formatted)}</td>;
     });
     const panelButton = params => {
         const expanded = props.detailPanelExpandedRowIds.has(params.id);
@@ -356,15 +356,19 @@ function TableView(props) {
                             const filtered = headerFilters && def.filterable !== false && def.type !== 'actions';
                             return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top', height: 1,
                                 ...(filtered ? { paddingBottom: 0 } : null) }}
-                                data-field={column.id} data-align={def.headerAlign ?? def.align}
+                                data-field={column.id} data-align={def.headerAlign ?? columnAlign(def)}
                                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
                                 {/* A column, so the filter sits below the title instead of being clipped beside it. */}
                                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                                     gap: 4, minWidth: 0, height: '100%' }}>
                                 <div className="df-grid-header-title" style={{ display: 'flex', alignItems: 'center', minHeight: headerHeight,
                                     minWidth: 0, justifyContent: headerJustify(def) }}>
+                                {/* The title takes the row's free space, so the menu sits at the column's
+                                    far edge and the whole width stays clickable for sorting. */}
                                 <button data-grid-title="" type="button" disabled={!column.getCanSort()} title={title}
-                                    style={{ ...buttonStyle, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}
+                                    style={{ ...buttonStyle, flex: '1 1 auto', minWidth: 0, maxWidth: '100%',
+                                        overflow: 'hidden', textOverflow: 'ellipsis',
+                                        textAlign: { center: 'center', end: 'right' }[headerJustify(def)] ?? 'start' }}
                                     onClick={column.getToggleSortingHandler()}>{def.renderHeader?.({ field: column.id, colDef: def, api }) ?? title}{sorted === 'asc' ? ' ↑' : sorted ? ' ↓' : ''}</button>
                                 {/* The column's own settings, on the column. Without a header filter row the
                                     operator it picks has no box to take a value, so openFilterPanel hands
