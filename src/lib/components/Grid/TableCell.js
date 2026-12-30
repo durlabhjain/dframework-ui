@@ -134,10 +134,10 @@ export function DataCell({ column, record, props, style, api }) {
     const options = valueFormatter || !definition.valueOptions ? [] : columnOptions(definition, { row: record.original });
     const option = options.length && value != null
         ? options.find(item => String(optionKey(item)) === String(value)) : undefined;
-    // A lookup column holds ids, not text. Where the id names no option - a diagnosis never set,
-    // which arrives as 0 - the cell showed that number; it means "nothing chosen", so it reads blank.
+    // A lookup column holds ids, not text, so an id that names no option reads blank - including
+    // when the whole list is empty, where the cell used to show the bare id (0 for "nothing chosen").
     const formattedValue = valueFormatter ? valueFormatter(value, record.original, definition, apiRef)
-        : option !== undefined ? optionLabel(option) : options.length ? '' : value;
+        : option !== undefined ? optionLabel(option) : definition.valueOptions ? '' : value;
     const params = { id: props.getRowId(record.original), field, value, formattedValue, row: record.original,
         colDef: definition, api, rowNode: { type: 'leaf' }, tabIndex: 0, hasFocus: false };
     const details = { api };

@@ -319,7 +319,13 @@ export function HeaderFilter({ column, model, change, delay, toolbar, locale, in
         const timer = setTimeout(onDelay, delay);
         return () => clearTimeout(timer);
     }, [pending, delay]);
-    if (!operator || operator.requiresFilterValue === false) return null;
+    if (!operator) return null;
+    // The panel names the operator itself; the header row has only this slot, and left empty by a
+    // value-less operator the cell lost its filter band and the rule under the names ran through them.
+    if (operator.requiresFilterValue === false) return index == null
+        ? <input type="text" readOnly aria-label={headerName ?? field} value={headerOperatorLabel(operator, locale)}
+            title={headerOperatorLabel(operator, locale)} />
+        : null;
     const shown = pending ? pending.value : value;
     const Input = operator.InputComponent;
     // Named like every other box: a custom input still says which operator it is applying until

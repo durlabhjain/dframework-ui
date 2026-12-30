@@ -49,8 +49,10 @@ const SelectField = React.memo(({ column, field, form, lookups, dependsOn = [], 
         if (typeof column.onChange === 'function') column.onChange({ form, value: selected, options, t: tTranslate, tOpts });
     };
 
+    // Typing filters the list, as the remote lookup and the grid's own pickers already allow: a
+    // field naming every brand or country is unusable when the only way in is scrolling.
     return <Control name={field} aria-label={column.accessibleLabel} placeholder={placeHolder} readOnly={isReadOnly}
-        data={data} disabled={column.disabled || fieldConfigs.disabled}
+        searchable={!isReadOnly} data={data} disabled={column.disabled || fieldConfigs.disabled}
         value={column.multiSelect ? inputValue.map(String) : inputValue == null ? null : String(inputValue)}
         onChange={handleChange} onBlur={() => form.setFieldTouched(field)}
         comboboxProps={{ zIndex: layers.popover }} clearable={!isReadOnly} {...(column.multiSelect ? {} : { allowDeselect: false })}

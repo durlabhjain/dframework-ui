@@ -261,6 +261,28 @@ it('names the active operator on the header filter box', () => {
     expect(container.querySelector('th[data-field="product"] input').placeholder).toBe('Equals');
 });
 
+it('leaves a lookup cell blank when its option list is empty, rather than showing the bare id', () => {
+    // A client with no states of its own gets an empty list, and every row carries 0 for "none":
+    // the cell used to print that 0. The id names nothing a reader knows, so the cell reads blank.
+    const empty = [{ field: 'product', headerName: 'Product', width: 180 },
+        { field: 'status', headerName: 'Status', type: 'singleSelect', valueOptions: [], width: 120 }];
+    const { container } = render(<StandaloneGrid rows={[{ id: 0, product: 'Apple', status: 0 }]} columns={empty} />);
+    expect(container.querySelector('tbody td[data-field="status"]').textContent).toBe('');
+});
+
+it('keeps the filter slot of an operator that takes no value, so the header keeps its shape', () => {
+    // "Is empty" needs no box, but the header reserves one control's height under every name and
+    // rules its line off there: an empty slot collapsed the cell. The slot names the operator instead.
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} headerFilters
+        filterModel={{ items: [{ field: 'product', operator: 'isNotEmpty', value: null }] }}
+        onFilterModelChange={() => { }} />);
+    const box = container.querySelector('th[data-field="product"] input');
+    expect(box).toBeTruthy();
+    expect(box.readOnly).toBe(true);
+    // Named like the other boxes: the operator's own locale text, bare value here as the neighbours are.
+    expect(box.value).toBe('IsNotEmpty');
+});
+
 it('keeps filters, inline saves and page jumps inside a child grid', async () => {
     const submit = vi.fn(event => event.preventDefault());
     const save = vi.fn(async next => next);
