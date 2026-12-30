@@ -1681,7 +1681,14 @@ function HeaderFilter({ column, model, change, delay, toolbar, locale, index }) 
 		const timer = setTimeout(onDelay, delay);
 		return () => clearTimeout(timer);
 	}, [pending, delay]);
-	if (!operator || operator.requiresFilterValue === false) return null;
+	if (!operator) return null;
+	if (operator.requiresFilterValue === false) return index == null ? /* @__PURE__ */ jsx("input", {
+		type: "text",
+		readOnly: true,
+		"aria-label": headerName ?? field,
+		value: headerOperatorLabel(operator, locale),
+		title: headerOperatorLabel(operator, locale)
+	}) : null;
 	const shown = pending ? pending.value : value;
 	const Input = operator.InputComponent;
 	if (Input) return /* @__PURE__ */ jsx(Input, {
@@ -2108,7 +2115,7 @@ function DataCell({ column, record, props, style, api }) {
 	const value = record.getValue(field);
 	const options = valueFormatter || !definition.valueOptions ? [] : columnOptions(definition, { row: record.original });
 	const option = options.length && value != null ? options.find((item) => String(optionKey(item)) === String(value)) : void 0;
-	const formattedValue = valueFormatter ? valueFormatter(value, record.original, definition, apiRef) : option !== void 0 ? optionLabel(option) : options.length ? "" : value;
+	const formattedValue = valueFormatter ? valueFormatter(value, record.original, definition, apiRef) : option !== void 0 ? optionLabel(option) : definition.valueOptions ? "" : value;
 	const params = {
 		id: props.getRowId(record.original),
 		field,
@@ -3411,4 +3418,4 @@ function StandaloneGrid(props) {
 }
 
 export { frameworkTheme as C, designColors as S, displayValue as _, buildCsv as a, ThemeBoundary as b, downloadText as c, currentSearchParams as d, generateId as f, cellValue as g, writeListState as h, areEqual as i, getDefaultOperator as l, stripListStateFromUrl as m, TanStackGrid as n, clampSplitHeight as o, readListState as p, ClearableNumber as r, convertDefaultSort as s, StandaloneGrid as t, clearListState as u, resolveFilterOperators as v, FrameworkProvider as x, withMultiValueTagInput as y };
-//# sourceMappingURL=TanStackGrid-CVssHK2n.js.map
+//# sourceMappingURL=TanStackGrid-B1vqeCp7.js.map
