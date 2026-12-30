@@ -40,3 +40,16 @@ it('keeps saved labels outside the remote page and returns the original typed id
     fireEvent.click(await screen.findByText('Zero'));
     expect(change).toHaveBeenCalledWith(0);
 });
+
+it('lets the user type into a select field to filter it, but not into a read-only one', () => {
+    // A Mantine Select that is not searchable renders its box read-only: there is no way to type,
+    // only to scroll, which is what made a field naming every brand or country unusable.
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const set = vi.fn();
+    render(field(1, options, set));
+    expect(screen.getByRole('combobox').readOnly).toBe(false);
+    cleanup();
+    // A field nobody can change is not a list to search either.
+    render(field(1, options, set, { readOnly: true }));
+    expect(screen.getByRole('combobox').readOnly).toBe(true);
+});
