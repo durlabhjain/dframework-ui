@@ -62,8 +62,20 @@ it('collapses the export menu on Escape and when focus leaves it', async () => {
     menu.open = true;
     fireEvent.keyDown(menu, { key: 'Escape' });
     expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(menu.querySelector('summary'));
     menu.open = true;
-    fireEvent.blur(menu, { relatedTarget: document.body });
+    fireEvent.blur(menu, { relatedTarget: document.querySelector('.df-grid-column-menu-btn') });
+    expect(menu.open).toBe(false);
+});
+
+it('stays open when focus goes nowhere, and closes on a press outside', async () => {
+    // Safari does not focus a clicked button: the summary blurs to nothing before the click lands.
+    const menu = await mountGrid();
+    menu.open = true;
+    fireEvent.pointerDown(menu.querySelector('.df-grid-export'));
+    fireEvent.blur(menu.querySelector('summary'), { relatedTarget: null });
+    expect(menu.open).toBe(true);
+    fireEvent.pointerDown(document.body);
     expect(menu.open).toBe(false);
 });
 

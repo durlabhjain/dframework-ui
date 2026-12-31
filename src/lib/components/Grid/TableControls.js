@@ -209,24 +209,39 @@ export function ColumnControls({ table, toolbar, view, props, panel, setPanel })
             exportFormats={toolbar.localExport ? localFormats(model.exportFormats) : model.exportFormats ?? {}}
             customExportOptions={toolbar.localExport ? toolbar.customExportOptions?.filter(item => item.handleExport) : toolbar.customExportOptions}
             tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
-            renderMenu={items => <details className="df-grid-export-menu" onClick={closeExportOnChoice}
-                onKeyDown={event => { if (event.key === 'Escape') event.currentTarget.open = false; }}
-                onBlur={event => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-                }}>
-                <summary className="df-grid-export-toggle">
-                    <IconDownload size={16} aria-hidden="true" />{props.localeText.toolbarExport}
-                </summary>
-                <ul className="df-grid-export-list">{items}</ul>
-            </details>} />}
+            renderMenu={items => <ExportMenu caption={props.localeText.toolbarExport}>{items}</ExportMenu>} />}
     </>;
 }
 
 // A <details> menu has no dismissal of its own: without this the list of formats stayed open over
 // the grid after a format was chosen, and stayed open when the reader clicked away from it.
-const closeExportOnChoice = event => {
-    if (event.target.closest('.df-grid-export')) event.currentTarget.open = false;
-};
+function ExportMenu({ caption, children }) {
+    const menu = useRef(null);
+    useEffect(() => {
+        const closeOutside = event => {
+            if (menu.current && !menu.current.contains(event.target)) menu.current.open = false;
+        };
+        document.addEventListener('pointerdown', closeOutside, true);
+        return () => document.removeEventListener('pointerdown', closeOutside, true);
+    }, []);
+    return <details ref={menu} className="df-grid-export-menu"
+        onClick={event => { if (event.target.closest('.df-grid-export')) event.currentTarget.open = false; }}
+        onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return;
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary').focus();
+        }}
+        onBlur={event => {
+            // Safari gives a clicked button no focus, so the blur names no next element. Closing on
+            // that would hide the format before its click lands; a press outside is handled above.
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        }}>
+        <summary className="df-grid-export-toggle">
+            <IconDownload size={16} aria-hidden="true" />{caption}
+        </summary>
+        <ul className="df-grid-export-list">{children}</ul>
+    </details>;
+}
 
 export function FilterPanel({ columns, toolbar, filters, locale, change, focus }) {
     const label = key => toolbar.tTranslate(key, toolbar.tOpts);
