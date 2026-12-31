@@ -60,6 +60,8 @@ function moveFocus(event) {
 
 const filler = { id: '__grid_filler__' };
 const checkboxWidth = 44;
+// Above the icons Mantine draws inside a header filter (1), which scroll under the cells that stay put.
+const stickyLayer = 2;
 
 function cellPosition(column, leftOffset) {
     const pinned = column.getIsPinned();
@@ -70,7 +72,7 @@ function cellPosition(column, leftOffset) {
     return { ...cellStyle, width: column.getSize(), position: pinned ? 'sticky' : 'relative',
         left: pinned === 'left' ? leftOffset + column.getStart('left') : undefined,
         right: pinned === 'right' ? column.getAfter('right') : undefined,
-        zIndex: pinned ? 1 : undefined, ...(pinned ? { backgroundColor: 'inherit' } : null) };
+        zIndex: pinned ? stickyLayer : undefined, ...(pinned ? { backgroundColor: 'inherit' } : null) };
 }
 
 function TableView(props) {
@@ -283,7 +285,7 @@ function TableView(props) {
     const checkboxPinned = checkboxSelection && table.getLeftVisibleLeafColumns().length > 0;
     const leftOffset = checkboxPinned ? checkboxWidth : 0;
     const checkboxStyle = checkboxPinned
-        ? { ...cellStyle, position: 'sticky', left: 0, zIndex: 1, backgroundColor: 'inherit' } : cellStyle;
+        ? { ...cellStyle, position: 'sticky', left: 0, zIndex: stickyLayer, backgroundColor: 'inherit' } : cellStyle;
     const spacer = height => height > 0 && <tr aria-hidden="true"><td colSpan={count} style={{ height, padding: 0 }} /></tr>;
     const headers = table.getFlatHeaders();
     const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view}

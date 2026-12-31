@@ -382,6 +382,8 @@ it('keeps the check boxes beside columns pinned left, in the header, filter, bod
         expect(cell.style.position).toBe('sticky');
         expect(cell.style.left).toBe('0px');
         expect(cell.style.backgroundColor).toBe('inherit');
+        // Mantine's icons inside a header filter sit at 1 and must scroll under it.
+        expect(Number(cell.style.zIndex)).toBeGreaterThan(1);
     }
     for (const section of ['thead', 'tbody', 'tfoot']) {
         expect(container.querySelector(`${section} [data-field="product"]`).style.left).toBe('44px');
