@@ -51,9 +51,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function mount(modelOverrides = {}, options) {
+async function mount(modelOverrides = {}, options, gridProps) {
     const apiRef = { current: null };
-    const grid = <Grid model={{ ...model, ...modelOverrides }} apiRef={apiRef} />;
+    const grid = <Grid model={{ ...model, ...modelOverrides }} apiRef={apiRef} {...gridProps} />;
     const view = render(options ? <MantineProvider><GridSubscriptionProvider {...options}>{grid}</GridSubscriptionProvider></MantineProvider> : grid);
     await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
     return { ...view, apiRef };
@@ -111,17 +111,19 @@ describe('a column with a multiplier', () => {
 
     it('captures the final XLSX parameters without submitting a download', async () => {
         const request = vi.fn(async () => ({ dates: [] }));
+        const rule = { mode: 'last', unit: 'day', count: 7, offset: 0 };
         const { findByText } = await mount({ createRequestPayload(context) {
             context.params = { cols: Object.values(context.columns), selectedClients: [11], sort: 'Id', __RequestVerificationToken: 'fixture' };
             delete context.columns;
-        } }, { enabled: true, request });
+        } }, { enabled: true, request }, { subscriptionPeriod: { field: 'CreatedOn', rule } });
         await act(async () => { fireEvent.click(await findByText('action.subscribe')); });
         const { getList } = await vi.importActual('../src/lib/components/Grid/crud-helper.js');
         await act(async () => { await getList(mocks.getList.mock.calls.at(-1)[0]); });
         await waitFor(() => expect(request).toHaveBeenCalled());
-        const { parameters, grid, path } = request.mock.calls[0][3];
+        const { parameters, grid, path, period, periodField } = request.mock.calls[0][3];
         expect(grid).toBe(model.api);
         expect(path).toBe('/readings');
+        expect({ period, periodField }).toEqual({ period: rule, periodField: 'CreatedOn' });
         expect(parameters.__RequestVerificationToken).toBeUndefined();
         expect(parameters.selectedClients).toBe('[11]');
         expect(JSON.parse(parameters.cols)[0].multiplier).toBe(MILLIVOLTS_TO_VOLTS);

@@ -1740,7 +1740,7 @@ const GridBase = memo(({
             onSubscribe: subscribe && !groupingModel.length && !hasLocalRows && model.subscribe !== false &&
                 (snapshot => subscribe({ ...snapshot, grid: backendApi, path: pathname || '/', idProperty,
                     title: tTranslate(model.pageTitle || model.title || backendApi, tOpts),
-                    preset: props.subscriptionPreset, presetField: props.subscriptionPresetField })),
+                    period: props.subscriptionPeriod?.rule, periodField: props.subscriptionPeriod?.field })),
             localExport: hasLocalRows,
             preferenceKey,
             apiRef,
@@ -1756,7 +1756,7 @@ const GridBase = memo(({
             headerActions: props.headerActions,
             customExportOptions
         }
-    }), [subscribe, pathname, props.subscriptionPreset, props.subscriptionPresetField, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
+    }), [subscribe, pathname, props.subscriptionPeriod, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({

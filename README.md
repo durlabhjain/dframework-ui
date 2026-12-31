@@ -1439,3 +1439,5 @@ These are exported from the package root.
 Wrap the app in `GridSubscriptionProvider` with `enabled`, `request`, `email`, `zone` and `manageUrl`. The default is off. When enabled, every server-backed grid with Excel export and export permission gets Subscribe. Grouped views and local rows are excluded. Set `subscribe: false` on a model to opt out.
 
 The provider captures the final Excel request and opens the scheduling dialog. Pass the same `request(action, id, settings, snapshot, sendNow)` adapter to `GridSubscriptionList` along with the URL search params, their setter and an `openView(id)` callback. The server validates filters and checks the owner's current permissions on every run.
+
+When the page picks its dates with a preset such as Last 7 Days, pass `subscriptionPeriod={{ field, rule: { mode, unit, count, offset } }}` to the grid. `mode` is `last`, `previous` or `current`; `unit` is `day`, `week`, `month`, `quarter` or `year`. The subscription then starts with that rolling period for the filter on `field`. Without it, dates start as fixed and the user can change them in the dialog.
