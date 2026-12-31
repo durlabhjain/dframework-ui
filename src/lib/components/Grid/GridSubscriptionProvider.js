@@ -1,10 +1,21 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { Alert } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import GridSubscriptionDialog from './GridSubscriptionDialog';
 
 const Subscribe = createContext(null);
 export const useGridSubscription = () => useContext(Subscribe);
+
+const Period = createContext(undefined);
+export const useSubscriptionPeriod = () => useContext(Period);
+
+/** The rolling date rule that subscriptions made from the grids inside start with. */
+export function GridSubscriptionPeriod({ value, children }) {
+    // Pages build the value while rendering. Compared as text, an equal one does not re-render the grids.
+    const text = JSON.stringify(value);
+    const period = useMemo(() => text && JSON.parse(text), [text]);
+    return <Period.Provider value={period}>{children}</Period.Provider>;
+}
 
 export function GridSubscriptionEditor({ item, request, email, zone, saved, close }) {
     const { t } = useTranslation();

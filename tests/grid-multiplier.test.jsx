@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { GridSubscriptionProvider } from '../src/lib/components/Grid/GridSubscriptionProvider';
+import { GridSubscriptionPeriod, GridSubscriptionProvider } from '../src/lib/components/Grid/GridSubscriptionProvider';
 import { MantineProvider } from '@mantine/core';
 import Grid from '../src/lib/components/Grid/index.js';
 import { hasMultiplier, toStoredUnit } from '../src/lib/components/Grid/columnMultiplier.js';
@@ -51,10 +51,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-async function mount(modelOverrides = {}, options, gridProps) {
+async function mount(modelOverrides = {}, options, gridProps, period) {
     const apiRef = { current: null };
     const grid = <Grid model={{ ...model, ...modelOverrides }} apiRef={apiRef} {...gridProps} />;
-    const view = render(options ? <MantineProvider><GridSubscriptionProvider {...options}>{grid}</GridSubscriptionProvider></MantineProvider> : grid);
+    const view = render(options ? <MantineProvider><GridSubscriptionProvider {...options}><GridSubscriptionPeriod value={period}>{grid}</GridSubscriptionPeriod></GridSubscriptionProvider></MantineProvider> : grid);
     await waitFor(() => expect(mocks.getList).toHaveBeenCalled());
     return { ...view, apiRef };
 }
@@ -115,7 +115,7 @@ describe('a column with a multiplier', () => {
         const { findByText } = await mount({ createRequestPayload(context) {
             context.params = { cols: Object.values(context.columns), selectedClients: [11], sort: 'Id', __RequestVerificationToken: 'fixture' };
             delete context.columns;
-        } }, { enabled: true, request }, { subscriptionPeriod: { field: 'CreatedOn', rule } });
+        } }, { enabled: true, request }, undefined, { field: 'CreatedOn', rule });
         await act(async () => { fireEvent.click(await findByText('action.subscribe')); });
         const { getList } = await vi.importActual('../src/lib/components/Grid/crud-helper.js');
         await act(async () => { await getList(mocks.getList.mock.calls.at(-1)[0]); });

@@ -1,7 +1,7 @@
 import { Tooltip } from '@mantine/core';
 import { IconTrash as DeleteIcon, IconCopy as CopyIcon, IconArticle as ArticleIcon, IconPencil as EditIcon,
     IconCheck as CheckIcon, IconX as CloseIcon, IconHistory as HistoryIcon, IconDownload as FileDownloadIcon } from '@tabler/icons-react';
-import { useGridSubscription } from './GridSubscriptionProvider';
+import { useGridSubscription, useSubscriptionPeriod } from './GridSubscriptionProvider';
 import ThemeBoundary from '../ThemeBoundary';
 import TanStackGrid from './TanStackGrid';
 import { resolveFilterOperators, withMultiValueTagInput } from './filterOperators';
@@ -303,6 +303,7 @@ const GridBase = memo(({
     const internalRef = useRef(null);
     const apiRef = propsApiRef ?? internalRef;
     const subscribe = useGridSubscription();
+    const subscriptionPeriod = useSubscriptionPeriod();
     const backendApi = api || model.api;
     const isStaticDataWithoutBackendApi = hasStaticData && !backendApi;
     const { idProperty = "id", showHeaderFilters = true, disableRowSelectionOnClick = true, updatePageTitle = true, isElasticScreen = false, navigateBack = false, selectionApi = {}, debounceTimeOut = 300, showFooter = true, disableRowGrouping = true, localSortAndFilter = false, isServerGrouping = false, groupAggregations, actions: actionsMode = 'grid' } = model;
@@ -1740,7 +1741,7 @@ const GridBase = memo(({
             onSubscribe: subscribe && !groupingModel.length && !hasLocalRows && model.subscribe !== false &&
                 (snapshot => subscribe({ ...snapshot, grid: backendApi, path: pathname || '/', idProperty,
                     title: tTranslate(model.pageTitle || model.title || backendApi, tOpts),
-                    period: props.subscriptionPeriod?.rule, periodField: props.subscriptionPeriod?.field })),
+                    period: subscriptionPeriod?.rule, periodField: subscriptionPeriod?.field })),
             localExport: hasLocalRows,
             preferenceKey,
             apiRef,
@@ -1756,7 +1757,7 @@ const GridBase = memo(({
             headerActions: props.headerActions,
             customExportOptions
         }
-    }), [subscribe, pathname, props.subscriptionPeriod, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
+    }), [subscribe, pathname, subscriptionPeriod, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({
