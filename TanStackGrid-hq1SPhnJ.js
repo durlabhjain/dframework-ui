@@ -181,6 +181,9 @@ function GridStyles() {
 [data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row,
 [data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row:hover {
   background:color-mix(in srgb,var(--mantine-primary-color-filled) 10%,var(--mantine-color-body,#fff)) !important;
+}
+/* On the first cell, not the row: a cell that stays put while scrolling paints over the row's own shadow. */
+[data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row > td:first-child {
   box-shadow:inset 3px 0 0 0 var(--mantine-primary-color-filled);
 }
 
@@ -2505,15 +2508,17 @@ function moveFocus(event) {
 	next.focus();
 }
 const filler = { id: "__grid_filler__" };
-function cellPosition(column) {
+const checkboxWidth = 44;
+const stickyLayer = 2;
+function cellPosition(column, leftOffset) {
 	const pinned = column.getIsPinned();
 	return {
 		...cellStyle,
 		width: column.getSize(),
 		position: pinned ? "sticky" : "relative",
-		left: pinned === "left" ? column.getStart("left") : void 0,
+		left: pinned === "left" ? leftOffset + column.getStart("left") : void 0,
 		right: pinned === "right" ? column.getAfter("right") : void 0,
-		zIndex: pinned ? 1 : void 0,
+		zIndex: pinned ? stickyLayer : void 0,
 		...pinned ? { backgroundColor: "inherit" } : null
 	};
 }
@@ -2587,7 +2592,7 @@ function TableView(props) {
 	const grouped = fields.length > 0 || Boolean(treePath);
 	const detail = Boolean(props.getDetailPanelContent);
 	const detailToggle = detail && !props.hideDetailPanelToggle;
-	const extraWidth = (checkboxSelection ? 44 : 0) + (grouped ? groupWidth : 0) + (detailToggle ? 48 : 0);
+	const extraWidth = (checkboxSelection ? checkboxWidth : 0) + (grouped ? groupWidth : 0) + (detailToggle ? 48 : 0);
 	const definitions = useMemo(() => {
 		let free = viewportWidth - extraWidth;
 		let weight = 0;
@@ -2849,6 +2854,15 @@ function TableView(props) {
 		});
 	};
 	const selectAllRows = server ? records : sorted;
+	const checkboxPinned = checkboxSelection && table.getLeftVisibleLeafColumns().length > 0;
+	const leftOffset = checkboxPinned ? checkboxWidth : 0;
+	const checkboxStyle = checkboxPinned ? {
+		...cellStyle,
+		position: "sticky",
+		left: 0,
+		zIndex: stickyLayer,
+		backgroundColor: "inherit"
+	} : cellStyle;
 	const spacer = (height) => height > 0 && /* @__PURE__ */ jsx("tr", {
 		"aria-hidden": "true",
 		children: /* @__PURE__ */ jsx("td", {
@@ -2875,7 +2889,7 @@ function TableView(props) {
 		return /* @__PURE__ */ jsx("td", {
 			"data-field": column.id,
 			style: {
-				...cellPosition(column),
+				...cellPosition(column, leftOffset),
 				textAlign: columnAlign(def) ?? cellStyle.textAlign
 			},
 			children: formatted == null ? "" : String(formatted)
@@ -2966,7 +2980,7 @@ function TableView(props) {
 							/* @__PURE__ */ jsxs("colgroup", { children: [
 								grouped && /* @__PURE__ */ jsx("col", { style: { width: groupWidth } }),
 								leftDetail && /* @__PURE__ */ jsx("col", { style: { width: 48 } }),
-								checkboxSelection && /* @__PURE__ */ jsx("col", { style: { width: 44 } }),
+								checkboxSelection && /* @__PURE__ */ jsx("col", { style: { width: checkboxWidth } }),
 								cells("col", (column) => /* @__PURE__ */ jsx("col", { style: { width: column.getSize() } }, column.id)),
 								rightDetail && /* @__PURE__ */ jsx("col", { style: { width: 48 } })
 							] }),
@@ -3009,8 +3023,8 @@ function TableView(props) {
 										}),
 										checkboxSelection && /* @__PURE__ */ jsx("th", {
 											style: {
-												...cellStyle,
-												width: 44
+												...checkboxStyle,
+												width: checkboxWidth
 											},
 											children: /* @__PURE__ */ jsx("input", {
 												type: "checkbox",
@@ -3027,7 +3041,7 @@ function TableView(props) {
 											const filtered = headerFilters && def.filterable !== false && def.type !== "actions";
 											return /* @__PURE__ */ jsxs("th", {
 												style: {
-													...cellPosition(column),
+													...cellPosition(column, leftOffset),
 													verticalAlign: "top",
 													height: 1,
 													...filtered ? { paddingBottom: 0 } : null
@@ -3148,11 +3162,11 @@ function TableView(props) {
 											children: /* @__PURE__ */ jsx("span", { className: "df-grid-skeleton" })
 										}),
 										leftDetail && /* @__PURE__ */ jsx("td", { style: cellStyle }),
-										checkboxSelection && /* @__PURE__ */ jsx("td", { style: cellStyle }),
+										checkboxSelection && /* @__PURE__ */ jsx("td", { style: checkboxStyle }),
 										cells("td", (column) => /* @__PURE__ */ jsx("td", {
 											style: {
 												...cellStyle,
-												...cellPosition(column)
+												...cellPosition(column, leftOffset)
 											},
 											children: /* @__PURE__ */ jsx("span", { className: "df-grid-skeleton" })
 										}, column.id)),
@@ -3197,7 +3211,7 @@ function TableView(props) {
 													})
 												}),
 												leftDetail && /* @__PURE__ */ jsx("td", {}),
-												checkboxSelection && /* @__PURE__ */ jsx("td", {}),
+												checkboxSelection && /* @__PURE__ */ jsx("td", { style: checkboxStyle }),
 												summaryCells(record.summary),
 												rightDetail && /* @__PURE__ */ jsx("td", {})
 											]
@@ -3248,7 +3262,7 @@ function TableView(props) {
 											}),
 											leftDetail && panelButton(params),
 											checkboxSelection && /* @__PURE__ */ jsx("td", {
-												style: cellStyle,
+												style: checkboxStyle,
 												children: /* @__PURE__ */ jsx("input", {
 													type: "checkbox",
 													"aria-label": String(params.id),
@@ -3263,7 +3277,7 @@ function TableView(props) {
 												props,
 												api,
 												style: {
-													...cellPosition(column),
+													...cellPosition(column, leftOffset),
 													...height === "auto" ? { whiteSpace: "normal" } : {}
 												}
 											}, column.id)),
@@ -3296,7 +3310,7 @@ function TableView(props) {
 									children: [
 										grouped && /* @__PURE__ */ jsx("td", {}),
 										leftDetail && /* @__PURE__ */ jsx("td", {}),
-										checkboxSelection && /* @__PURE__ */ jsx("td", {}),
+										checkboxSelection && /* @__PURE__ */ jsx("td", { style: checkboxStyle }),
 										summaryCells(totals),
 										rightDetail && /* @__PURE__ */ jsx("td", {})
 									]
@@ -3489,4 +3503,4 @@ function StandaloneGrid(props) {
 }
 
 export { frameworkTheme as C, designColors as S, displayValue as _, buildCsv as a, ThemeBoundary as b, downloadText as c, currentSearchParams as d, generateId as f, cellValue as g, writeListState as h, areEqual as i, getDefaultOperator as l, stripListStateFromUrl as m, TanStackGrid as n, clampSplitHeight as o, readListState as p, ClearableNumber as r, convertDefaultSort as s, StandaloneGrid as t, clearListState as u, resolveFilterOperators as v, FrameworkProvider as x, withMultiValueTagInput as y };
-//# sourceMappingURL=TanStackGrid-C-KUkNuH.js.map
+//# sourceMappingURL=TanStackGrid-hq1SPhnJ.js.map
