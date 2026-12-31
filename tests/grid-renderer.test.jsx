@@ -18,6 +18,15 @@ it('renders bare, without the toolbar contract', () => {
     expect(screen.getByText('Apple')).toBeTruthy();
 });
 
+it('right-aligns a number column of its own accord, header and cells together', () => {
+    // GridBase gives its column types an alignment; a bare grid is handed the columns as written,
+    // and a number read from its left edge does not line up with the one above it.
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} />);
+    expect(container.querySelector('tbody td[data-field="units"]').style.textAlign).toBe('right');
+    expect(container.querySelector('th[data-field="units"]').dataset.align).toBe('right');
+    expect(container.querySelector('tbody td[data-field="product"]').style.textAlign).toBe('start');
+});
+
 it('states every column width in a colgroup, so a band row cannot even them out', () => {
     const { container } = render(<StandaloneGrid rows={rows} columns={columns} checkboxSelection
         columnGroupingModel={[{ groupId: 'Stock', children: [{ field: 'units' }, { field: 'status' }] }]} />);
@@ -250,7 +259,7 @@ it('leaves an "is any of" condition out of the header filter box', () => {
         filterModel={{ items: [{ field: 'product', operator: 'isAnyOf', value: ['Apple', 'Pear'] }] }}
         onFilterModelChange={() => { }} />);
     const box = container.querySelector('th[data-field="product"] input');
-    expect(box.placeholder).toBe('StartsWith');
+    expect(box.placeholder).toBe('Starts with');
     expect(box.value).toBe('');
     expect(container.querySelector('th[data-field="product"]').textContent).not.toContain('Apple');
 });
@@ -279,8 +288,9 @@ it('keeps the filter slot of an operator that takes no value, so the header keep
     const box = container.querySelector('th[data-field="product"] input');
     expect(box).toBeTruthy();
     expect(box.readOnly).toBe(true);
-    // Named like the other boxes: the operator's own locale text, bare value here as the neighbours are.
-    expect(box.value).toBe('IsNotEmpty');
+    // Named like the other boxes: the operator's own locale text, and with no locale its own name
+    // read as words rather than the camel-case key.
+    expect(box.value).toBe('Is not empty');
 });
 
 it('keeps filters, inline saves and page jumps inside a child grid', async () => {
