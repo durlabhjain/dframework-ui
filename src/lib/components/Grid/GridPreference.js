@@ -47,8 +47,8 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
         { field: "prefName", type: 'string', width: 300, headerName: t("Preference Name", tOpts), sortable: false, filterable: false },
         { field: "prefDesc", type: 'string', width: 300, headerName: t("Preference Description", tOpts), sortable: false, filterable: false },
         { field: "isDefault", type: "boolean", width: 100, headerName: t("Default", tOpts), sortable: false, filterable: false },
-        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, icon: <IconPencil size={16} />, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
-        { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 2, icon: <IconTrash size={16} />, 'data-action': actionTypes.Delete, label: t("Delete", tOpts) }] }
+        { field: 'editAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 1, color: 'primary', icon: <IconPencil size={16} />, 'data-action': actionTypes.Edit, label: t("Edit", tOpts) }] },
+        { field: 'deleteAction', type: 'actions', headerName: '', width: 20, getActions: () => [{ key: 2, color: 'error', icon: <IconTrash size={16} />, 'data-action': actionTypes.Delete, label: t("Delete", tOpts) }] }
     ], [t, tOpts]);
 
     const validationSchema = useMemo(() =>
@@ -207,7 +207,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
                 </Button>
             } />
             <AppModal open={dialogState !== DIALOG_TYPES.NONE} onClose={handleDialogClose} withCloseButton={false}
-                title={dialogTitle} size={isManageDialog ? 900 : 600}>
+                title={dialogTitle} size={isManageDialog ? 950 : 600}>
                 {isFormDialog && <form onSubmit={form.handleSubmit}>
                     <Stack>
                         <TextInput name="prefName" label={t('Preference Name', tOpts)} withAsterisk data-autofocus
@@ -226,7 +226,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
                         pageSizeOptions={pageSizeOptions} pagination apiRef={apiRef} disableRowSelectionOnClick
                         initialState={{ pagination: { paginationModel } }} localeText={localeText} tTranslate={t} tOpts={tOpts} />
                     <Group justify="end" mt="md">
-                        <Button variant="default" leftSection={<IconX size={16} />} onClick={handleDialogClose}>{t('Close', tOpts)}</Button>
+                        <Button leftSection={<IconX size={16} />} onClick={handleDialogClose}>{t('Close', tOpts)}</Button>
                     </Group>
                 </>}
             </AppModal>

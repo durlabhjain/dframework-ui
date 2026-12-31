@@ -21,12 +21,14 @@ const PopupSurface = ({ className, children }) => <ThemeBoundary>
 
 const operatorKey = (prefix, value) => prefix + String(value).charAt(0).toUpperCase() + String(value).slice(1);
 const capitalizeFirst = text => text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+// An operator's own name read as words, for grids given no locale: "startsWith" is a key, not a caption.
+const spaceCamelCase = value => String(value).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 
 // An operator's name: its own label, else the locale's entry for it, else the raw value. Shared so the
 // menu that picks an operator and the filter box it labels never disagree about what it is called.
 export const operatorLabel = (op, locale = {}) => {
     if (!op) return '';
-    return op.label ?? locale[operatorKey('filterOperator', op.value)] ?? op.value;
+    return op.label ?? locale[operatorKey('filterOperator', op.value)] ?? spaceCamelCase(op.value);
 };
 
 // The header filter row names an operator as a title ("Starts with"), while the filter panel reads it
@@ -207,13 +209,38 @@ export function ColumnControls({ table, toolbar, view, props, panel, setPanel })
             exportFormats={toolbar.localExport ? localFormats(model.exportFormats) : model.exportFormats ?? {}}
             customExportOptions={toolbar.localExport ? toolbar.customExportOptions?.filter(item => item.handleExport) : toolbar.customExportOptions}
             tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
-            renderMenu={items => <details className="df-grid-export-menu">
-                <summary className="df-grid-export-toggle">
-                    <IconDownload size={16} aria-hidden="true" />{props.localeText.toolbarExport}
-                </summary>
-                <ul className="df-grid-export-list">{items}</ul>
-            </details>} />}
+            renderMenu={items => <ExportMenu caption={props.localeText.toolbarExport}>{items}</ExportMenu>} />}
     </>;
+}
+
+// A <details> menu has no dismissal of its own: without this the list of formats stayed open over
+// the grid after a format was chosen, and stayed open when the reader clicked away from it.
+function ExportMenu({ caption, children }) {
+    const menu = useRef(null);
+    useEffect(() => {
+        const closeOutside = event => {
+            if (menu.current && !menu.current.contains(event.target)) menu.current.open = false;
+        };
+        document.addEventListener('pointerdown', closeOutside, true);
+        return () => document.removeEventListener('pointerdown', closeOutside, true);
+    }, []);
+    return <details ref={menu} className="df-grid-export-menu"
+        onClick={event => { if (event.target.closest('.df-grid-export')) event.currentTarget.open = false; }}
+        onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return;
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary').focus();
+        }}
+        onBlur={event => {
+            // Safari gives a clicked button no focus, so the blur names no next element. Closing on
+            // that would hide the format before its click lands; a press outside is handled above.
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        }}>
+        <summary className="df-grid-export-toggle">
+            <IconDownload size={16} aria-hidden="true" />{caption}
+        </summary>
+        <ul className="df-grid-export-list">{children}</ul>
+    </details>;
 }
 
 export function FilterPanel({ columns, toolbar, filters, locale, change, focus }) {
@@ -395,6 +422,7 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
     const active = operators.find(op => op.value === current?.operator) ?? operators[0];
     const sorted = column.getIsSorted();
     const pinned = column.getIsPinned();
+    const columnName = def.headerName ?? column.id;
     const close = () => setOpen(false);
     // Where the column has a header filter box, the operator lands in it and the reader types the
     // value there. Where the grid has no such row, the choice would be invisible and unusable, so
@@ -415,7 +443,7 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
         zIndex={layers.popover} shadow="md" trapFocus returnFocus middlewares={{ flip: true, shift: { padding: 8 } }}>
         <Popover.Target>
             <button type="button" className="df-grid-column-menu-btn" aria-expanded={open} aria-haspopup="menu"
-                title={locale.columnMenuLabel ?? label('Menu')} aria-label={(def.headerName ?? column.id) + ' ' + (locale.columnMenuLabel ?? label('Menu'))}
+                title={locale.columnMenuLabel ?? label('Menu')} aria-label={columnName + ' ' + (locale.columnMenuLabel ?? label('Menu'))}
                 onClick={event => { event.stopPropagation(); setOpen(!open); }}>
                 <IconDotsVertical size={14} aria-hidden="true" />
             </button>
@@ -443,10 +471,12 @@ export function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilter
                         onClick={action(() => setOperator(op.value))}>{headerOperatorLabel(op, locale)}</button>)}
                     <hr />
                 </>}
+                {/* The column's caption, not its field: the field is a database identifier, so the
+                    item read "Group by ClientName" and stayed English in every other locale. */}
                 {grouping?.enabled && <button type="button" aria-pressed={grouping.active}
                     onClick={action(grouping.toggle)}>
                     <IconLayoutRows size={15} aria-hidden="true" />
-                    {grouping.active ? locale.unGroupColumn?.(column.id) ?? label('Ungroup') : locale.groupColumn?.(column.id) ?? label('Group')}
+                    {grouping.active ? locale.unGroupColumn?.(columnName) ?? label('Ungroup') : locale.groupColumn?.(columnName) ?? label('Group')}
                 </button>}
                 {column.getCanHide() && <button type="button" onClick={action(() => column.toggleVisibility(false))}>
                     <IconEyeOff size={15} aria-hidden="true" />{locale.columnMenuHideColumn ?? label('Hide column')}
