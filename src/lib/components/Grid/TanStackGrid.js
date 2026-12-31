@@ -335,8 +335,11 @@ function TableView(props) {
                     ...(headerHeight ? { '--df-grid-header-title-h': headerHeight + 'px' } : null) }}>
                     {columnBands(props.columnGroupingModel, columnsToRender).map((bands, level) => <tr key={level}>
                         {grouped && <th />}{leftDetail && <th />}{checkboxSelection && <th />}
+                        {/* A band follows its own headerAlign, as a column header does: left in the cell it
+                            reads as the name of its first child rather than of the group it spans. */}
                         {bands.map(({ key, span, node }) => <th key={key} scope="colgroup" colSpan={span}
-                            style={cellStyle}>{node?.headerName ?? node?.groupId}</th>)}
+                            style={{ ...cellStyle, textAlign: node ? headerJustify(node) : cellStyle.textAlign }}>
+                            {node?.headerName ?? node?.groupId}</th>)}
                         {rightDetail && <th />}
                     </tr>)}
                     <tr style={{ background: 'inherit' }}>
