@@ -1,3 +1,3 @@
-import { n as TanStackGrid, t as StandaloneGrid } from "./TanStackGrid-IuQ0EuT1.js";
+import { n as TanStackGrid, t as StandaloneGrid } from "./TanStackGrid-C-KUkNuH.js";
 
 export { StandaloneGrid, TanStackGrid };

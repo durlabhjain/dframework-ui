@@ -1,13 +1,13 @@
 import * as React from "react";
 import React$1, { createContext, memo, use, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ActionIcon, Affix, Alert, Anchor, Box, Breadcrumbs, Button, Center, Checkbox, Divider, Flex, Grid, Group, Loader, Menu, Modal, MultiSelect, NativeSelect, NumberInput as NumberInput$1, Paper, PasswordInput, Radio, Select, Stack, Tabs, TagsInput, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
-import { C as frameworkTheme, S as designColors, _ as displayValue, a as buildCsv, b as ThemeBoundary, c as downloadText, d as currentSearchParams, f as generateId, g as cellValue, h as writeListState, i as areEqual, l as getDefaultOperator, m as stripListStateFromUrl, n as TanStackGrid, o as clampSplitHeight, p as readListState, r as ClearableNumber, s as convertDefaultSort, t as StandaloneGrid, u as clearListState, v as resolveFilterOperators, x as FrameworkProvider, y as withMultiValueTagInput } from "./TanStackGrid-IuQ0EuT1.js";
+import { ActionIcon, Affix, Alert, Anchor, Box, Breadcrumbs, Button, Center, Checkbox, Divider, Flex, Grid, Group, Loader, Menu, Modal, MultiSelect, NativeSelect, NumberInput as NumberInput$1, Paper, PasswordInput, Radio, Select, Stack, Table, Tabs, TagsInput, Text, TextInput, Textarea, Title, Tooltip } from "@mantine/core";
+import { C as frameworkTheme, S as designColors, _ as displayValue, a as buildCsv, b as ThemeBoundary, c as downloadText, d as currentSearchParams, f as generateId, g as cellValue, h as writeListState, i as areEqual, l as getDefaultOperator, m as stripListStateFromUrl, n as TanStackGrid, o as clampSplitHeight, p as readListState, r as ClearableNumber, s as convertDefaultSort, t as StandaloneGrid, u as clearListState, v as resolveFilterOperators, x as FrameworkProvider, y as withMultiValueTagInput } from "./TanStackGrid-C-KUkNuH.js";
 import { useTranslation, withTranslation } from "react-i18next";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 import { i as layers, n as DateTimePicker, r as TimePicker, t as DatePicker } from "./CalendarField-DYWkidBG.js";
 import { IconArticle, IconCaretDownFilled, IconCheck, IconCopy, IconDeviceFloppy, IconDownload, IconHistory, IconMinus, IconPencil, IconPlus, IconRefresh, IconSettings, IconTrash, IconX } from "@tabler/icons-react";
-import { i as getGridSingleSelectOperators, n as getGridDateOperators, o as splitFilterValues, r as getGridNumericOperators } from "./gridOperators-DF2wolae.js";
 import dayjs from "dayjs";
+import { i as getGridSingleSelectOperators, n as getGridDateOperators, o as splitFilterValues, r as getGridNumericOperators } from "./gridOperators-DF2wolae.js";
 import utc from "dayjs/plugin/utc.js";
 import timezone from "dayjs/plugin/timezone.js";
 import { i as typedValue, n as optionKey, r as optionsById, t as LookupSelect } from "./LookupSelect-qpBFnyRR.js";
@@ -290,6 +290,403 @@ function DialogComponent({ maxWidth = "sm", ...props }) {
 	return /* @__PURE__ */ jsx(ConfirmDialog, {
 		...props,
 		maxWidth: dialogWidths[maxWidth] ?? maxWidth
+	});
+}
+
+// src/lib/components/Grid/GridSubscriptionDialog.js
+function parseParameter(value) {
+	try {
+		return JSON.parse(value);
+	} catch {
+		return null;
+	}
+}
+function wireForm({ schedule, ...rest }) {
+	const time = schedule.time.length === 5 ? schedule.time + ":00" : schedule.time;
+	return {
+		...rest,
+		schedule: {
+			...schedule,
+			time
+		}
+	};
+}
+const dateFormat = "YYYY-MM-DD";
+const weekdays = [
+	"Sunday",
+	"Monday",
+	"Tuesday",
+	"Wednesday",
+	"Thursday",
+	"Friday",
+	"Saturday"
+];
+function GridSubscriptionDialog({ initial, snapshot, title, email, zone, preview, save, close }) {
+	const { t } = useTranslation();
+	const label = (key, fallback) => t("label." + key, fallback);
+	const [form, setForm] = useState(() => initial ?? {
+		name: title + " " + dayjs().format(dateFormat),
+		skipEmpty: false,
+		rules: [],
+		schedule: {
+			frequency: "daily",
+			time: "08:00",
+			zone: zone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+			days: [1],
+			monthDay: 1,
+			start: dayjs().format(dateFormat),
+			end: null
+		}
+	});
+	const [result, setResult] = useState(null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState(false);
+	const schedule = form.schedule;
+	const change = (patch) => setForm((current) => ({
+		...current,
+		...patch
+	}));
+	const update = (patch) => change({ schedule: {
+		...schedule,
+		...patch
+	} });
+	useEffect(() => {
+		let current = true;
+		const timer = setTimeout(async () => {
+			try {
+				const data = await preview(wireForm(form));
+				if (current) setResult({
+					form,
+					data
+				});
+			} catch {
+				if (current) setResult((previous) => ({
+					form,
+					data: { dates: previous?.data?.dates || [] }
+				}));
+			}
+		}, 300);
+		return () => {
+			current = false;
+			clearTimeout(timer);
+		};
+	}, [
+		preview,
+		form,
+		schedule
+	]);
+	const columns = parseParameter(snapshot.parameters.cols);
+	const caption = (field) => Array.isArray(columns) && columns.find((column) => column.ColumnName === field)?.Header || field;
+	const valid = Array.isArray(columns) && columns.length > 0 && result?.form === form && result.data?.next;
+	const submit = async (now) => {
+		if (!valid || busy) return;
+		setBusy(true);
+		try {
+			await save({
+				...wireForm(form),
+				rules: result.data.dates.map((item) => item.rule)
+			}, now);
+		} catch {
+			setError(true);
+			setBusy(false);
+		}
+	};
+	const options = (values) => values.map((value) => ({
+		value,
+		label: label(value, value)
+	}));
+	return /* @__PURE__ */ jsx(Modal, {
+		opened: true,
+		onClose: close,
+		size: "lg",
+		title: t("action.subscribe", "Subscribe"),
+		children: /* @__PURE__ */ jsxs(Stack, {
+			gap: "sm",
+			children: [
+				/* @__PURE__ */ jsx(TextInput, {
+					required: true,
+					label: label("name", "Name"),
+					value: form.name,
+					disabled: !!initial,
+					onChange: (event) => change({ name: event.target.value })
+				}),
+				/* @__PURE__ */ jsxs(Text, {
+					size: "sm",
+					children: [
+						snapshot.preference || title,
+						" · ",
+						columns?.length ?? 0,
+						" ",
+						label("columns", "columns"),
+						" · ",
+						snapshot.parameters.sort,
+						" ",
+						snapshot.parameters.dir,
+						" · Excel (.xlsx)"
+					]
+				}),
+				snapshot.filters?.map((text) => /* @__PURE__ */ jsxs(Text, {
+					size: "sm",
+					children: [
+						label("filter", "Filter"),
+						" · ",
+						text
+					]
+				}, text)),
+				/* @__PURE__ */ jsx(Text, {
+					size: "xs",
+					c: "dimmed",
+					children: label("filters-saved", "All filters on the page are saved. To change them, set them on the page and subscribe again.")
+				}),
+				/* @__PURE__ */ jsxs(Text, {
+					size: "sm",
+					children: [
+						label("recipient", "Recipient"),
+						" · ",
+						email
+					]
+				}),
+				/* @__PURE__ */ jsx(NativeSelect, {
+					label: label("schedule", "Schedule"),
+					data: options([
+						"daily",
+						"weekly",
+						"monthly"
+					]),
+					value: schedule.frequency,
+					onChange: (event) => update({ frequency: event.target.value })
+				}),
+				schedule.frequency === "weekly" && /* @__PURE__ */ jsx(Group, { children: weekdays.map((day, index) => /* @__PURE__ */ jsx(Checkbox, {
+					label: label(day.toLowerCase(), day),
+					checked: schedule.days.includes(index),
+					onChange: (event) => update({ days: event.target.checked ? [...schedule.days, index] : schedule.days.filter((d) => d !== index) })
+				}, day)) }),
+				schedule.frequency === "monthly" && /* @__PURE__ */ jsx(NativeSelect, {
+					label: label("day", "Day"),
+					value: String(schedule.monthDay),
+					data: Array.from({ length: 32 }, (_, d) => ({
+						value: String(d),
+						label: d ? String(d) : label("last-day", "Last day")
+					})),
+					onChange: (event) => update({ monthDay: Number(event.target.value) })
+				}),
+				/* @__PURE__ */ jsxs(Group, {
+					grow: true,
+					children: [
+						/* @__PURE__ */ jsx(TextInput, {
+							type: "time",
+							label: label("time", "Time"),
+							value: schedule.time.slice(0, 5),
+							onChange: (event) => update({ time: event.target.value })
+						}),
+						/* @__PURE__ */ jsx(TextInput, {
+							label: label("timezone", "Time zone"),
+							value: schedule.zone,
+							list: "grid-zones",
+							onChange: (event) => update({ zone: event.target.value })
+						}),
+						/* @__PURE__ */ jsx("datalist", {
+							id: "grid-zones",
+							children: Intl.supportedValuesOf?.("timeZone").map((id) => /* @__PURE__ */ jsx("option", { value: id }, id))
+						})
+					]
+				}),
+				/* @__PURE__ */ jsxs(Group, {
+					grow: true,
+					children: [/* @__PURE__ */ jsx(TextInput, {
+						type: "date",
+						label: label("start-date", "Start date"),
+						value: schedule.start,
+						onChange: (event) => update({ start: event.target.value })
+					}), /* @__PURE__ */ jsx(TextInput, {
+						type: "date",
+						label: label("end-date", "End date"),
+						value: schedule.end || "",
+						onChange: (event) => update({ end: event.target.value || null })
+					})]
+				}),
+				/* @__PURE__ */ jsxs(Text, {
+					size: "sm",
+					children: [
+						label("next-run", "Next run"),
+						" · ",
+						valid || (result?.form === form ? label("invalid-schedule", "Check dates and schedule") : "…")
+					]
+				}),
+				result?.data?.dates.map(({ field, rule: original, range }, index, dates) => {
+					const rule = form.rules[index] ?? original;
+					const adjust = (patch) => change({ rules: dates.map((item, i) => i === index ? {
+						...rule,
+						...patch
+					} : form.rules[i] ?? item.rule) });
+					return /* @__PURE__ */ jsxs(Stack, {
+						gap: "xs",
+						children: [/* @__PURE__ */ jsxs(Text, {
+							size: "sm",
+							children: [
+								caption(field),
+								" · ",
+								range
+							]
+						}), /* @__PURE__ */ jsxs(Group, {
+							grow: true,
+							children: [/* @__PURE__ */ jsx(NativeSelect, {
+								"aria-label": caption(field),
+								value: rule.mode,
+								data: options([
+									"fixed",
+									"last",
+									"previous",
+									"current"
+								]),
+								onChange: (event) => adjust({ mode: event.target.value })
+							}), rule.mode === "fixed" ? /* @__PURE__ */ jsx(Fragment$1, { children: ["from", "to"].map((key) => /* @__PURE__ */ jsx(TextInput, {
+								type: "date",
+								"aria-label": label(key, key),
+								value: rule[key] ?? "",
+								onChange: (event) => adjust({ [key]: event.target.value })
+							}, key)) }) : /* @__PURE__ */ jsxs(Fragment$1, { children: [
+								rule.mode === "last" && /* @__PURE__ */ jsx(TextInput, {
+									type: "number",
+									min: 1,
+									"aria-label": label("count", "Count"),
+									value: rule.count,
+									onChange: (event) => adjust({ count: Number(event.target.value) })
+								}),
+								/* @__PURE__ */ jsx(NativeSelect, {
+									"aria-label": label("unit", "Unit"),
+									data: options([
+										"day",
+										"week",
+										"month",
+										"quarter",
+										"year"
+									]),
+									value: rule.unit,
+									onChange: (event) => adjust({ unit: event.target.value })
+								}),
+								/* @__PURE__ */ jsx(TextInput, {
+									type: "number",
+									min: 0,
+									label: label("offset-days", "Offset days"),
+									value: rule.offset,
+									onChange: (event) => adjust({ offset: Number(event.target.value) })
+								})
+							] })]
+						})]
+					}, field + index);
+				}),
+				/* @__PURE__ */ jsx(Checkbox, {
+					label: label("skip-empty", "Skip email when there are no rows"),
+					checked: form.skipEmpty,
+					onChange: (event) => change({ skipEmpty: event.target.checked })
+				}),
+				error && /* @__PURE__ */ jsx(Text, {
+					role: "alert",
+					children: label("subscription-error", "Could not save. Check your access and schedule.")
+				}),
+				/* @__PURE__ */ jsxs(Group, {
+					justify: "end",
+					children: [
+						/* @__PURE__ */ jsx(Button, {
+							variant: "subtle",
+							onClick: close,
+							children: t("action.cancel", "Cancel")
+						}),
+						!initial && /* @__PURE__ */ jsx(Button, {
+							variant: "outline",
+							disabled: !valid || busy,
+							onClick: () => submit(true),
+							children: t("action.save-and-send", "Save and send now")
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							disabled: !valid || busy,
+							onClick: () => submit(false),
+							children: t("action.save", "Save")
+						})
+					]
+				})
+			]
+		})
+	});
+}
+
+// src/lib/components/Grid/GridSubscriptionProvider.js
+const Subscribe = createContext(null);
+const useGridSubscription = () => useContext(Subscribe);
+const Period = createContext(void 0);
+const useSubscriptionPeriod = () => useContext(Period);
+/** The rolling date rule that subscriptions made from the grids inside start with. */
+function GridSubscriptionPeriod({ value, children }) {
+	const text = JSON.stringify(value);
+	const period = useMemo(() => text && JSON.parse(text), [text]);
+	return /* @__PURE__ */ jsx(Period.Provider, {
+		value: period,
+		children
+	});
+}
+function GridSubscriptionEditor({ item, request, email, zone, saved, close }) {
+	const { t } = useTranslation();
+	const { id = 0, snapshot, settings } = item;
+	const preview = useCallback((form) => request("preview", id, form, snapshot), [
+		id,
+		request,
+		snapshot
+	]);
+	const save = async (form, now) => {
+		await request("save", id, form, snapshot, now);
+		saved();
+	};
+	return /* @__PURE__ */ jsx(GridSubscriptionDialog, {
+		title: snapshot.title || snapshot.grid,
+		email: email || t("label.my-account-email", "My account email"),
+		zone,
+		initial: settings,
+		snapshot,
+		preview,
+		save,
+		close
+	});
+}
+function GridSubscriptionProvider({ enabled = false, children, ...options }) {
+	if (!enabled || !options.request) return children;
+	return /* @__PURE__ */ jsx(ActiveSubscriptions, {
+		...options,
+		children
+	});
+}
+function ActiveSubscriptions({ request, email, zone, manageUrl, children }) {
+	const { t } = useTranslation();
+	const [snapshot, setSnapshot] = useState(null);
+	const [saved, setSaved] = useState(false);
+	const open = useCallback((value) => {
+		setSaved(false);
+		setSnapshot(value);
+	}, []);
+	return /* @__PURE__ */ jsxs(Subscribe.Provider, {
+		value: open,
+		children: [
+			saved && /* @__PURE__ */ jsxs(Alert, {
+				withCloseButton: true,
+				onClose: () => setSaved(false),
+				children: [t("label.subscription-saved", "Subscription saved"), manageUrl && /* @__PURE__ */ jsxs(Fragment$1, { children: [" · ", /* @__PURE__ */ jsx("a", {
+					href: manageUrl,
+					children: t("label.my-subscriptions", "My Subscriptions")
+				})] })]
+			}),
+			children,
+			snapshot && /* @__PURE__ */ jsx(GridSubscriptionEditor, {
+				item: { snapshot },
+				request,
+				email,
+				zone,
+				close: () => setSnapshot(null),
+				saved: () => {
+					setSnapshot(null);
+					setSaved(true);
+				}
+			})
+		]
 	});
 }
 
@@ -752,6 +1149,17 @@ const getList = async (props = {}) => {
 			columns: context.columns,
 			responseType: context.responseType
 		};
+		if (props.captureExport) {
+			const parameters = {};
+			for (const [key, value] of Object.entries(finalRequestData)) if (key !== "__RequestVerificationToken" && value != null) parameters[key] = typeof value === "string" ? value : JSON.stringify(value);
+			if (!parameters.cols) parameters.cols = JSON.stringify(Object.values(columns).map((column) => ({
+				ColumnName: column.exportIndex ?? column.field,
+				Header: column.headerName,
+				Width: column.width,
+				Multiplier: column.multiplier
+			})));
+			return props.captureExport(parameters);
+		}
 		const form = document.createElement("form");
 		form.setAttribute("method", "POST");
 		form.setAttribute("id", "exportForm");
@@ -3603,6 +4011,8 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 	const id = idWithOptions?.split("-")[0];
 	const internalRef = useRef(null);
 	const apiRef = propsApiRef ?? internalRef;
+	const subscribe = useGridSubscription();
+	const subscriptionPeriod = useSubscriptionPeriod();
 	const backendApi = api || model.api;
 	const isStaticDataWithoutBackendApi = hasStaticData && !backendApi;
 	const { idProperty = "id", showHeaderFilters = true, disableRowSelectionOnClick = true, updatePageTitle = true, isElasticScreen = false, navigateBack = false, selectionApi = {}, debounceTimeOut = 300, showFooter = true, disableRowGrouping = true, localSortAndFilter = false, isServerGrouping = false, groupAggregations, actions: actionsMode = "grid" } = model;
@@ -4322,7 +4732,7 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		additionalFilters,
 		refreshKey
 	}, model.debug);
-	const fetchData = useCallback(async ({ action = "list", extraParams = {}, isPivotExport = false, contentType, columns, exportKey } = {}) => {
+	const fetchData = useCallback(async ({ action = "list", extraParams = {}, isPivotExport = false, contentType, columns, exportKey, captureExport } = {}) => {
 		if (hasStaticData || !backendApi || !preferencesReady) return;
 		const { pageSize, page } = paginationModelForFetch;
 		const isExportRequest = Boolean(contentType);
@@ -4401,7 +4811,10 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 				tOpts,
 				exportKey
 			}) || listParameters;
-			const result = await getList(listParameters);
+			const result = await getList({
+				...listParameters,
+				captureExport
+			});
 			if (!isExportRequest && result !== void 0 && fetchAbortControllerRef.current === controller) {
 				if (result?.aborted) return;
 				setData(result);
@@ -4796,11 +5209,11 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		snackbar,
 		translate
 	]);
-	const handleExport = useCallback((e) => {
+	const handleExport = useCallback((e, captureExport) => {
 		const contentType = e.currentTarget?.dataset?.contentType || e.target?.dataset?.contentType;
 		const isPivotExport = (e.currentTarget?.dataset?.isPivotExport || e.target?.dataset?.isPivotExport) === "true";
 		const exportLimit = data?.maxRecordsLengthForExport ?? model.maxExportRecords ?? recordCounts;
-		if (data?.recordCount > exportLimit) {
+		if (!captureExport && data?.recordCount > exportLimit) {
 			snackbar.showMessage(resolveLimitMessage(ERROR_CODES.EXPORT_LIMIT_EXCEEDED, exportLimit, translate), null, "warning");
 			return;
 		}
@@ -4834,6 +5247,7 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		});
 		fetchData({
 			action: "export",
+			captureExport,
 			isPivotExport,
 			exportKey: e.currentTarget?.dataset?.exportKey || e.target?.dataset?.exportKey,
 			contentType,
@@ -5119,6 +5533,20 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		effectivePermissions,
 		clearFilters,
 		handleExport: hasLocalRows ? handleLocalExport : backendApi ? handleExport : void 0,
+		onSubscribe: subscribe && !groupingModel.length && !hasLocalRows && model.subscribe !== false && ((snapshot) => subscribe({
+			...snapshot,
+			grid: backendApi,
+			path: pathname || "/",
+			idProperty,
+			title: tTranslate(model.pageTitle || model.title || backendApi, tOpts),
+			period: subscriptionPeriod?.rule,
+			periodField: subscriptionPeriod?.field
+		})),
+		scopeFilters: [
+			baseFilters,
+			parentFilters,
+			additionalFilters
+		].flatMap((list) => list ?? []),
 		localExport: hasLocalRows,
 		preferenceKey,
 		apiRef,
@@ -5134,6 +5562,13 @@ const GridBase = memo(({ model, columns, api, defaultSort, setActiveRecord, pare
 		headerActions: props.headerActions,
 		customExportOptions
 	} }), [
+		subscribe,
+		pathname,
+		subscriptionPeriod,
+		baseFilters,
+		parentFilters,
+		additionalFilters,
+		groupingModel.length,
 		canEdit,
 		serverGroupField,
 		model,
@@ -8201,5 +8636,171 @@ function throwIfQueryFailed(result, fallbackMessage = "Something went wrong. Ple
 	if (result?.success === false || result?.error || result?.errors) throw new Error(failureMessage(result, fallbackMessage));
 }
 
-export { ActionMenu, AppError, AppModal, ChoiceGroup, ConfirmDialog, DialogComponent, ERROR_CODES, ERROR_MESSAGES, FrameworkProvider, GridBase, GridCellButton, GridRendererContext, HelpModal, PageTitle_default as PageTitle, Relations, RouterProvider, SnackbarContext, SnackbarProvider, SplitButton, StateProvider, TaskDialog, Typography, UiModel, ViewTabs, createPasskey, crudHelper, daDKGrid, deDEGrid, describeCurrentDevice, designColors, dialogWidths, elGRGrid, esESGrid, frFRGrid, frameworkTheme, getPasskeyAssertion, getPasskeyDeviceSupport, request as httpRequest, isPasskeyAutofillAvailable, isPasskeyCancelled, isPasskeySupported, itITGrid, layers, locales, passkeySetupHint, ptPT_default as ptPT, renderers, resolveErrorMessage, throwIfAborted, throwIfQueryFailed, trTRGrid, useMobile, useModelTranslation, useRouter, useSnackbar, useStateContext, useTranslationOptions, withMultiValueTagInput };
+// src/lib/components/Grid/GridSubscriptionList.js
+const format = (time) => time ? dayjs(time).format("YYYY-MM-DD HH:mm") : "—";
+function GridSubscriptionList({ request, params, setParams, email, zone, openView }) {
+	const { t } = useTranslation();
+	const [rows, setRows] = useState([]);
+	const [editing, setEditing] = useState(null);
+	const [error, setError] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [revision, setRevision] = useState(0);
+	const refresh = () => setRevision((value) => value + 1);
+	useEffect(() => {
+		let current = true;
+		request("list", 0).then((data) => {
+			if (current) setRows(data);
+		}).catch(() => {
+			if (current) setError(true);
+		});
+		return () => {
+			current = false;
+		};
+	}, [request, revision]);
+	const run = async (action, row) => {
+		setBusy(true);
+		setError(false);
+		try {
+			const result = await request(action, row.id);
+			if (action === "download") {
+				const link = document.createElement("a");
+				link.download = row.settings.name + "_" + dayjs(row.last).format("YYYYMMDD") + ".xlsx";
+				const url = URL.createObjectURL(result);
+				try {
+					link.href = url;
+					link.click();
+				} finally {
+					setTimeout(() => URL.revokeObjectURL(url), 1e3);
+				}
+			}
+			setParams({});
+			refresh();
+		} catch {
+			setError(true);
+		} finally {
+			setBusy(false);
+		}
+	};
+	const unsubscribe = rows.find((row) => String(row.id) === params.get("unsubscribe"));
+	return /* @__PURE__ */ jsxs(Stack, {
+		p: "md",
+		children: [
+			/* @__PURE__ */ jsxs(Group, {
+				justify: "space-between",
+				children: [/* @__PURE__ */ jsx(Title, {
+					order: 2,
+					children: t("label.my-subscriptions", "My Subscriptions")
+				}), /* @__PURE__ */ jsx(Button, {
+					onClick: refresh,
+					children: t("action.refresh", "Refresh")
+				})]
+			}),
+			error && /* @__PURE__ */ jsx(Alert, {
+				color: "red",
+				children: t("label.subscription-error", "Unable to complete the subscription request.")
+			}),
+			unsubscribe && /* @__PURE__ */ jsxs(Alert, { children: [
+				unsubscribe.settings.name,
+				/* @__PURE__ */ jsx(Button, {
+					disabled: busy,
+					onClick: () => run("delete", unsubscribe),
+					children: t("action.confirm-unsubscribe", "Confirm unsubscribe")
+				}),
+				/* @__PURE__ */ jsx(Button, {
+					variant: "subtle",
+					onClick: () => setParams({}),
+					children: t("action.cancel", "Cancel")
+				})
+			] }),
+			/* @__PURE__ */ jsx(Table.ScrollContainer, {
+				minWidth: 800,
+				children: /* @__PURE__ */ jsxs(Table, {
+					striped: true,
+					children: [/* @__PURE__ */ jsx(Table.Thead, { children: /* @__PURE__ */ jsx(Table.Tr, { children: [
+						"name",
+						"schedule",
+						"last-run",
+						"next-run",
+						"actions"
+					].map((key) => /* @__PURE__ */ jsx(Table.Th, { children: t("label." + key, key.replace("-", " ")) }, key)) }) }), /* @__PURE__ */ jsx(Table.Tbody, { children: rows.map((row) => {
+						const { schedule } = row.settings;
+						return /* @__PURE__ */ jsxs(Table.Tr, {
+							bg: String(row.id) === params.get("download") ? "var(--mantine-color-blue-light)" : void 0,
+							children: [
+								/* @__PURE__ */ jsx(Table.Td, { children: /* @__PURE__ */ jsx(Button, {
+									variant: "subtle",
+									onClick: () => openView(row.id),
+									children: row.settings.name
+								}) }),
+								/* @__PURE__ */ jsxs(Table.Td, { children: [
+									t("label." + schedule.frequency, schedule.frequency),
+									" ",
+									schedule.time,
+									" ",
+									schedule.zone
+								] }),
+								/* @__PURE__ */ jsxs(Table.Td, { children: [
+									row.status,
+									" ",
+									format(row.last)
+								] }),
+								/* @__PURE__ */ jsx(Table.Td, { children: row.active ? format(row.next) : t("label.inactive", "Inactive") }),
+								/* @__PURE__ */ jsx(Table.Td, { children: /* @__PURE__ */ jsxs(Group, {
+									gap: "xs",
+									children: [
+										/* @__PURE__ */ jsx(Button, {
+											size: "xs",
+											variant: "light",
+											onClick: () => setEditing(row),
+											children: t("action.edit", "Edit")
+										}),
+										/* @__PURE__ */ jsx(Button, {
+											size: "xs",
+											variant: "light",
+											disabled: busy,
+											onClick: () => run(row.active ? "pause" : "resume", row),
+											children: row.active ? t("action.pause", "Pause") : t("action.resume", "Resume")
+										}),
+										/* @__PURE__ */ jsx(Button, {
+											size: "xs",
+											disabled: busy || !row.active,
+											onClick: () => run("send", row),
+											children: t("action.send-now", "Send now")
+										}),
+										row.expires && dayjs().isBefore(dayjs(row.expires)) && /* @__PURE__ */ jsx(Button, {
+											size: "xs",
+											disabled: busy,
+											onClick: () => run("download", row),
+											children: t("action.download", "Download")
+										}),
+										/* @__PURE__ */ jsx(Button, {
+											size: "xs",
+											variant: "subtle",
+											color: "red",
+											onClick: () => setParams({ unsubscribe: row.id }),
+											children: t("action.delete", "Delete")
+										})
+									]
+								}) })
+							]
+						}, row.id);
+					}) })]
+				})
+			}),
+			editing && /* @__PURE__ */ jsx(GridSubscriptionEditor, {
+				request,
+				email,
+				zone,
+				item: editing,
+				close: () => setEditing(null),
+				saved: () => {
+					setEditing(null);
+					refresh();
+				}
+			})
+		]
+	});
+}
+
+export { ActionMenu, AppError, AppModal, ChoiceGroup, ConfirmDialog, DialogComponent, ERROR_CODES, ERROR_MESSAGES, FrameworkProvider, GridBase, GridCellButton, GridRendererContext, GridSubscriptionList, GridSubscriptionPeriod, GridSubscriptionProvider, HelpModal, PageTitle_default as PageTitle, Relations, RouterProvider, SnackbarContext, SnackbarProvider, SplitButton, StateProvider, TaskDialog, Typography, UiModel, ViewTabs, createPasskey, crudHelper, daDKGrid, deDEGrid, describeCurrentDevice, designColors, dialogWidths, elGRGrid, esESGrid, frFRGrid, frameworkTheme, getPasskeyAssertion, getPasskeyDeviceSupport, request as httpRequest, isPasskeyAutofillAvailable, isPasskeyCancelled, isPasskeySupported, itITGrid, layers, locales, passkeySetupHint, ptPT_default as ptPT, renderers, resolveErrorMessage, throwIfAborted, throwIfQueryFailed, trTRGrid, useMobile, useModelTranslation, useRouter, useSnackbar, useStateContext, useTranslationOptions, withMultiValueTagInput };
 //# sourceMappingURL=index.js.map

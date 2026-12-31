@@ -1211,6 +1211,29 @@ const headerOperatorLabel = (op, locale = {}) => {
 	if (!op) return "";
 	return op.headerLabel ?? locale[operatorKey("headerFilterOperator", op.value)] ?? capitalizeFirst(operatorLabel(op, locale));
 };
+function describeFilters({ items = [], logicOperator, quickFilterValues }, scope, columns, resolveOperators, locale) {
+	const describe = ({ field, type, operator: name, value }) => {
+		const column = columns.find((item) => item.field === field);
+		const kind = column?.type ?? type;
+		const operator = (column && resolveOperators(column).find((item) => item.value === name)) ?? { value: name };
+		const caption = (column?.headerName ?? spaceCamelCase(field)) + " " + operatorLabel(operator, locale);
+		const values = [value].flat().filter((item) => item != null && item !== "");
+		if (operator.requiresFilterValue === false) return caption;
+		if (!values.length || kind === "date" || kind === "dateTime") return null;
+		const options = kind === "singleSelect" ? columnOptions(column) : [];
+		return caption + " " + values.map((item) => {
+			if (kind === "boolean") return ["1", "true"].includes(String(item)) ? locale.filterValueTrue : locale.filterValueFalse;
+			const option = options.find((entry) => String(optionKey(entry)) === String(item));
+			return option === void 0 ? item : optionLabel(option);
+		}).join(", ");
+	};
+	const chosen = items.map(describe).filter(Boolean);
+	return [
+		...logicOperator === "or" ? [chosen.join(" " + (locale.filterPanelOperatorOr ?? "or").toLowerCase() + " ")] : chosen,
+		quickFilterValues?.join(" "),
+		...scope.map(describe)
+	].filter(Boolean);
+}
 const ClearableNumber = ({ value, onClear, clearLabel, ...rest }) => /* @__PURE__ */ jsxs("span", {
 	className: "df-grid-number-filter",
 	children: [/* @__PURE__ */ jsx("input", {
@@ -1498,6 +1521,17 @@ function ColumnControls({ table, toolbar, view, props, panel, setPanel }) {
 				caption: props.localeText.toolbarExport,
 				children: items
 			})
+		}),
+		permissions.export && handleExport && toolbar.onSubscribe && model.exportFormats?.excel !== false && /* @__PURE__ */ jsx("button", {
+			type: "button",
+			"data-content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+			"data-export-key": "excelExport",
+			onClick: (event) => handleExport(event, (parameters) => toolbar.onSubscribe({
+				parameters,
+				preference: toolbar.currentPreference,
+				filters: describeFilters(props.filterModel, toolbar.scopeFilters, props.columns, toolbar.resolveFilterOperators, props.localeText)
+			})),
+			children: tTranslate("action.subscribe", tOpts, { defaultValue: "Subscribe" })
 		})
 	] });
 }
@@ -3455,4 +3489,4 @@ function StandaloneGrid(props) {
 }
 
 export { frameworkTheme as C, designColors as S, displayValue as _, buildCsv as a, ThemeBoundary as b, downloadText as c, currentSearchParams as d, generateId as f, cellValue as g, writeListState as h, areEqual as i, getDefaultOperator as l, stripListStateFromUrl as m, TanStackGrid as n, clampSplitHeight as o, readListState as p, ClearableNumber as r, convertDefaultSort as s, StandaloneGrid as t, clearListState as u, resolveFilterOperators as v, FrameworkProvider as x, withMultiValueTagInput as y };
-//# sourceMappingURL=TanStackGrid-IuQ0EuT1.js.map
+//# sourceMappingURL=TanStackGrid-C-KUkNuH.js.map
