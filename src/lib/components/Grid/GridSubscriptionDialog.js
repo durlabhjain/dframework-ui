@@ -3,15 +3,20 @@ import { Button, Checkbox, Group, Modal, Stack, Text, TextInput, NativeSelect } 
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 
+function parseParameter(value) {
+    try { return JSON.parse(value); }
+    catch { return null; }
+}
+
 function filterSummary(parameters) {
     const labels = Object.keys(parameters).filter(key => key.endsWith('[field]')).map(key =>
         parameters[key] + ' ' + parameters[key.replace('[field]', '[data][value]')]);
     function visit(node) {
-        if (node?.fieldName) labels.push(node.fieldName + ' ' + node.values?.join(', '));
+        if (node?.fieldName) labels.push(node.fieldName + ' ' + (Array.isArray(node.values) ? node.values.join(', ') : node.values ?? ''));
         if (node?.left) visit(node.left);
         if (node?.right) visit(node.right);
     }
-    if (parameters.filter) visit(JSON.parse(parameters.filter));
+    if (parameters.filter) visit(parseParameter(parameters.filter));
     return [parameters.quickSearch, ...labels].filter(Boolean).join(' · ');
 }
 
@@ -50,7 +55,8 @@ export default function GridSubscriptionDialog({ initial, snapshot, title, email
         }, 300);
         return () => { current = false; clearTimeout(timer); };
     }, [preview, form, schedule]);
-    const valid = result?.form === form && result.data?.next;
+    const columns = parseParameter(snapshot.parameters.cols);
+    const valid = Array.isArray(columns) && columns.length > 0 && result?.form === form && result.data?.next;
     const submit = async now => {
         if (!valid || busy) return;
         setBusy(true);
@@ -66,7 +72,7 @@ export default function GridSubscriptionDialog({ initial, snapshot, title, email
         <Stack gap="sm">
             <TextInput required label={label('name', 'Name')} value={form.name} disabled={!!initial}
                 onChange={event => change({ name: event.target.value })} />
-            <Text size="sm">{snapshot.preference || title} · {JSON.parse(snapshot.parameters.cols).length} {label('columns', 'columns')} · {snapshot.parameters.sort} {snapshot.parameters.dir} · Excel (.xlsx)</Text>
+            <Text size="sm">{snapshot.preference || title} · {columns?.length ?? 0} {label('columns', 'columns')} · {snapshot.parameters.sort} {snapshot.parameters.dir} · Excel (.xlsx)</Text>
             <Text size="sm">{filterSummary(snapshot.parameters)}</Text>
             <Text size="sm">{label('recipient', 'Recipient')} · {email}</Text>
             <NativeSelect label={label('schedule', 'Schedule')} data={options(['daily','weekly','monthly'])}

@@ -30,9 +30,13 @@ export default function GridSubscriptionList({ request, params, setParams, email
             if (action === 'download') {
                 const link = document.createElement('a');
                 link.download = row.settings.name + '_' + dayjs(row.last).format('YYYYMMDD') + '.xlsx';
-                link.href = URL.createObjectURL(result);
-                link.click();
-                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                const url = URL.createObjectURL(result);
+                try {
+                    link.href = url;
+                    link.click();
+                } finally {
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }
             }
             setParams({});
             refresh();
