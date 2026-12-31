@@ -1742,6 +1742,7 @@ const GridBase = memo(({
                 (snapshot => subscribe({ ...snapshot, grid: backendApi, path: pathname || '/', idProperty,
                     title: tTranslate(model.pageTitle || model.title || backendApi, tOpts),
                     period: subscriptionPeriod?.rule, periodField: subscriptionPeriod?.field })),
+            scopeFilters: [baseFilters, parentFilters, additionalFilters].flatMap(list => list ?? []),
             localExport: hasLocalRows,
             preferenceKey,
             apiRef,
@@ -1757,7 +1758,7 @@ const GridBase = memo(({
             headerActions: props.headerActions,
             customExportOptions
         }
-    }), [subscribe, pathname, subscriptionPeriod, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
+    }), [subscribe, pathname, subscriptionPeriod, baseFilters, parentFilters, additionalFilters, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({

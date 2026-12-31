@@ -8,18 +8,6 @@ function parseParameter(value) {
     catch { return null; }
 }
 
-function filterSummary(parameters) {
-    const labels = Object.keys(parameters).filter(key => key.endsWith('[field]')).map(key =>
-        parameters[key] + ' ' + parameters[key.replace('[field]', '[data][value]')]);
-    function visit(node) {
-        if (node?.fieldName) labels.push(node.fieldName + ' ' + (Array.isArray(node.values) ? node.values.join(', ') : node.values ?? ''));
-        if (node?.left) visit(node.left);
-        if (node?.right) visit(node.right);
-    }
-    if (parameters.filter) visit(parseParameter(parameters.filter));
-    return [parameters.quickSearch, ...labels].filter(Boolean).join(' · ');
-}
-
 // TimeOnly on the wire includes seconds. Browser time inputs may omit them.
 function wireForm({ schedule, ...rest }) {
     const time = schedule.time.length === 5 ? schedule.time + ':00' : schedule.time;
@@ -56,6 +44,7 @@ export default function GridSubscriptionDialog({ initial, snapshot, title, email
         return () => { current = false; clearTimeout(timer); };
     }, [preview, form, schedule]);
     const columns = parseParameter(snapshot.parameters.cols);
+    const caption = field => (Array.isArray(columns) && columns.find(column => column.ColumnName === field)?.Header) || field;
     const valid = Array.isArray(columns) && columns.length > 0 && result?.form === form && result.data?.next;
     const submit = async now => {
         if (!valid || busy) return;
@@ -73,7 +62,8 @@ export default function GridSubscriptionDialog({ initial, snapshot, title, email
             <TextInput required label={label('name', 'Name')} value={form.name} disabled={!!initial}
                 onChange={event => change({ name: event.target.value })} />
             <Text size="sm">{snapshot.preference || title} · {columns?.length ?? 0} {label('columns', 'columns')} · {snapshot.parameters.sort} {snapshot.parameters.dir} · Excel (.xlsx)</Text>
-            <Text size="sm">{filterSummary(snapshot.parameters)}</Text>
+            {snapshot.filters?.map(text => <Text key={text} size="sm">{label('filter', 'Filter')} · {text}</Text>)}
+            <Text size="xs" c="dimmed">{label('filters-saved', 'All filters on the page are saved. To change them, set them on the page and subscribe again.')}</Text>
             <Text size="sm">{label('recipient', 'Recipient')} · {email}</Text>
             <NativeSelect label={label('schedule', 'Schedule')} data={options(['daily','weekly','monthly'])}
                 value={schedule.frequency} onChange={event => update({ frequency: event.target.value })} />
@@ -98,9 +88,9 @@ export default function GridSubscriptionDialog({ initial, snapshot, title, email
                 const rule = form.rules[index] ?? original;
                 const adjust = patch => change({ rules: dates.map((item, i) => i === index ? { ...rule, ...patch } : form.rules[i] ?? item.rule) });
                 return <Stack key={field + index} gap="xs">
-                    <Text size="sm">{field} · {range}</Text>
+                    <Text size="sm">{caption(field)} · {range}</Text>
                     <Group grow>
-                        <NativeSelect aria-label={field} value={rule.mode} data={options(['fixed','last','previous','current'])} onChange={event => adjust({ mode: event.target.value })} />
+                        <NativeSelect aria-label={caption(field)} value={rule.mode} data={options(['fixed','last','previous','current'])} onChange={event => adjust({ mode: event.target.value })} />
                         {rule.mode === 'fixed' ? <>
                             {['from','to'].map(key => <TextInput key={key} type="date" aria-label={label(key,key)} value={rule[key] ?? ''} onChange={event => adjust({ [key]: event.target.value })} />)}
                         </> : <>
