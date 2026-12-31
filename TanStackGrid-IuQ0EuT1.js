@@ -1202,9 +1202,10 @@ const PopupSurface = ({ className, children }) => /* @__PURE__ */ jsx(ThemeBound
 }) });
 const operatorKey = (prefix, value) => prefix + String(value).charAt(0).toUpperCase() + String(value).slice(1);
 const capitalizeFirst = (text) => text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+const spaceCamelCase = (value) => String(value).replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
 const operatorLabel = (op, locale = {}) => {
 	if (!op) return "";
-	return op.label ?? locale[operatorKey("filterOperator", op.value)] ?? op.value;
+	return op.label ?? locale[operatorKey("filterOperator", op.value)] ?? spaceCamelCase(op.value);
 };
 const headerOperatorLabel = (op, locale = {}) => {
 	if (!op) return "";
@@ -1493,21 +1494,47 @@ function ColumnControls({ table, toolbar, view, props, panel, setPanel }) {
 			tTranslate,
 			tOpts,
 			handleExport,
-			renderMenu: (items) => /* @__PURE__ */ jsxs("details", {
-				className: "df-grid-export-menu",
-				children: [/* @__PURE__ */ jsxs("summary", {
-					className: "df-grid-export-toggle",
-					children: [/* @__PURE__ */ jsx(IconDownload, {
-						size: 16,
-						"aria-hidden": "true"
-					}), props.localeText.toolbarExport]
-				}), /* @__PURE__ */ jsx("ul", {
-					className: "df-grid-export-list",
-					children: items
-				})]
+			renderMenu: (items) => /* @__PURE__ */ jsx(ExportMenu, {
+				caption: props.localeText.toolbarExport,
+				children: items
 			})
 		})
 	] });
+}
+function ExportMenu({ caption, children }) {
+	const menu = useRef(null);
+	useEffect(() => {
+		const closeOutside = (event) => {
+			if (menu.current && !menu.current.contains(event.target)) menu.current.open = false;
+		};
+		document.addEventListener("pointerdown", closeOutside, true);
+		return () => document.removeEventListener("pointerdown", closeOutside, true);
+	}, []);
+	return /* @__PURE__ */ jsxs("details", {
+		ref: menu,
+		className: "df-grid-export-menu",
+		onClick: (event) => {
+			if (event.target.closest(".df-grid-export")) event.currentTarget.open = false;
+		},
+		onKeyDown: (event) => {
+			if (event.key !== "Escape" || !event.currentTarget.open) return;
+			event.currentTarget.open = false;
+			event.currentTarget.querySelector("summary").focus();
+		},
+		onBlur: (event) => {
+			if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+		},
+		children: [/* @__PURE__ */ jsxs("summary", {
+			className: "df-grid-export-toggle",
+			children: [/* @__PURE__ */ jsx(IconDownload, {
+				size: 16,
+				"aria-hidden": "true"
+			}), caption]
+		}), /* @__PURE__ */ jsx("ul", {
+			className: "df-grid-export-list",
+			children
+		})]
+	});
 }
 function FilterPanel({ columns, toolbar, filters, locale, change, focus }) {
 	const label = (key) => toolbar.tTranslate(key, toolbar.tOpts);
@@ -1789,6 +1816,7 @@ function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelCh
 	const active = operators.find((op) => op.value === current?.operator) ?? operators[0];
 	const sorted = column.getIsSorted();
 	const pinned = column.getIsPinned();
+	const columnName = def.headerName ?? column.id;
 	const close = () => setOpen(false);
 	const setOperator = (value) => {
 		const operator = operators.find((op) => op.value === value);
@@ -1832,7 +1860,7 @@ function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelCh
 			"aria-expanded": open,
 			"aria-haspopup": "menu",
 			title: locale.columnMenuLabel ?? label("Menu"),
-			"aria-label": (def.headerName ?? column.id) + " " + (locale.columnMenuLabel ?? label("Menu")),
+			"aria-label": columnName + " " + (locale.columnMenuLabel ?? label("Menu")),
 			onClick: (event) => {
 				event.stopPropagation();
 				setOpen(!open);
@@ -1892,7 +1920,7 @@ function ColumnMenu({ column, def, toolbar, locale, filterModel, onFilterModelCh
 						children: [/* @__PURE__ */ jsx(IconLayoutRows, {
 							size: 15,
 							"aria-hidden": "true"
-						}), grouping.active ? locale.unGroupColumn?.(column.id) ?? label("Ungroup") : locale.groupColumn?.(column.id) ?? label("Group")]
+						}), grouping.active ? locale.unGroupColumn?.(columnName) ?? label("Ungroup") : locale.groupColumn?.(columnName) ?? label("Group")]
 					}),
 					column.getCanHide() && /* @__PURE__ */ jsxs("button", {
 						type: "button",
@@ -1934,6 +1962,7 @@ const actionColors = {
 	inherit: "inherit"
 };
 const keepFocus = (event) => event.preventDefault();
+const columnAlign = (definition) => definition.align ?? (definition.type === "number" ? "right" : void 0);
 function dateValue(next, previous, type) {
 	if (!next) return null;
 	if (previous instanceof Date) return next.toDate();
@@ -2168,7 +2197,7 @@ function DataCell({ column, record, props, style, api }) {
 	const className = typeof definition.cellClassName === "function" ? definition.cellClassName(params) : definition.cellClassName;
 	const cellStyle = {
 		...style,
-		textAlign: definition.align ?? style.textAlign,
+		textAlign: columnAlign(definition) ?? style.textAlign,
 		...actions ? {
 			textOverflow: "clip",
 			paddingInline: "calc(var(--mantine-spacing-xs) * .5)"
@@ -2407,7 +2436,7 @@ const buttonStyle = {
 const headerJustify = (definition) => ({
 	center: "center",
 	right: "end"
-})[definition.headerAlign ?? definition.align] ?? "start";
+})[definition.headerAlign ?? columnAlign(definition)] ?? "start";
 const compactFactor = .7;
 const noRows = [];
 const noOptions = {};
@@ -2813,7 +2842,7 @@ function TableView(props) {
 			"data-field": column.id,
 			style: {
 				...cellPosition(column),
-				textAlign: def.align ?? cellStyle.textAlign
+				textAlign: columnAlign(def) ?? cellStyle.textAlign
 			},
 			children: formatted == null ? "" : String(formatted)
 		}, column.id);
@@ -2926,7 +2955,10 @@ function TableView(props) {
 									bands.map(({ key, span, node }) => /* @__PURE__ */ jsx("th", {
 										scope: "colgroup",
 										colSpan: span,
-										style: cellStyle,
+										style: {
+											...cellStyle,
+											textAlign: node ? headerJustify(node) : cellStyle.textAlign
+										},
 										children: node?.headerName ?? node?.groupId
 									}, key)),
 									rightDetail && /* @__PURE__ */ jsx("th", {})
@@ -2967,7 +2999,7 @@ function TableView(props) {
 													...filtered ? { paddingBottom: 0 } : null
 												},
 												"data-field": column.id,
-												"data-align": def.headerAlign ?? def.align,
+												"data-align": def.headerAlign ?? columnAlign(def),
 												"aria-sort": sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none",
 												children: [/* @__PURE__ */ jsxs("div", {
 													style: {
@@ -2994,10 +3026,15 @@ function TableView(props) {
 															title,
 															style: {
 																...buttonStyle,
+																flex: "1 1 auto",
+																minWidth: 0,
 																maxWidth: "100%",
 																overflow: "hidden",
 																textOverflow: "ellipsis",
-																textAlign: "start"
+																textAlign: {
+																	center: "center",
+																	end: "right"
+																}[headerJustify(def)] ?? "start"
 															},
 															onClick: column.getToggleSortingHandler(),
 															children: [def.renderHeader?.({
@@ -3418,4 +3455,4 @@ function StandaloneGrid(props) {
 }
 
 export { frameworkTheme as C, designColors as S, displayValue as _, buildCsv as a, ThemeBoundary as b, downloadText as c, currentSearchParams as d, generateId as f, cellValue as g, writeListState as h, areEqual as i, getDefaultOperator as l, stripListStateFromUrl as m, TanStackGrid as n, clampSplitHeight as o, readListState as p, ClearableNumber as r, convertDefaultSort as s, StandaloneGrid as t, clearListState as u, resolveFilterOperators as v, FrameworkProvider as x, withMultiValueTagInput as y };
-//# sourceMappingURL=TanStackGrid-B1vqeCp7.js.map
+//# sourceMappingURL=TanStackGrid-IuQ0EuT1.js.map

@@ -1,7 +1,7 @@
 import * as React from "react";
 import React$1, { createContext, memo, use, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActionIcon, Affix, Alert, Anchor, Box, Breadcrumbs, Button, Center, Checkbox, Divider, Flex, Grid, Group, Loader, Menu, Modal, MultiSelect, NativeSelect, NumberInput as NumberInput$1, Paper, PasswordInput, Radio, Select, Stack, Tabs, TagsInput, Text, TextInput, Textarea, Tooltip } from "@mantine/core";
-import { C as frameworkTheme, S as designColors, _ as displayValue, a as buildCsv, b as ThemeBoundary, c as downloadText, d as currentSearchParams, f as generateId, g as cellValue, h as writeListState, i as areEqual, l as getDefaultOperator, m as stripListStateFromUrl, n as TanStackGrid, o as clampSplitHeight, p as readListState, r as ClearableNumber, s as convertDefaultSort, t as StandaloneGrid, u as clearListState, v as resolveFilterOperators, x as FrameworkProvider, y as withMultiValueTagInput } from "./TanStackGrid-B1vqeCp7.js";
+import { C as frameworkTheme, S as designColors, _ as displayValue, a as buildCsv, b as ThemeBoundary, c as downloadText, d as currentSearchParams, f as generateId, g as cellValue, h as writeListState, i as areEqual, l as getDefaultOperator, m as stripListStateFromUrl, n as TanStackGrid, o as clampSplitHeight, p as readListState, r as ClearableNumber, s as convertDefaultSort, t as StandaloneGrid, u as clearListState, v as resolveFilterOperators, x as FrameworkProvider, y as withMultiValueTagInput } from "./TanStackGrid-IuQ0EuT1.js";
 import { useTranslation, withTranslation } from "react-i18next";
 import { Fragment as Fragment$1, jsx, jsxs } from "react/jsx-runtime";
 import { i as layers, n as DateTimePicker, r as TimePicker, t as DatePicker } from "./CalendarField-DYWkidBG.js";
@@ -2155,6 +2155,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
 			width: 20,
 			getActions: () => [{
 				key: 1,
+				color: "primary",
 				icon: /* @__PURE__ */ jsx(IconPencil, { size: 16 }),
 				"data-action": actionTypes$1.Edit,
 				label: t("Edit", tOpts)
@@ -2167,6 +2168,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
 			width: 20,
 			getActions: () => [{
 				key: 2,
+				color: "error",
 				icon: /* @__PURE__ */ jsx(IconTrash, { size: 16 }),
 				"data-action": actionTypes$1.Delete,
 				label: t("Delete", tOpts)
@@ -2332,7 +2334,7 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
 			onClose: handleDialogClose,
 			withCloseButton: false,
 			title: dialogTitle,
-			size: isManageDialog ? 900 : 600,
+			size: isManageDialog ? 950 : 600,
 			children: [isFormDialog && /* @__PURE__ */ jsx("form", {
 				onSubmit: form.handleSubmit,
 				children: /* @__PURE__ */ jsxs(Stack, { children: [
@@ -2389,7 +2391,6 @@ const GridPreferences = ({ renderer: Renderer = StandaloneGrid, gridRef, prefere
 				justify: "end",
 				mt: "md",
 				children: /* @__PURE__ */ jsx(Button, {
-					variant: "default",
 					leftSection: /* @__PURE__ */ jsx(IconX, { size: 16 }),
 					onClick: handleDialogClose,
 					children: t("Close", tOpts)
