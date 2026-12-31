@@ -81,3 +81,6 @@ export { default as SplitButton } from './components/SplitButton';
 export { default as GridCellButton } from './components/GridCellButton';
 export { layers } from './layers';
 export { throwIfAborted, throwIfQueryFailed } from './queryResult';
+
+export { GridSubscriptionPeriod, GridSubscriptionProvider } from './components/Grid/GridSubscriptionProvider';
+export { default as GridSubscriptionList } from './components/Grid/GridSubscriptionList';
