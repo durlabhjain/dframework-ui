@@ -210,6 +210,12 @@ export function ColumnControls({ table, toolbar, view, props, panel, setPanel })
             customExportOptions={toolbar.localExport ? toolbar.customExportOptions?.filter(item => item.handleExport) : toolbar.customExportOptions}
             tTranslate={tTranslate} tOpts={tOpts} handleExport={handleExport}
             renderMenu={items => <ExportMenu caption={props.localeText.toolbarExport}>{items}</ExportMenu>} />}
+        {permissions.export && handleExport && toolbar.onSubscribe && model.exportFormats?.excel !== false &&
+            <button type="button" data-content-type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                data-export-key="excelExport" onClick={event => handleExport(event, parameters =>
+                    toolbar.onSubscribe({ parameters, preference: toolbar.currentPreference }))}>
+                {tTranslate('action.subscribe', tOpts, { defaultValue: 'Subscribe' })}
+            </button>}
     </>;
 }
 

@@ -1,6 +1,7 @@
 import { Tooltip } from '@mantine/core';
 import { IconTrash as DeleteIcon, IconCopy as CopyIcon, IconArticle as ArticleIcon, IconPencil as EditIcon,
     IconCheck as CheckIcon, IconX as CloseIcon, IconHistory as HistoryIcon, IconDownload as FileDownloadIcon } from '@tabler/icons-react';
+import { useGridSubscription } from './GridSubscriptionProvider';
 import ThemeBoundary from '../ThemeBoundary';
 import TanStackGrid from './TanStackGrid';
 import { resolveFilterOperators, withMultiValueTagInput } from './filterOperators';
@@ -301,6 +302,7 @@ const GridBase = memo(({
     const id = idWithOptions?.split('-')[0];
     const internalRef = useRef(null);
     const apiRef = propsApiRef ?? internalRef;
+    const subscribe = useGridSubscription();
     const backendApi = api || model.api;
     const isStaticDataWithoutBackendApi = hasStaticData && !backendApi;
     const { idProperty = "id", showHeaderFilters = true, disableRowSelectionOnClick = true, updatePageTitle = true, isElasticScreen = false, navigateBack = false, selectionApi = {}, debounceTimeOut = 300, showFooter = true, disableRowGrouping = true, localSortAndFilter = false, isServerGrouping = false, groupAggregations, actions: actionsMode = 'grid' } = model;
@@ -1009,7 +1011,7 @@ const GridBase = memo(({
         extraParams: requestExtraParams, sortModelForFetch, fetchColumns, parentFilters, additionalFilters, refreshKey
     }, model.debug);
 
-    const fetchData = useCallback(async ({ action = "list", extraParams = {}, isPivotExport = false, contentType, columns, exportKey } = {}) => {
+    const fetchData = useCallback(async ({ action = "list", extraParams = {}, isPivotExport = false, contentType, columns, exportKey, captureExport } = {}) => {
         if (hasStaticData || !backendApi || !preferencesReady) return;
         const { pageSize, page } = paginationModelForFetch;
         const isExportRequest = Boolean(contentType);
@@ -1106,7 +1108,7 @@ const GridBase = memo(({
             if (typeof model.beforeList === 'function') {
                 listParameters = await model.beforeList({ ...listParameters, t: tTranslate, tOpts, exportKey }) || listParameters;
             }
-            const result = await getList(listParameters);
+            const result = await getList({ ...listParameters, captureExport });
             if (!isExportRequest && result !== undefined && fetchAbortControllerRef.current === controller) {
                 if (result?.aborted) return;
                 setData(result);
@@ -1440,12 +1442,12 @@ const GridBase = memo(({
         }
         setPaginationModel(nextModel);
     }, [data?.listSizeLimit, snackbar, translate]);
-    const handleExport = useCallback((e) => {
+    const handleExport = useCallback((e, captureExport) => {
         const contentType = e.currentTarget?.dataset?.contentType || e.target?.dataset?.contentType;
         const isPivotExport = (e.currentTarget?.dataset?.isPivotExport || e.target?.dataset?.isPivotExport) === 'true';
         // The server reports its export limit with each list; it also rejects larger exports (#78318).
         const exportLimit = data?.maxRecordsLengthForExport ?? model.maxExportRecords ?? recordCounts;
-        if (data?.recordCount > exportLimit) {
+        if (!captureExport && data?.recordCount > exportLimit) {
             snackbar.showMessage(resolveLimitMessage(ERROR_CODES.EXPORT_LIMIT_EXCEEDED, exportLimit, translate), null, 'warning');
             return;
         }
@@ -1486,6 +1488,7 @@ const GridBase = memo(({
         });
         fetchData({
             action: "export",
+            captureExport,
             isPivotExport,
             exportKey: e.currentTarget?.dataset?.exportKey || e.target?.dataset?.exportKey,
             contentType,
@@ -1734,6 +1737,10 @@ const GridBase = memo(({
             clearFilters,
             // Exports run on the server; the browser writes CSV only where the rows never reach one.
             handleExport: hasLocalRows ? handleLocalExport : backendApi ? handleExport : undefined,
+            onSubscribe: subscribe && !groupingModel.length && !hasLocalRows && model.subscribe !== false &&
+                (snapshot => subscribe({ ...snapshot, grid: backendApi, path: pathname || '/', idProperty,
+                    title: tTranslate(model.pageTitle || model.title || backendApi, tOpts),
+                    preset: props.subscriptionPreset, presetField: props.subscriptionPresetField })),
             localExport: hasLocalRows,
             preferenceKey,
             apiRef,
@@ -1749,7 +1756,7 @@ const GridBase = memo(({
             headerActions: props.headerActions,
             customExportOptions
         }
-    }), [canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
+    }), [subscribe, pathname, props.subscriptionPreset, props.subscriptionPresetField, groupingModel.length, canEdit, serverGroupField, model, data, currentPreference, hasRestoredListState, preferences, reloadPreferences, isReadOnly, canAdd, canDelete, forAssignment, showAddIcon, onAdd, selectionApi, rowSelectionModel, selectAll, available, onAssign, assigned, onUnassign, effectivePermissions, clearFilters, handleExport, preferenceKey, apiRef, gridColumns, tTranslate, tOpts, idProperty, filterModel, setFilterModel, onPreferenceChange, onResetToDefault, toolbarItems, props.headerActions, customExportOptions, hasLocalRows, handleLocalExport, backendApi, dateFormats]);
 
     // Mount with model defaults so the reset baseline is independent of saved layouts.
     const initialState = useMemo(() => ({

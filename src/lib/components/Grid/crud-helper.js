@@ -269,6 +269,20 @@ const getList = async (props = {}) => {
             responseType: context.responseType
         };
 
+        // Capture after both beforeList and the model's request hook. Never persist transport headers or the URL.
+        if (props.captureExport) {
+            const parameters = {};
+            for (const [key, value] of Object.entries(finalRequestData)) {
+                if (key !== '__RequestVerificationToken' && value != null) parameters[key] = typeof value === 'string' ? value : JSON.stringify(value);
+            }
+            // A host adapter may already supply the final workbook layout (including calculated columns).
+            if (!parameters.cols) parameters.cols = JSON.stringify(Object.values(columns).map(column => ({
+                ColumnName: column.exportIndex ?? column.field, Header: column.headerName, Width: column.width,
+                Multiplier: column.multiplier
+            })));
+            return props.captureExport(parameters);
+        }
+
         const form = document.createElement("form");
         form.setAttribute("method", "POST");
         form.setAttribute("id", "exportForm");

@@ -1433,3 +1433,9 @@ These are exported from the package root.
 - `useTranslationOptions(t, i18n)`: a stable `{ t, i18n }` object that changes only with the translator or the language.
 - `Typography`: text with `variant`, `component`, `text` and `name`; `noWrap` truncates and `gutterBottom` adds a bottom margin.
 - `HelpModal` takes `iframeId` and `PageTitle` takes `titleClass` when the host's class names or ids differ from the defaults.
+
+## Personal Excel subscriptions
+
+Wrap the app in `GridSubscriptionProvider` with `enabled`, `request`, `email`, `zone` and `manageUrl`. The default is off. When enabled, every server-backed grid with Excel export and export permission gets Subscribe. Grouped views and local rows are excluded. Set `subscribe: false` on a model to opt out.
+
+The provider captures the final Excel request and opens the scheduling dialog. Pass the same `request(action, id, settings, snapshot, sendNow)` adapter to `GridSubscriptionList` along with the URL search params, their setter and an `openView(id)` callback. The server validates filters and checks the owner's current permissions on every run.
