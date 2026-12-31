@@ -59,17 +59,20 @@ function moveFocus(event) {
 }
 
 const filler = { id: '__grid_filler__' };
+const checkboxWidth = 44;
+// Above the icons Mantine draws inside a header filter (1), which scroll under the cells that stay put.
+const stickyLayer = 2;
 
-function cellPosition(column) {
+function cellPosition(column, leftOffset) {
     const pinned = column.getIsPinned();
     // Only a sticky cell needs the row's background painted under it, to hide the cells it scrolls
     // over. Giving every cell that inline background beat any stylesheet that colours one by value.
     // The colour alone, never the shorthand: that would also clear any image the stylesheet draws,
     // which is how a pinned column came to be the one gap in a rule running across the header.
     return { ...cellStyle, width: column.getSize(), position: pinned ? 'sticky' : 'relative',
-        left: pinned === 'left' ? column.getStart('left') : undefined,
+        left: pinned === 'left' ? leftOffset + column.getStart('left') : undefined,
         right: pinned === 'right' ? column.getAfter('right') : undefined,
-        zIndex: pinned ? 1 : undefined, ...(pinned ? { backgroundColor: 'inherit' } : null) };
+        zIndex: pinned ? stickyLayer : undefined, ...(pinned ? { backgroundColor: 'inherit' } : null) };
 }
 
 function TableView(props) {
@@ -130,7 +133,7 @@ function TableView(props) {
     // A screen that opens the panel from the row itself asks for no toggle column. It must not be
     // hidden with CSS: the <col> would stay and every later column would take its neighbour's width.
     const detailToggle = detail && !props.hideDetailPanelToggle;
-    const extraWidth = (checkboxSelection ? 44 : 0) + (grouped ? groupWidth : 0) + (detailToggle ? 48 : 0);
+    const extraWidth = (checkboxSelection ? checkboxWidth : 0) + (grouped ? groupWidth : 0) + (detailToggle ? 48 : 0);
     const definitions = useMemo(() => {
         let free = viewportWidth - extraWidth;
         let weight = 0;
@@ -278,6 +281,11 @@ function TableView(props) {
     };
     // Local rows are all here, so Select All covers every page and collapsed group; a server page covers itself.
     const selectAllRows = server ? records : sorted;
+    // Beside columns pinned left the check boxes stay in view too, and the pinned columns start after them.
+    const checkboxPinned = checkboxSelection && table.getLeftVisibleLeafColumns().length > 0;
+    const leftOffset = checkboxPinned ? checkboxWidth : 0;
+    const checkboxStyle = checkboxPinned
+        ? { ...cellStyle, position: 'sticky', left: 0, zIndex: stickyLayer, backgroundColor: 'inherit' } : cellStyle;
     const spacer = height => height > 0 && <tr aria-hidden="true"><td colSpan={count} style={{ height, padding: 0 }} /></tr>;
     const headers = table.getFlatHeaders();
     const toolbarControls = () => <ColumnControls table={table} toolbar={toolbar} props={props} view={view}
@@ -287,7 +295,7 @@ function TableView(props) {
         const value = values?.[column.id];
         const formatted = value != null && def.valueFormatter ? def.valueFormatter(value, values, def, apiRef) : value;
         return <td key={column.id} data-field={column.id}
-            style={{ ...cellPosition(column), textAlign: columnAlign(def) ?? cellStyle.textAlign }}>{formatted == null ? '' : String(formatted)}</td>;
+            style={{ ...cellPosition(column, leftOffset), textAlign: columnAlign(def) ?? cellStyle.textAlign }}>{formatted == null ? '' : String(formatted)}</td>;
     });
     const panelButton = params => {
         const expanded = props.detailPanelExpandedRowIds.has(params.id);
@@ -318,7 +326,7 @@ function TableView(props) {
                 <colgroup>
                     {grouped && <col style={{ width: groupWidth }} />}
                     {leftDetail && <col style={{ width: 48 }} />}
-                    {checkboxSelection && <col style={{ width: 44 }} />}
+                    {checkboxSelection && <col style={{ width: checkboxWidth }} />}
                     {cells('col', column => <col key={column.id} style={{ width: column.getSize() }} />)}
                     {rightDetail && <col style={{ width: 48 }} />}
                 </colgroup>
@@ -348,7 +356,7 @@ function TableView(props) {
                         {/* The same cell padding the rows use: without it this header cell fell back to the
                             browser's own th padding and centring, and its tick sat a few pixels right of the
                             column of ticks below it. */}
-                        {checkboxSelection && <th style={{ ...cellStyle, width: 44 }}><input type="checkbox" aria-label={label('Select All')}
+                        {checkboxSelection && <th style={{ ...checkboxStyle, width: checkboxWidth }}><input type="checkbox" aria-label={label('Select All')}
                             checked={selectAllRows.some(selectable) && selectAllRows.every(record => !selectable(record) || rowSelectionModel.ids.has(getRowId(record.original)))}
                             onChange={e => select(selectAllRows, e.target.checked)} /></th>}
                         {cells('th', column => {
@@ -357,7 +365,7 @@ function TableView(props) {
                             const resize = headers.find(header => header.id === column.id)?.getResizeHandler();
                             const title = def.headerName ?? column.id;
                             const filtered = headerFilters && def.filterable !== false && def.type !== 'actions';
-                            return <th key={column.id} style={{ ...cellPosition(column), verticalAlign: 'top', height: 1,
+                            return <th key={column.id} style={{ ...cellPosition(column, leftOffset), verticalAlign: 'top', height: 1,
                                 ...(filtered ? { paddingBottom: 0 } : null) }}
                                 data-field={column.id} data-align={def.headerAlign ?? columnAlign(def)}
                                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}>
@@ -422,8 +430,8 @@ function TableView(props) {
                         <tr key={'df-skeleton-' + row} aria-hidden="true" style={{ height: rowHeight }}>
                             {grouped && <td style={cellStyle}><span className="df-grid-skeleton" /></td>}
                             {leftDetail && <td style={cellStyle} />}
-                            {checkboxSelection && <td style={cellStyle} />}
-                            {cells('td', column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column) }}>
+                            {checkboxSelection && <td style={checkboxStyle} />}
+                            {cells('td', column => <td key={column.id} style={{ ...cellStyle, ...cellPosition(column, leftOffset) }}>
                                 <span className="df-grid-skeleton" />
                             </td>)}
                             {rightDetail && <td style={cellStyle} />}
@@ -439,7 +447,7 @@ function TableView(props) {
                                 <button type="button" style={buttonStyle} aria-expanded={record.expanded} aria-label={name}
                                     onClick={() => toggle(record.id, !record.expanded)}>{record.expanded ? '▾' : '▸'} {name} ({record.count ?? record.children.length})</button>
                             </td>
-                            {leftDetail && <td />}{checkboxSelection && <td />}
+                            {leftDetail && <td />}{checkboxSelection && <td style={checkboxStyle} />}
                             {summaryCells(record.summary)}
                             {rightDetail && <td />}
                         </tr>;
@@ -464,10 +472,10 @@ function TableView(props) {
                             {grouped && <td style={{ ...cellStyle, whiteSpace: 'normal', paddingInlineStart: 28 }}>
                                 {leaf == null ? null : props.groupingColDef?.valueFormatter?.(leaf, record.original) ?? String(leaf)}
                             </td>}{leftDetail && panelButton(params)}
-                            {checkboxSelection && <td style={cellStyle}><input type="checkbox" aria-label={String(params.id)}
+                            {checkboxSelection && <td style={checkboxStyle}><input type="checkbox" aria-label={String(params.id)}
                                 disabled={!selectable(record)} checked={selected} onChange={e => select([record], e.target.checked)} /></td>}
                             {cells('td', column => <DataCell key={column.id} record={record} column={column}
-                                props={props} api={api} style={{ ...cellPosition(column), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
+                                props={props} api={api} style={{ ...cellPosition(column, leftOffset), ...(height === 'auto' ? { whiteSpace: 'normal' } : {}) }} />)}
                             {rightDetail && panelButton(params)}
                         </tr>
                         {detail && props.detailPanelExpandedRowIds.has(params.id) && <tr data-grid-detail-row=""><td colSpan={count}><div data-grid-detail="">
@@ -481,7 +489,7 @@ function TableView(props) {
                     rather than as one more row of data under the rows it sums. */}
                 {totals && <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 30, background: 'var(--mantine-color-body, white)',
                     fontWeight: 600, color: 'var(--mantine-primary-color-filled)' }}>
-                    <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td />}
+                    <tr style={{ background: 'inherit' }}>{grouped && <td />}{leftDetail && <td />}{checkboxSelection && <td style={checkboxStyle} />}
                         {summaryCells(totals)}{rightDetail && <td />}</tr>
                 </tfoot>}
             </table>

@@ -368,3 +368,47 @@ it('moves focus across the spacer before right-pinned columns in both directions
     fireEvent.keyDown(status, { key: 'ArrowLeft' });
     expect(document.activeElement === units).toBe(true);
 });
+
+const selection = { checkboxSelection: true, rowSelectionModel: { type: 'include', ids: new Set() } };
+const checkboxCells = container => [...container.querySelectorAll('input[type="checkbox"]')].map(input => input.closest('th,td'));
+
+it('keeps the check boxes beside columns pinned left, in the header, filter, body and total rows', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} {...selection} headerFilters
+        aggregationModel={{ units: 'sum' }} initialState={{ pinnedColumns: { left: ['product', 'units'] } }} />);
+    const boxes = checkboxCells(container);
+    expect(boxes).toHaveLength(rows.length + 1);
+    const total = container.querySelector('tfoot td[data-field="product"]').previousElementSibling;
+    for (const cell of [...boxes, total]) {
+        expect(cell.style.position).toBe('sticky');
+        expect(cell.style.left).toBe('0px');
+        expect(cell.style.backgroundColor).toBe('inherit');
+        // Mantine's icons inside a header filter sit at 1 and must scroll under it.
+        expect(Number(cell.style.zIndex)).toBeGreaterThan(1);
+    }
+    for (const section of ['thead', 'tbody', 'tfoot']) {
+        expect(container.querySelector(`${section} [data-field="product"]`).style.left).toBe('44px');
+        expect(container.querySelector(`${section} [data-field="units"]`).style.left).toBe('224px');
+    }
+});
+
+it('leaves the check boxes and pinned columns alone when only one of the two is in use', () => {
+    const unpinned = render(<StandaloneGrid rows={rows} columns={columns} {...selection} />);
+    expect(checkboxCells(unpinned.container).some(cell => cell.style.position === 'sticky')).toBe(false);
+    cleanup();
+    const pinned = render(<StandaloneGrid rows={rows} columns={columns} initialState={{ pinnedColumns: { left: ['product'] } }} />);
+    expect(pinned.container.querySelector('tbody td[data-field="product"]').style.left).toBe('0px');
+});
+
+it('keeps the check box column in place in group rows and beside a left detail toggle', () => {
+    const { container } = render(<StandaloneGrid rows={rows} columns={columns} {...selection} rowGroupingModel={['status']}
+        getDetailPanelContent={() => 'Detail'} detailPanelExpandedRowIds={new Set()} onDetailPanelExpandedRowIdsChange={() => { }}
+        initialState={{ pinnedColumns: { left: ['product'] } }} />);
+    const products = [...container.querySelectorAll('tbody td[data-field="product"]')];
+    expect(container.querySelector('td[data-field="__tree_data_group__"]')).toBeTruthy();
+    expect(products.length).toBeGreaterThan(0);
+    for (const cell of products) {
+        expect(cell.style.left).toBe('44px');
+        expect(cell.previousElementSibling.style.position).toBe('sticky');
+        expect(cell.previousElementSibling.style.left).toBe('0px');
+    }
+});

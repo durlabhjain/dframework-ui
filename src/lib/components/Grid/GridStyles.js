@@ -168,6 +168,9 @@ export default function GridStyles() {
 [data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row,
 [data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row:hover {
   background:color-mix(in srgb,var(--mantine-primary-color-filled) 10%,var(--mantine-color-body,#fff)) !important;
+}
+/* On the first cell, not the row: a cell that stays put while scrolling paints over the row's own shadow. */
+[data-grid-engine] tbody tr[data-grid-row].child-grid-selected-row > td:first-child {
   box-shadow:inset 3px 0 0 0 var(--mantine-primary-color-filled);
 }
 
