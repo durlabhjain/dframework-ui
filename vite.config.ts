@@ -75,6 +75,13 @@ export default defineConfig({
       "use-isnan": "error",
       "valid-typeof": "error",
       "vite-plus/prefer-vite-plus-imports": "error",
+      // React Compiler rules, new in vite-plus 1.10. This package is not built with the compiler.
+      "react/immutability": "off",
+      "react/preserve-manual-memoization": "off",
+      "react/refs": "off",
+      "react/set-state-in-effect": "off",
+      "react/static-components": "off",
+      "react/use-memo": "off",
     },
     overrides: [
       {
