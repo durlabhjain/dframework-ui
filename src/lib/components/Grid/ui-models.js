@@ -7,6 +7,13 @@ import Form from '../Form/Form';
 import ChildGridTabs from './ChildGridTabs';
 import utils from '../utils';
 
+// The builders a column rule can use as context.z. Passing `z` itself would bundle every Zod language.
+const columnSchemas = {
+	any: z.any, array: z.array, boolean: z.boolean, coerce: z.coerce, custom: z.custom, date: z.date, enum: z.enum,
+	literal: z.literal, number: z.number, object: z.object, preprocess: z.preprocess, record: z.record, string: z.string,
+	union: z.union, unknown: z.unknown
+};
+
 const regexConfig = {
 	password: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,50}$/,
 	nonAlphaNumeric: /[^a-zA-Z0-9]/g,
@@ -297,7 +304,7 @@ class UiModel {
 				t,
 				tOpts,
 				tTranslate,
-				z,
+				z: columnSchemas,
 				check(message, predicate) {
 					rules.push({ field, message, predicate });
 					return config;

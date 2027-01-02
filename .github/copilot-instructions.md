@@ -9,7 +9,7 @@ in `src/lib/AGENTS.md` and `tests/AGENTS.md`. Reference material lives in
 
 ## Scope and working process
 
-- This is the stable React/MUI library `@durlabh/dframework-ui`, not a consuming
+- This is the stable React library (Mantine, TanStack, Zod) `@durlabh/dframework-ui`, not a consuming
   application. Keep changes surgical; preserve public APIs and consumer behavior.
 - Inspect status, history, existing branches/PRs and related implementations.
   Preserve unrelated work and use a dedicated branch/worktree. The default base

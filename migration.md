@@ -1,5 +1,9 @@
 # Breaking changes
 
+## Column validation: `context.z` has the common builders only
+
+`context.z` in a column's `validate` and `applyCustomValidation` used to be the whole Zod object, which put every Zod language in the consumer's startup bundle. It now has `any`, `array`, `boolean`, `coerce`, `custom`, `date`, `enum`, `literal`, `number`, `object`, `preprocess`, `record`, `string`, `union` and `unknown`. For anything else, import `z` from `zod` in the model.
+
 ## Form: Save stays on the page, Save & Close returns to the list
 
 Forms used to leave for the list after every successful save. They now keep the
@@ -45,7 +49,7 @@ Migrate the application together with this version. To roll back, revert the fra
 
 - `UiModel.getValidationSchema()` returns a Zod object. Replace `validate`/`validateSync` with `parseAsync`/`parse` or `safeParseAsync`/`safeParse`, and read `error.issues` with `issue.path`.
 - `model.validationSchema` overrides must be Zod schemas. A field override replaces the generated rules of that field.
-- Column `validate(config, context)` and `applyCustomValidation(config, context)` receive and return a Zod schema. `context.z` is Zod (it was `context.yup`). Use `config.refine(...)` for one field and `context.check(message, (value, record) => ...)` for a rule that reads other fields; the predicate may return a specific message.
+- Column `validate(config, context)` and `applyCustomValidation(config, context)` receive and return a Zod schema. `context.z` has the common Zod builders (it was `context.yup`). Use `config.refine(...)` for one field and `context.check(message, (value, record) => ...)` for a rule that reads other fields; the predicate may return a specific message.
 - Schema transforms are for validation only. The save callback receives the form values, with strings trimmed and numbers coerced.
 - Empty values, as before this version: an `email` or `password` column rejects `''` and `null` even when it is not required (`'******'` still passes for an unchanged saved password). A `string` column with `min` rejects `''` but accepts `null`. A `fileUpload` column rejects `null`. A record without the key passes these rules; a missing required key reports the translated required message.
 
