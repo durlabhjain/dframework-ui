@@ -12,7 +12,7 @@ implementation changes.
   also run `yarn test` and `yarn build`; do not build unrelated repositories.
 - Mock transport/endpoints and external integrations; use safe fixture data, never
   production credentials or mutations. Avoid broad third-party mocks that hide
-  the behavior under test; preserve real MUI behavior where the test relies on it.
+  the behavior under test; preserve real Mantine and TanStack behavior where the test relies on it.
 - Test observable contracts, successful and failing/denied flows, cleanup and
   regressions. Prefer user interactions and accessible queries over internal state.
 - Preserve existing coverage for permissions, form validation/date fields, grid

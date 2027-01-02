@@ -21,7 +21,7 @@ Verify loaded instructions in your client when configuring a new environment.
 | Global state, routing, loaders, dates, endpoints | `src/lib/components/useRouter/`; [StateProvider](StateProvider.md) |
 | Snackbar, Dialog, HelpModal, PageTitle, Typography | Their directories under `src/lib/components/`; README usage |
 | Shared hooks and utilities | `src/lib/hooks/`, `src/lib/components/utils.js`, `src/lib/components/useMobile.js` |
-| MUI locale dictionaries | `src/lib/components/mui/locale/` |
+| Grid locale dictionaries | `src/lib/components/locale/` |
 | Assets and packaging | `src/lib/assets/`, `vite.config.ts` |
 | Regression tests | `tests/`, `tests/AGENTS.md` |
 | Breaking changes and planned work | [migration](../migration.md), [TODO](../TODO.md) |

@@ -49,3 +49,13 @@ it('treats an empty list as no choice in a required multi-select', () => {
     expect(tags.safeParse({ tags: [] }).success).toBe(false);
     expect(tags.safeParse({ tags: [1] }).success).toBe(true);
 });
+
+it('gives column rules the Zod builders, not the whole library with every language', () => {
+    let builders;
+    const result = schema({ field: 'code', label: 'Code', validate: (config, context) => {
+        builders = context.z;
+        return context.z.string().min(2, 'Code: too short');
+    } }).safeParse({ code: 'a' });
+    expect(result.error.issues[0].message).toBe('Code: too short');
+    expect(builders.locales).toBeUndefined();
+});

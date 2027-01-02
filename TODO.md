@@ -15,14 +15,14 @@ Reviewed against the current source on October 22, 2026. Completed work has been
 - [ ] Add focused coverage for CRUD serialization, request cancellation, lookup resolution, date/timezone conversion, and malformed input.
 - [ ] Add consuming-app workflow tests for Grid + Form + StateProvider and routing. Component permission, preferences, child-tab, split-resizer, and resize-timer regression tests already run through Vite+.
 - [ ] Reproduce the old reports about filter changes retaining the current page, exporting with all columns hidden, multi-step validation, cascading selections, and date/time `keepLocal` behavior before making behavioral changes.
-- [ ] Verify keyboard navigation, focus on validation errors, accessible field descriptions, screen-reader feedback, and RTL behavior in a real consuming app. MUI already supplies grid virtualization, dialog focus handling, and many ARIA roles.
+- [ ] Verify keyboard navigation, focus on validation errors, accessible field descriptions, screen-reader feedback, and RTL behavior in a real consuming app. TanStack Virtual supplies grid virtualization; Mantine supplies dialog focus handling and many ARIA roles.
 - [ ] Verify rendering/performance with representative large datasets and slow networks before adding memoization or more caches.
 
 ## Grid and form improvements
 
 - [ ] Review remaining Grid/Form complexity when changing those paths; several helpers, preferences, toolbar, child-grid, and panel components have already been extracted.
 - [ ] Review column memoization and processing cost with profiling. Grid requests already cancel superseded work, filter updates are debounced, and remote lookups support lazy paging/search.
-- [ ] Consider lazy field/locale loading where consumer bundle analysis shows a benefit. Locale modules are still imported eagerly in `components/mui/locale/localization.js`.
+- [ ] Consider lazy field/locale loading where consumer bundle analysis shows a benefit. Locale modules are still imported eagerly in `components/locale/localization.js`.
 - [ ] Improve empty/loading states and mobile usability where the consuming app needs them.
 - [ ] Add upload progress feedback, richer field hints, or validation summaries where requested.
 - [ ] Document/export/import preference files if that workflow is required. Saved grid layouts, column order, list-state restoration, and reset already exist; see [GridPreferences](docs/GridPreferences.md).
